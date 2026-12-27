@@ -19,7 +19,6 @@ const Map<DockAction, IconData> _dockIcons = {
   DockAction.library: LucideIcons.layoutGrid,
   DockAction.controllers: LucideIcons.gamepad2,
   DockAction.settings: LucideIcons.settings,
-  DockAction.quickMenu: LucideIcons.slidersHorizontal,
   DockAction.desktop: LucideIcons.monitor,
   DockAction.power: LucideIcons.power,
 };
@@ -28,7 +27,7 @@ const Map<DockAction, String> _dockLabels = {
   DockAction.library: 'Library',
   DockAction.controllers: 'Controllers',
   DockAction.settings: 'System Settings',
-  DockAction.quickMenu: 'Quick menu',
+  DockAction.bigPicture: 'Steam Big Picture',
   DockAction.desktop: 'Desktop',
   DockAction.power: 'Power',
 };
@@ -57,7 +56,6 @@ class Dock extends StatelessWidget {
                 child: _DockButton(
                   index: i,
                   action: actions[i],
-                  icon: _dockIcons[actions[i]] ?? LucideIcons.circle,
                   label: strings.text(_dockLabels[actions[i]] ?? ''),
                   metrics: metrics,
                 ),
@@ -75,14 +73,12 @@ class _DockButton extends ConsumerWidget {
   const _DockButton({
     required this.index,
     required this.action,
-    required this.icon,
     required this.label,
     required this.metrics,
   });
 
   final int index;
   final DockAction action;
-  final IconData icon;
   final String label;
   final ResponsiveMetrics metrics;
 
@@ -99,6 +95,10 @@ class _DockButton extends ConsumerWidget {
     final style = context.style;
     final home = style.home;
     final size = metrics.dockButtonSize;
+    final glyphSize = size * home.dockIconFraction;
+    final ink = isHighlighted
+        ? style.colors.onSurface
+        : style.colors.textSecondary;
 
     return SizedBox.square(
       dimension: size,
@@ -113,12 +113,10 @@ class _DockButton extends ConsumerWidget {
                 circle: true,
                 child: DecoratedBox(
                   decoration: home.dockDisc,
-                  child: Icon(
-                    icon,
-                    size: size * home.dockIconFraction,
-                    color: isHighlighted
-                        ? style.colors.onSurface
-                        : style.colors.textSecondary,
+                  child: Center(
+                    child: action == DockAction.bigPicture
+                        ? SteamGlyph(size: glyphSize, color: ink)
+                        : Icon(_dockIcons[action], size: glyphSize, color: ink),
                   ),
                 ),
               ),

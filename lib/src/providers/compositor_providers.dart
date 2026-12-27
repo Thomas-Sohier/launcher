@@ -166,6 +166,9 @@ Future<CatalogApplication> applyLaunchConfig(
   required String exeRunner,
   bool Function(String command)? commandExists,
 }) async {
+  // The Steam client is no game: what is set here would reach every game it
+  // starts.
+  if (application.launchSpec.steamClient) return application;
   var prepared = await prepareEnhancements(application);
   if (config.displayScalePercent case final percent?
       when percent >= 100 && percent <= 250) {

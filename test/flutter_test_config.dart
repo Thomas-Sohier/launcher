@@ -6,6 +6,7 @@ import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
 import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
 import 'package:switch_launcher/src/features/battery/application/charge_limit_port.dart';
+import 'package:switch_launcher/src/features/big_picture/application/big_picture_port.dart';
 import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_port.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
@@ -48,6 +49,7 @@ import 'package:switch_launcher/src/features/update/application/update_check_sto
 import 'package:switch_launcher/src/providers/app_source_providers.dart';
 import 'package:switch_launcher/src/providers/audio_route_providers.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
+import 'package:switch_launcher/src/providers/big_picture_providers.dart';
 import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
 import 'package:switch_launcher/src/providers/connectivity_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
@@ -125,6 +127,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   createScreenPowerPort = () => const UnsupportedScreenPower();
   // ...nor asks steamos-manager whether a desktop session exists.
   createDesktopModePort = () => const UnsupportedDesktopMode();
+  // ...nor looks for their Steam account.
+  createBigPicturePort = () => const UnsupportedBigPicture();
   // ...nor drives joystick ring LEDs.
   createLedPort = () => const UnsupportedLed();
   // ...nor watches DRM connectors for external displays.

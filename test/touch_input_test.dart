@@ -18,7 +18,6 @@ import 'package:switch_launcher/src/features/diagnostics/application/log_reader_
 import 'package:switch_launcher/src/features/diagnostics/application/log_viewer_provider.dart';
 import 'package:switch_launcher/src/features/diagnostics/models/log_entry.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
-import 'package:switch_launcher/src/features/home/models/dock_action.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/close_game_state.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
@@ -420,7 +419,7 @@ void main() {
       expect(container.read(focusProvider).sectionIndex, 0);
     });
 
-    test('the status capsule and the dock both open the quick menu', () async {
+    test('the status items open the quick menu', () async {
       final container = await _shell(sections: _apps);
       final shell = container.read(shellControllerProvider.notifier);
 
@@ -430,16 +429,6 @@ void main() {
       shell.touch(const TouchKey(NavKey.b));
       await pumpEventQueue();
       expect(container.read(quickMenuProvider), isNull);
-
-      final dock = container.read(focusProvider).dock;
-      final button = TouchItem(
-        TouchArea.dock,
-        dock.indexOf(DockAction.quickMenu),
-      );
-      shell.touch(button);
-      if (container.read(quickMenuProvider) == null) shell.touch(button);
-      await pumpEventQueue();
-      expect(container.read(quickMenuProvider), isNotNull);
     });
 
     test('home tiles stay two-tap', () async {

@@ -15,6 +15,7 @@ import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
+import 'package:switch_launcher/src/providers/big_picture_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/desktop_mode_providers.dart';
@@ -402,17 +403,23 @@ final selectedTileIndexProvider = Provider<int>((ref) {
   return ref.watch(focusProvider.select((s) => s.tileIndex));
 });
 
-/// The dock's buttons: the Desktop one only where a desktop session exists
-/// and `show_desktop_button` keeps it.
+/// The dock's buttons: the Steam one only where Big Picture can open, the
+/// Desktop one only where a desktop session exists and `show_desktop_button`
+/// keeps it.
 final dockProvider = Provider<List<DockAction>>((ref) {
   final shown = ref.watch(
     settingsProvider.select((settings) => settings.home.showDesktopButton),
   );
   final available = ref.watch(desktopModeAvailableProvider).value ?? false;
-  if (!shown || !available) return kDefaultDock;
+  final desktop = shown && available;
+  final steam = ref.watch(bigPictureProvider.select((s) => s.value != null));
+  if (!desktop && !steam) return kDefaultDock;
   return [
     for (final action in kDefaultDock) ...[
-      if (action == DockAction.power) DockAction.desktop,
+      if (action == DockAction.power) ...[
+        if (steam) DockAction.bigPicture,
+        if (desktop) DockAction.desktop,
+      ],
       action,
     ],
   ];

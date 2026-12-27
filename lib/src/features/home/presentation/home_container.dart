@@ -117,13 +117,18 @@ class _StatusBarHost extends ConsumerWidget {
       // Each item subscribes on its own: a battery tick rebuilds only it, and
       // a hidden item does not keep its poller running.
       tunnelSlot: prefs.showNetwork
-          ? ActiveTunnel(size: size, padding: padding)
+          ? ActiveTunnel(
+              size: size,
+              showName: false,
+              quiet: true,
+              padding: padding,
+            )
           : null,
       networkSlot: prefs.showNetwork
-          ? ActiveNetwork(size: size, padding: padding)
+          ? ActiveNetwork(size: size, quiet: true, padding: padding)
           : null,
       bluetoothSlot: prefs.showNetwork
-          ? ActiveBluetooth(size: size, padding: padding)
+          ? ActiveBluetooth(size: size, quiet: true, padding: padding)
           : null,
       controllerBatteriesSlot: prefs.showControllerBattery
           ? const _ControllerBatteriesSlot()
@@ -143,34 +148,28 @@ class _SectionFilterBar extends ConsumerWidget {
     final activeIndex = ref.watch(focusProvider.select((s) => s.sectionIndex));
     if (sections.length <= 1) return const SizedBox.shrink();
     final home = context.style.home;
-    return DecoratedBox(
-      decoration: home.filterBar,
-      child: Padding(
-        padding: context.style.surfaces.consoleTrackPadding,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (index, section) in sections.indexed) ...[
-              if (index > 0) SizedBox(width: home.statusInnerGap),
-              Touchable(
-                target: TouchItem(TouchArea.section, index),
-                child: DecoratedBox(
-                  decoration: home.filterButton(active: index == activeIndex),
-                  child: Padding(
-                    padding: home.filterPadding,
-                    child: Text(
-                      section.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: home.filterLabel(active: index == activeIndex),
-                    ),
-                  ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (index, section) in sections.indexed) ...[
+          if (index > 0) SizedBox(width: home.statusInnerGap),
+          Touchable(
+            target: TouchItem(TouchArea.section, index),
+            child: Padding(
+              padding: home.filterPadding,
+              child: DecoratedBox(
+                decoration: home.filterButton(active: index == activeIndex),
+                child: Text(
+                  section.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: home.filterLabel(active: index == activeIndex),
                 ),
               ),
-            ],
-          ],
-        ),
-      ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -187,6 +186,7 @@ class _OwnBatterySlot extends ConsumerWidget {
       child: OwnBatteryIndicator(
         status: status,
         size: context.style.home.statusBatterySize,
+        quiet: true,
       ),
     );
   }
@@ -204,6 +204,7 @@ class _ControllerBatteriesSlot extends ConsumerWidget {
       child: ControllerBatteriesRow(
         batteries: batteries,
         size: context.style.home.statusIconSize,
+        quiet: true,
       ),
     );
   }

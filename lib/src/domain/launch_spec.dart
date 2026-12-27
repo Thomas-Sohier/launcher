@@ -42,6 +42,7 @@ class ApplicationLaunchSpec {
     this.environment = const {},
     this.processTree = false,
     this.wrapper = const [],
+    this.steamClient = false,
   }) : _arguments = arguments;
   final String executable;
   final List<String> _arguments;
@@ -70,6 +71,10 @@ class ApplicationLaunchSpec {
   /// starts it (Steam); [environment] is then meant for the game as well.
   final List<String> wrapper;
 
+  /// Opens the Steam client itself (Big Picture) rather than a program: one
+  /// already running is reused, and the session lasts as long as the client.
+  final bool steamClient;
+
   /// The same launch, through another command or with other variables.
   ApplicationLaunchSpec copyWith({
     String? executable,
@@ -87,6 +92,7 @@ class ApplicationLaunchSpec {
     environment: environment ?? this.environment,
     processTree: processTree,
     wrapper: wrapper ?? this.wrapper,
+    steamClient: steamClient,
   );
 
   @override
@@ -101,7 +107,8 @@ class ApplicationLaunchSpec {
       steamAppId == other.steamAppId &&
       mapEquals(environment, other.environment) &&
       processTree == other.processTree &&
-      listEquals(wrapper, other.wrapper);
+      listEquals(wrapper, other.wrapper) &&
+      steamClient == other.steamClient;
 
   @override
   int get hashCode => Object.hash(
@@ -117,5 +124,6 @@ class ApplicationLaunchSpec {
     ),
     processTree,
     Object.hashAll(wrapper),
+    steamClient,
   );
 }

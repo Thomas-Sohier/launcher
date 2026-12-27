@@ -37,7 +37,6 @@ class ResponsiveMetrics {
     required this.gridColumns,
     required this.gridTileWidth,
     required this.gridTileHeight,
-    required this.gridStart,
     required this.gridColumnGap,
     required this.gridVisibleRows,
     required this.titleGap,
@@ -85,22 +84,17 @@ class ResponsiveMetrics {
   /// 3 and 5 on a 16:9 or 16:10 screen, more on a wider one.
   final int rowColumns;
 
-  /// Open-folder grid: [gridColumns] columns (`grid_columns`) between the
-  /// row's margins, in the centre band plus the dock's place (the dock is
+  /// Open-folder grid: at least `grid_columns` columns, always from margin to
+  /// margin ([rowStart]), in the centre band plus the dock's place (the dock is
   /// hidden there). Tiles keep the configured aspect ratio: [gridTileHeight]
-  /// follows [gridTileWidth]. When a tile would be taller than the band (few
-  /// columns on a wide screen) it shrinks to fit and the grid is centred
-  /// from [gridStart].
+  /// follows [gridTileWidth]. When they shrink to fit the height, the room
+  /// freed on the side takes more columns.
   final int gridColumns;
   final double gridTileWidth;
   final double gridTileHeight;
 
-  /// Left edge of the first grid column.
-  final double gridStart;
-
-  /// Horizontal space between grid columns: [gridGap], widened when the tiles
-  /// had to shrink a little (one more row) so the grid still spans the row
-  /// from margin to margin, flush with the bars.
+  /// Horizontal space between grid columns: [gridGap], widened so that the grid
+  /// spans the row from margin to margin.
   final double gridColumnGap;
 
   /// Rows of the grid fully visible at once; the grid scrolls by rows past
@@ -140,8 +134,8 @@ class ResponsiveMetrics {
   static const double _pxTitleGap = 16;
   static const double _pxTileGap = 16;
   static const double _pxTileRadius = 12;
-  static const double _pxDockButton = 66;
-  static const double _pxDockGap = 18;
+  static const double _pxDockButton = 55;
+  static const double _pxDockGap = 15;
   static const double _pxFooter = 40;
   // Least room shared above the title, between the row and the dock, and under
   // it, where the name of the focused button hangs.
@@ -152,6 +146,8 @@ class ResponsiveMetrics {
   // a single row leaves the emptiest screen.
   static const double _minGridShrink = 0.8;
   static const double _minGridShrinkToTwo = 0.6;
+  // Widest column gap, in row gaps, before the grid takes one more column.
+  static const double _maxGridGapRatio = 2;
 
   factory ResponsiveMetrics.of(
     Size size, {
@@ -238,14 +234,28 @@ class ResponsiveMetrics {
       gridTileHeight = denser;
       gridTileWidth = gridTileHeight * tileAspectRatio;
     }
-    // Margin to margin when the slack is small (wider column gaps), centred
-    // when it is not (few columns capped by the height on a wide screen).
-    final slack = gridAvailable - columns * gridTileWidth;
-    final justified = columns > 1 ? slack / (columns - 1) : gridGap;
-    final gridColumnGap = columns > 1 && justified <= 3 * gridGap
-        ? justified
-        : gridGap;
-    final gridWidth = columns * gridTileWidth + (columns - 1) * gridColumnGap;
+    // Margin to margin: as many columns as the tiles leave room for, the rest
+    // spread between them. When that would open wide gaps, one more column of
+    // slightly smaller tiles closes them.
+    var gridFitted = columns;
+    var gridColumnGap = gridGap;
+    if (gridTileWidth > 0 && columns > 1) {
+      double gapFor(int count) =>
+          (gridAvailable - count * gridTileWidth) / (count - 1);
+      gridFitted = math.max(
+        columns,
+        ((gridAvailable + gridGap) / (gridTileWidth + gridGap) + 1e-6).floor(),
+      );
+      gridColumnGap = gapFor(gridFitted);
+      final narrower = widthFor(gridFitted + 1, gridAvailable);
+      if (gridColumnGap > _maxGridGapRatio * gridGap &&
+          narrower >= gridTileWidth * _minGridShrink) {
+        gridFitted += 1;
+        gridTileWidth = narrower;
+        gridTileHeight = gridTileWidth / tileAspectRatio;
+        gridColumnGap = gridGap;
+      }
+    }
 
     return ResponsiveMetrics._(
       screen: size,
@@ -267,10 +277,9 @@ class ResponsiveMetrics {
       rowStart: rowStart,
       rowColumns: rowColumns,
       footerInset: _pxFooterInset * marginScale,
-      gridColumns: columns,
+      gridColumns: gridFitted,
       gridTileWidth: gridTileWidth,
       gridTileHeight: gridTileHeight,
-      gridStart: rowStart + (gridAvailable - gridWidth) / 2,
       gridColumnGap: gridColumnGap,
       gridVisibleRows: gridVisibleRows,
       titleGap: _pxTitleGap * px,

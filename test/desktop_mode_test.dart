@@ -88,7 +88,6 @@ void main() {
         DockAction.library,
         DockAction.controllers,
         DockAction.settings,
-        DockAction.quickMenu,
         DockAction.desktop,
         DockAction.power,
       ]);

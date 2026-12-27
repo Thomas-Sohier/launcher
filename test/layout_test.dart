@@ -57,7 +57,7 @@ void main() {
         at(m.avatarSize, 36);
         at(m.safeInset, 28);
         at(m.rowStart, 32);
-        at(m.dockButtonSize, 66);
+        at(m.dockButtonSize, 55);
         at(m.tileSize, 292);
         at(m.tileHeight, 292);
         at(m.tileGap, 16);

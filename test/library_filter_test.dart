@@ -218,7 +218,8 @@ void main() {
       expect(container.read(focusProvider).selectedDock, DockAction.library);
       shell.navigate(NavKey.a);
       var focus = container.read(focusProvider);
-      expect(focus.currentFolder, same(all));
+      expect(focus.currentFolder?.id, all.id);
+      expect(focus.currentFolder?.children, all.children);
       expect(focus.libraryFilter, LibraryFilter.all);
       expect(focus.currentEntries, hasLength(all.children.length));
 

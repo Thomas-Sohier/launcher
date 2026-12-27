@@ -91,8 +91,9 @@ Le rendu est une **inspiration fonctionnelle et visuelle de type réplica**, san
 ### 5.1 Régions de l'écran
 
 **Barre de statut (haut)**
-- Gauche : avatar rond (initiale sur une couleur dérivée du nom, couleur prédéfinie ou image du joueur, `avatar`) + date courte optionnelle (« jeu. 22 oct. ») + titre optionnel (dossier ouvert).
-- Droite : cluster d'état — batterie des manettes sans fil, horloge (`HH:MM` ou 12 h), réseau (Ethernet, Wi-Fi en crans, hors ligne). **Batterie machine masquée** (home server sur HDMI, pas de batterie). Chaque item activable/masquable en config et dans *Paramètres › Accueil*.
+- Gauche : avatar rond (initiale sur une couleur dérivée du nom, couleur prédéfinie ou image du joueur, `avatar`).
+- Centre : noms des sections, celle affichée soulignée (plusieurs sections seulement).
+- Droite : glyphes blancs sans cadre — tunnel, réseau (Ethernet, Wi-Fi en crans), Bluetooth, batterie des manettes sans fil, batterie machine (si elle existe), horloge (`HH:MM` ou 12 h) avec la date courte dessous, en option (« jeu. 22 oct. »). Ce qui est coupé ou hors ligne n'est pas affiché. Chaque item activable/masquable en config et dans *Paramètres › Accueil*.
 
 **Rangée de vignettes (centre) — cœur de l'écran**
 - Une **rangée horizontale** de tuiles à ratio configurable, coins arrondis, défilement latéral.
@@ -124,7 +125,8 @@ Le rendu est une **inspiration fonctionnelle et visuelle de type réplica**, san
 
 **Dock (bas)**
 - Rangée de **boutons ronds** centrée (sections / actions rapides) : ex. Toutes les apps, Catégories, Média, Galerie, Manettes, Paramètres, Power. Composition configurable.
-- Boutons de 66 px sur la maquette 1280×720, multipliés par *Taille de l'interface*, à mi-hauteur entre les vignettes et le pied de page.
+- Boutons de 55 px sur la maquette 1280×720, multipliés par *Taille de l'interface*, à mi-hauteur entre les vignettes et le pied de page.
+- **Steam Big Picture** : affiché si Steam est installé, relié à un compte et activé comme source ; suivi comme une application, jamais mis en pause.
 - État focalisé visible (halo / agrandissement).
 
 **Paramètres** — catégories *Profil*, *Apparence*, *Accueil*, *Audio*,
@@ -543,7 +545,7 @@ exe_runner = ""                      # Linux : "wine" pour lister aussi les .exe
 all_software_sort = "recent"         # recent | title | source (L/R dans la grille)
 home_order = "recent"                # recent | config (Paramètres › Accueil)
 home_row_limit = 12                  # 6 à 100 tuiles avant « Tous les logiciels »
-grid_columns = 5                     # 3 à 10 colonnes dans un dossier ouvert / « Tous les logiciels »
+grid_columns = 5                     # colonnes au moins (3 à 10) dans un dossier ouvert / « Tous les logiciels »
 ui_scale = 1.0                       # 0.75 à 1.5 (Paramètres › Apparence)
 animations = true                    # micro-animations (Paramètres › Apparence)
 quick_pins = ["mako_output"]         # options ajoutées au menu rapide (Perfs & profils jeux › Graphismes)

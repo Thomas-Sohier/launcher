@@ -42,5 +42,6 @@ export 'src/widgets/qr_code_view.dart';
 export 'src/widgets/rule.dart';
 export 'src/widgets/settings_navigation.dart';
 export 'src/widgets/status_chip.dart';
+export 'src/widgets/steam_glyph.dart';
 export 'src/widgets/tile_overlays.dart';
 export 'src/widgets/virtual_keyboard.dart';

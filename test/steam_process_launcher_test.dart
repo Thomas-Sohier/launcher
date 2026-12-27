@@ -164,6 +164,80 @@ void main() {
     expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
   });
 
+  group('Big Picture', () {
+    const bigPicture = CatalogApplicationAdapter(
+      namespace: 'steam-client',
+      sourceId: 'big-picture',
+      title: 'Steam',
+      launchSpec: ApplicationLaunchSpec(
+        executable: 'steam',
+        arguments: ['-gamepadui', 'steam://open/bigpicture'],
+        steamClient: true,
+      ),
+    );
+
+    test('reuses the running client and follows all of it', () async {
+      // The client hangs from its script, which restarts it after an update.
+      process(490, 1, ['bash', '/home/u/.local/share/Steam/steam.sh']);
+      process(500, 490, ['/home/u/.local/share/Steam/ubuntu12_32/steam']);
+
+      final launch = await launcher().launch(bigPicture);
+      expect(started.single, [
+        'steam',
+        '-gamepadui',
+        'steam://open/bigpicture',
+      ]);
+      expect(launch.scope, const ProcessScope.tree(490));
+      expect(launch.startTimeTicks, 1490);
+    });
+
+    test('waits for a client that is starting', () async {
+      Directory('${proc.path}/500').deleteSync(recursive: true);
+      final pending = launcher().launch(bigPicture);
+      await Future<void>.delayed(const Duration(milliseconds: 15));
+      process(800, 1, ['/home/u/.local/share/Steam/steamrt64/steam']);
+      expect((await pending).pid, 800);
+    });
+
+    test('a client that never starts fails with a typed error', () async {
+      Directory('${proc.path}/500').deleteSync(recursive: true);
+      await expectLater(
+        launcher(timeout: const Duration(milliseconds: 30)).launch(bigPicture),
+        throwsA(
+          isA<ProcessLaunchException>().having(
+            (e) => e.reason,
+            'reason',
+            ProcessLaunchFailure.steamNotStarted,
+          ),
+        ),
+      );
+    });
+
+    test('closing asks the client to quit before any signal', () async {
+      final linux = launcher();
+      final launch = await linux.launch(bigPicture);
+      started.clear();
+
+      final closing = linux.terminate(launch.scope, Duration.zero);
+      await Future<void>.delayed(const Duration(milliseconds: 15));
+      expect(started.single, ['steam', '-shutdown']);
+      expect(signals.sent, isEmpty);
+
+      signals.dead.add(500);
+      await closing;
+      expect(signals.sent, isEmpty);
+    });
+
+    test('refused while Steam runs on another display (KDE)', () async {
+      environ(500, {'DISPLAY': ':0'});
+      await expectLater(
+        launcher().launch(bigPicture),
+        throwsA(isA<ProcessLaunchException>()),
+      );
+      expect(started, isEmpty);
+    });
+  });
+
   test('refuses while Steam runs on another display (KDE)', () async {
     environ(500, {'DISPLAY': ':0'});
     await expectLater(

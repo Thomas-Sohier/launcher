@@ -16,6 +16,7 @@ import 'package:switch_launcher/src/features/session_switch/models/session_switc
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/providers/big_picture_providers.dart';
 import 'package:switch_launcher/src/providers/desktop_mode_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
@@ -193,8 +194,9 @@ class HomeInput extends ShellInput {
         _routes.openControllers();
       case DockAction.settings:
         _routes.openSettings();
-      case DockAction.quickMenu:
-        toggleQuickMenu();
+      case DockAction.bigPicture:
+        final steam = ref.read(bigPictureProvider).value;
+        if (steam != null) launch(steam);
       case DockAction.desktop:
         final ctrl = lifecycle;
         if (ctrl != null && ctrl.hasActive) {

@@ -1,5 +1,7 @@
-// Glyphs of the links and radios, shared by the home status capsule and the
-// strip of the side panels: tunnel, network, Bluetooth.
+// Glyphs of the links and radios, shared by the home top bar and the strip of
+// the side panels: tunnel, network, Bluetooth.
+//
+// The top bar draws them `quiet`: one colour, and nothing for what is off.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
@@ -15,10 +17,12 @@ class NetworkStatusIcon extends StatelessWidget {
     required this.status,
     required this.size,
     this.airplane = false,
+    this.quiet = false,
   });
 
   final NetworkStatus status;
   final double size;
+  final bool quiet;
 
   /// Every radio is off: a plane stands for the wireless link. A wired one
   /// still works, and keeps its glyph.
@@ -31,7 +35,11 @@ class NetworkStatusIcon extends StatelessWidget {
     if (airplane && status is! NetworkWired) {
       return Semantics(
         label: strings.text('Airplane mode'),
-        child: Icon(LucideIcons.plane, size: size, color: colors.warning),
+        child: Icon(
+          LucideIcons.plane,
+          size: size,
+          color: quiet ? colors.onSurface : colors.warning,
+        ),
       );
     }
     final (icon, label) = switch (status) {
@@ -51,8 +59,8 @@ class NetworkStatusIcon extends StatelessWidget {
       ),
       NetworkOffline() => (LucideIcons.wifiOff, 'Offline'),
     };
-    if (icon == null) return const SizedBox.shrink();
     final offline = status is NetworkOffline;
+    if (icon == null || (quiet && offline)) return const SizedBox.shrink();
     final glyph = Icon(
       icon,
       size: size,
@@ -111,16 +119,19 @@ class TunnelIndicator extends StatelessWidget {
     required this.name,
     required this.size,
     this.showName = true,
+    this.quiet = false,
   });
 
   final String name;
   final double size;
   final bool showName;
+  final bool quiet;
 
   @override
   Widget build(BuildContext context) {
     final home = context.style.home;
-    final accent = context.style.colors.accent;
+    final colors = context.style.colors;
+    final accent = quiet ? colors.onSurface : colors.accent;
     return Semantics(
       label: 'WireGuard · $name',
       excludeSemantics: true,
@@ -149,11 +160,13 @@ class ActiveTunnel extends ConsumerWidget {
     super.key,
     required this.size,
     this.showName = true,
+    this.quiet = false,
     this.padding = EdgeInsets.zero,
   });
 
   final double size;
   final bool showName;
+  final bool quiet;
   final EdgeInsets padding;
 
   @override
@@ -167,7 +180,12 @@ class ActiveTunnel extends ConsumerWidget {
     if (name == null || name.trim().isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: padding,
-      child: TunnelIndicator(name: name.trim(), size: size, showName: showName),
+      child: TunnelIndicator(
+        name: name.trim(),
+        size: size,
+        showName: showName,
+        quiet: quiet,
+      ),
     );
   }
 }
@@ -177,10 +195,12 @@ class ActiveNetwork extends ConsumerWidget {
   const ActiveNetwork({
     super.key,
     required this.size,
+    this.quiet = false,
     this.padding = EdgeInsets.zero,
   });
 
   final double size;
+  final bool quiet;
   final EdgeInsets padding;
 
   @override
@@ -189,10 +209,17 @@ class ActiveNetwork extends ConsumerWidget {
     final status = ref.watch(networkStatusProvider);
     final airplane =
         ref.watch(connectivityProvider.select((r) => r.airplane)) ?? false;
-    if (status is NetworkUnknown && !airplane) return const SizedBox.shrink();
+    final nothing =
+        status is NetworkUnknown || (quiet && status is NetworkOffline);
+    if (nothing && !airplane) return const SizedBox.shrink();
     return Padding(
       padding: padding,
-      child: NetworkStatusIcon(status: status, size: size, airplane: airplane),
+      child: NetworkStatusIcon(
+        status: status,
+        size: size,
+        airplane: airplane,
+        quiet: quiet,
+      ),
     );
   }
 }
@@ -202,17 +229,19 @@ class ActiveBluetooth extends ConsumerWidget {
   const ActiveBluetooth({
     super.key,
     required this.size,
+    this.quiet = false,
     this.padding = EdgeInsets.zero,
   });
 
   final double size;
+  final bool quiet;
   final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(connectivityFollowerProvider);
     final on = ref.watch(connectivityProvider.select((r) => r.bluetooth));
-    if (on == null) return const SizedBox.shrink();
+    if (on == null || (quiet && !on)) return const SizedBox.shrink();
     return Padding(
       padding: padding,
       child: BluetoothStatusIcon(on: on, size: size),

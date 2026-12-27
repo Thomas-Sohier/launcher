@@ -91,14 +91,14 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `level_osd_volume_2560x1600.png` | indicateur de volume (OSD) en haut à gauche : icône, barre de niveau, « 45 % » |
 | `home_last_launch_1920x1080.png` | accueil avec historique : « Dernier lancement : RetroArch · il y a 2 h · 12 h jouées » dans la bande vide sous la rangée |
 | `home_dock_1920x1080.png` | accueil, focus sur le dock |
-| `home_tv_1920x1080.png`, `home_grid_tv_1920x1080.png` | sur un téléviseur, interface à 130 % et cinq tuiles portrait par rangée : accueil avec les boutons ronds à mi-hauteur entre tuiles et pied de page, puis grille de deux rangées entières |
+| `home_tv_1920x1080.png`, `home_grid_tv_1920x1080.png` | sur un téléviseur, interface à 130 % et cinq tuiles portrait par rangée : accueil (français) avec la date sous l'heure, le Bluetooth coupé donc absent, la tuile *Tous les logiciels* sélectionnée (trois jaquettes, « 38 ») et le bouton Steam ; puis grille de deux rangées de six tuiles, d'un bord à l'autre |
 | `home_favorites_1920x1080.png` | accueil, rangée des favoris (Y) |
-| `home_all_software_1920x1080.png` | rangée coupée à la limite par défaut (12), tuile « Tous les logiciels » sélectionnée |
+| `home_all_software_1920x1080.png` | rangée coupée à la limite par défaut (12), tuile « Tous les logiciels » sélectionnée (trois jaquettes et le nombre) |
 | `home_all_software_grid_1920x1080.png` | grille « Tous les logiciels » filtrée (Steam), rappel « R ‹ Steam · 7 › » |
 | `home_folders_before_click_1920x1080.png` | accueil, tuiles dossier |
 | `home_folder_local_after_click_1920x1080.png` | dossier « PC local » ouvert en grille |
-| `status_battery_charging_2560x1600.png`, `status_battery_low_2560x1600.png` | barre d'état avec la batterie de la machine : 64 % en charge (éclair), 11 % en rouge |
-| `home_status_bar_1920x1080.png` | barre d'état complète : trois manettes (pleine, en charge, critique), date, horloge, filaire ; batterie la plus basse rappelée dans le pied de page |
+| `status_battery_charging_2560x1600.png`, `status_battery_low_2560x1600.png` | barre d'état avec la batterie de la machine : 64 % en charge (éclair), 11 % (chiffre en rouge) |
+| `home_status_bar_1920x1080.png` | barre d'état complète : filaire, trois manettes (pleine, en charge, critique), horloge et date dessous ; batterie la plus basse rappelée dans le pied de page |
 | `overlay_1920x1080.png`, `overlay_2560x1600.png` | menu Guide, panneau à gauche : heure et batteries, jaquette, « En pause depuis 12 min · session de 1 h 12 », six actions, rappels B/Y/A |
 | `switch_game_1920x1080.png`, `close_game_confirm_1920x1080.png` | depuis le menu Guide : liste des 3 derniers jeux, confirmation « Fermer le jeu » |
 | `power_menu_1920x1080.png` | menu Alimentation du dock |
@@ -156,7 +156,7 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `settings_status_bar_1920x1080.png` | Paramètres › Accueil, section « Barre d'état et raccourcis », ligne « Horloge » sélectionnée |
 | `settings_row_limit_1920x1080.png` | Paramètres › Accueil, « Tuiles par rangée » en cours de réglage (chevrons, rappels ←/→, L/R, A, B) |
 | `settings_ui_scale_1920x1080.png` | Paramètres › Apparence, « Taille de l'interface » en cours de réglage (125 %, rappels L/R ±25 %) |
-| `home_ui_scale_150_1280x720.png`, `settings_ui_scale_150_1280x720.png` | accueil (date à gauche) et Paramètres à 150 % sur un petit écran |
+| `home_ui_scale_150_1280x720.png`, `settings_ui_scale_150_1280x720.png` | accueil (horloge masquée, date seule à droite) et Paramètres à 150 % sur un petit écran |
 | `settings_games_1920x1080.png`, `settings_game_folders_1920x1080.png`, `settings_game_folder_browser_1920x1080.png` | Paramètres › Bibliothèque : catégorie (sous-menu « Sources automatiques », dossiers locaux, configuration des jeux), sous-page des dossiers de jeux, navigateur |
 | `settings_connections_1920x1080.png` | Paramètres › Connexions (français) : interrupteurs Wi-Fi et Bluetooth, réseau et appareil en service, tunnel WireGuard |
 | `settings_wifi_1920x1080.png`, `settings_bluetooth_1920x1080.png`, `settings_wireguard_empty_1920x1080.png` | Paramètres › Connexions : liste des réseaux (en service, enregistré, ouvert, à identifiant, protégé), liste des appareils, WireGuard sans tunnel |

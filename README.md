@@ -88,9 +88,12 @@ their respective publishers; no game is provided with this project.</sub>
   to 100), the *All software* tile (or the *Library* button of the dock) opens
   the whole catalog, filterable with **L/R**, sortable with **+** (recent,
   A–Z, Z–A) and searchable with **−** (virtual keyboard; **B** clears the
-  search before leaving). Folders and *All software* are
-  shown as a grid of **5** columns (*Grid columns*, from 3 to 10), with whole
-  rows only: tiles shrink a little when that fits one more row. The title of
+  search before leaving). The tile shows up to three covers (games missing from
+  the row first) and, in its last quarter, the number of applications.
+  Folders and *All software* are shown as an edge-to-edge grid of at least **5**
+  columns (*Grid columns*, from 3 to 10), with whole rows only: tiles shrink a
+  little when that fits one more row, and the width freed takes more columns.
+  The title of
   the selected tile fits the width of the card, on 2 lines at most. Row and grid
   are aligned with the content edges of the top and bottom bars (same inset);
   the top bar does not repeat the name of the open folder, the breadcrumb in the
@@ -145,6 +148,11 @@ their respective publishers; no game is provided with this project.</sub>
   nothing goes to `config.toml`. Only shown when UPower can limit the battery.
 - **Desktop button (Bazzite)**: a dock button to switch to KDE through
   `steamos-manager` (only shown when available).
+- **Steam Big Picture button**: a dock button that opens Steam's full-screen
+  interface, shown when `steam` is installed, an account is signed in on this
+  machine and the *Steam* source is on (`source_steam`). The **Guide** button
+  opens the Guide menu over it without pausing Steam; closing the application
+  asks Steam to quit.
 - **Quick menu (Legion Go)**: a panel on the right with three tabs (**L/R** to
   switch between *Controls*, *Graphics* and *Performance*); the game keeps
   running behind it. Brightness, volume and global CPU/performance settings
@@ -346,9 +354,11 @@ their respective publishers; no game is provided with this project.</sub>
   picture…*), and *Activity statistics* (total play time, played games count,
   top 5 most played and 5 most recently launched games from `play_time.json` and
   `history.json`).
-- **Indicators**: clock (24 h / 12 h / hidden), short date, network (wired /
-  Wi-Fi / offline), machine battery and wireless controllers' batteries. Each
-  item is set in *Settings › Home*, under *Status bar and shortcuts*.
+- **Indicators**: bare white icons that follow the interface size: WireGuard
+  tunnel, network (wired / Wi-Fi), Bluetooth, wireless controllers' batteries,
+  machine battery, then the clock (24 h / 12 h / hidden) with the date under it.
+  What is off or offline is not shown; only the figure of a low battery turns
+  red. Touching these icons opens the quick menu. Each item is set in *Settings › Home*, under *Status bar and shortcuts*.
 - **System information, updates & diagnostics**: *Settings › System › System
   information* shows, read-only, the machine, system, kernel, uptime, internal
   disk, external/removable storage volumes (microSD / USB, deduplicated on
@@ -646,7 +656,7 @@ ssh <target> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log
 | `rumble_intensity` | `"high"` | Built-in controller vibration intensity on supported hardware (`"off"`, `"low"`, `"medium"`, `"high"`) (*Settings › Controllers › Vibration*) |
 | `home_order` | `"recent"` | Tile order: `"recent"` or `"config"` |
 | `home_row_limit` | `12` | Tiles before *All software* (`6` to `100`) |
-| `grid_columns` | `5` | Grid columns of an open folder and of *All software* (`3` to `10`, *Settings › Home › Grid columns*) |
+| `grid_columns` | `5` | Least grid columns of an open folder and of *All software* (`3` to `10`, *Settings › Home › Grid columns*) |
 | `folder_sources` | `[]` | Enabled folders (`steam`, `emulation`, `pcGames`, `applications`, `mine`) |
 | `game_folders` | `[]` | Folders scanned for PC games |
 | `exe_runner` | `""` | `.exe` runner on Linux (e.g. `"wine"`, `"umu-run"`) |

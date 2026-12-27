@@ -1,12 +1,12 @@
 // Layer 5 — top status bar (§5.1).
 //
-// Left: round user avatar. Centre: section filters. Right: a capsule with the
-// tunnel, the network, Bluetooth, the controller batteries, the machine's own
-// battery (only when it has one), the date and the clock.
-// Touching it opens the quick menu. Each item is toggleable in Settings › Home
+// Left: round user avatar. Centre: section names. Right, bare white glyphs as on
+// the console: tunnel, network, Bluetooth, controller batteries, the machine's
+// own battery, then the clock with the date under it. What is off or absent
+// takes no place.
+// Touching them opens the quick menu. Each item is toggleable in Settings › Home
 // › Status bar.
 
-import 'package:flutter/rendering.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -57,28 +57,29 @@ class StatusBar extends StatelessWidget {
   final DateTime Function() now;
 
   /// Self-updating items: when given they replace [batteries], [network] and
-  /// [battery], so that a change in one rebuilds only its own item. Each slot brings its own spacing ([itemPadding]) and
-  /// decides itself whether it is shown.
+  /// [battery], so that a change in one rebuilds only its own item. Each slot
+  /// brings its own spacing ([itemPadding]) and decides itself whether it is
+  /// shown.
   final Widget? tunnelSlot;
   final Widget? bluetoothSlot;
   final Widget? controllerBatteriesSlot;
   final Widget? networkSlot;
   final Widget? batterySlot;
 
-  /// Optional centered filter pill bar shown between the profile and status
-  /// capsule when multiple sections are available.
+  /// Section names between the avatar and the status items, when there are
+  /// several sections.
   final Widget? centerSlot;
 
-  /// Space around an item of the capsule: half the gap between two, so a
-  /// hidden item leaves none.
+  /// Space before an item, which it brings itself: a hidden one leaves none,
+  /// and the last one ends on the margin.
   static EdgeInsets itemPadding(BuildContext context) =>
-      EdgeInsets.symmetric(horizontal: context.style.space.sm);
+      EdgeInsets.only(left: context.style.home.statusItemGap);
 
   @override
   Widget build(BuildContext context) {
     final m = metrics;
     final home = context.style.home;
-    final capsule = _capsule(context);
+    final status = _status(context);
 
     // RepaintBoundary isole le raster de la barre d'état
     // des animations du carrousel/grille de jeux situées sous elle.
@@ -104,12 +105,12 @@ class StatusBar extends StatelessWidget {
               Expanded(
                 child: Align(
                   alignment: Alignment.centerRight,
-                  child: capsule ?? const SizedBox.shrink(),
+                  child: status ?? const SizedBox.shrink(),
                 ),
               ),
-            ] else if (capsule != null) ...[
+            ] else if (status != null) ...[
               SizedBox(width: home.statusBarGap),
-              capsule,
+              status,
             ],
           ],
         ),
@@ -118,7 +119,7 @@ class StatusBar extends StatelessWidget {
   }
 
   /// Null when every item is switched off or absent.
-  Widget? _capsule(BuildContext context) {
+  Widget? _status(BuildContext context) {
     final s = prefs;
     final home = context.style.home;
     final padding = itemPadding(context);
@@ -128,35 +129,44 @@ class StatusBar extends StatelessWidget {
       ?tunnelSlot,
       if (networkSlot case final slot?)
         slot
-      else if (s.showNetwork && network is! NetworkUnknown)
-        item(NetworkStatusIcon(status: network, size: size)),
+      else if (s.showNetwork &&
+          network is! NetworkUnknown &&
+          network is! NetworkOffline)
+        item(NetworkStatusIcon(status: network, size: size, quiet: true)),
       ?bluetoothSlot,
       if (controllerBatteriesSlot case final slot?)
         slot
       else if (s.showControllerBattery && batteries.isNotEmpty)
-        item(ControllerBatteriesRow(batteries: batteries, size: size)),
+        item(
+          ControllerBatteriesRow(batteries: batteries, size: size, quiet: true),
+        ),
       if (batterySlot case final slot?)
         slot
       else if (battery case final battery? when s.showBattery)
         item(
-          OwnBatteryIndicator(status: battery, size: home.statusBatterySize),
-        ),
-      if (s.showDate)
-        item(
-          MinuteTicker(
-            now: now,
-            builder: (time) => Text(
-              context.launcher.strings.shortDate(time),
-              style: home.statusDate,
-            ),
+          OwnBatteryIndicator(
+            status: battery,
+            size: home.statusBatterySize,
+            quiet: true,
           ),
         ),
-      if (s.showClock)
+      if (s.showClock || s.showDate)
         item(
           MinuteTicker(
             now: now,
-            builder: (time) =>
-                Text(formatClock(time, s.clockFormat), style: home.status),
+            builder: (time) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (s.showClock)
+                  Text(formatClock(time, s.clockFormat), style: home.barClock),
+                if (s.showDate)
+                  Text(
+                    context.launcher.strings.shortDate(time),
+                    style: home.barDate,
+                  ),
+              ],
+            ),
           ),
         ),
     ];
@@ -166,151 +176,9 @@ class StatusBar extends StatelessWidget {
       child: FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerRight,
-        child: _StatusCapsule(
-          padding: home.statusPadding - padding,
-          decoration: home.statusCapsule,
-          child: Row(mainAxisSize: MainAxisSize.min, children: items),
-        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: items),
       ),
     );
-  }
-}
-
-/// Draws the status capsule only while its content has non-empty size, so
-/// self-updating slots that all return [SizedBox.shrink] never leave an empty
-/// pill on screen and never require [StatusBar] to subscribe to their state.
-class _StatusCapsule extends SingleChildRenderObjectWidget {
-  const _StatusCapsule({
-    required this.padding,
-    required this.decoration,
-    required super.child,
-  });
-
-  final EdgeInsets padding;
-  final Decoration decoration;
-
-  EdgeInsets _effectivePadding(BuildContext context) =>
-      padding.add(decoration.padding).resolve(Directionality.of(context));
-
-  @override
-  _RenderStatusCapsule createRenderObject(BuildContext context) =>
-      _RenderStatusCapsule(
-        padding: _effectivePadding(context),
-        decoration: decoration,
-        configuration: createLocalImageConfiguration(context),
-      );
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    _RenderStatusCapsule renderObject,
-  ) {
-    renderObject
-      ..padding = _effectivePadding(context)
-      ..decoration = decoration
-      ..configuration = createLocalImageConfiguration(context);
-  }
-}
-
-class _RenderStatusCapsule extends RenderShiftedBox {
-  _RenderStatusCapsule({
-    required EdgeInsets padding,
-    required Decoration decoration,
-    required ImageConfiguration configuration,
-  }) : _padding = padding,
-       _decoration = decoration,
-       _configuration = configuration,
-       super(null);
-
-  EdgeInsets _padding;
-  Decoration _decoration;
-  ImageConfiguration _configuration;
-  BoxPainter? _painter;
-
-  set padding(EdgeInsets value) {
-    if (_padding == value) return;
-    _padding = value;
-    markNeedsLayout();
-  }
-
-  set decoration(Decoration value) {
-    if (_decoration == value) return;
-    _painter?.dispose();
-    _painter = null;
-    _decoration = value;
-    markNeedsPaint();
-  }
-
-  set configuration(ImageConfiguration value) {
-    if (_configuration == value) return;
-    _configuration = value;
-    markNeedsPaint();
-  }
-
-  @override
-  void detach() {
-    _painter?.dispose();
-    _painter = null;
-    super.detach();
-  }
-
-  @override
-  void dispose() {
-    _painter?.dispose();
-    _painter = null;
-    super.dispose();
-  }
-
-  @override
-  Size computeDryLayout(BoxConstraints constraints) {
-    final child = this.child;
-    if (child == null) return constraints.constrain(Size.zero);
-    final childSize = child.getDryLayout(constraints.deflate(_padding));
-    if (childSize.isEmpty) return constraints.constrain(Size.zero);
-    return constraints.constrain(
-      Size(
-        childSize.width + _padding.horizontal,
-        childSize.height + _padding.vertical,
-      ),
-    );
-  }
-
-  @override
-  void performLayout() {
-    final child = this.child;
-    if (child == null) {
-      size = constraints.constrain(Size.zero);
-      return;
-    }
-    child.layout(constraints.deflate(_padding), parentUsesSize: true);
-    final childParentData = child.parentData! as BoxParentData;
-    if (child.size.isEmpty) {
-      childParentData.offset = Offset.zero;
-      size = constraints.constrain(Size.zero);
-      return;
-    }
-    childParentData.offset = Offset(_padding.left, _padding.top);
-    size = constraints.constrain(
-      Size(
-        child.size.width + _padding.horizontal,
-        child.size.height + _padding.vertical,
-      ),
-    );
-  }
-
-  @override
-  bool hitTest(BoxHitTestResult result, {required Offset position}) {
-    if (size.isEmpty) return false;
-    return super.hitTest(result, position: position);
-  }
-
-  @override
-  void paint(PaintingContext context, Offset offset) {
-    if (size.isEmpty) return;
-    (_painter ??= _decoration.createBoxPainter(
-      markNeedsPaint,
-    )).paint(context.canvas, offset, _configuration.copyWith(size: size));
-    super.paint(context, offset);
   }
 }
 

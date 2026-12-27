@@ -133,7 +133,10 @@ void main() {
       expect(withAllSoftware(apps.take(12).toList(), all, 12), hasLength(12));
       final row = withAllSoftware(apps, all, 12);
       expect(row, hasLength(HomeSettings.defaultRowLimit + 1));
-      expect(row.last, same(all));
+      final tile = row.last as AllSoftwareFolder;
+      expect(tile.children, all.children);
+      // Its preview prefers what the row does not show.
+      expect(tile.shown, {for (final app in apps.take(12)) app.id});
       expect(all.id, 'folder:all');
       expect(all.badge, '14');
     });

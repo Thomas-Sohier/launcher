@@ -1,4 +1,8 @@
-// Battery indicators, shared by the home status bar and the side panels.
+// Battery indicators, shared by the home top bar and the side panels.
+//
+// The top bar draws them `quiet`: larger figures and one colour, where only the
+// figure of a low battery turns red, and no bolt between the controllers'
+// figures.
 
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +20,7 @@ class OwnBatteryIndicator extends StatelessWidget {
     required this.size,
     this.label,
     this.semanticsLabel,
+    this.quiet = false,
   });
 
   final BatteryStatus status;
@@ -24,12 +29,16 @@ class OwnBatteryIndicator extends StatelessWidget {
   /// Text next to the icon; the bare percentage when null.
   final String? label;
   final String? semanticsLabel;
+  final bool quiet;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.style.colors;
     final strings = context.launcher.strings;
-    final color = status.low ? colors.danger : colors.textSecondary;
+    final home = context.style.home;
+    final text = quiet
+        ? home.barFigures
+        : home.status.copyWith(color: colors.textSecondary);
     return Semantics(
       label:
           semanticsLabel ??
@@ -44,18 +53,22 @@ class OwnBatteryIndicator extends StatelessWidget {
           if (status.charging)
             Icon(
               LucideIcons.zap,
-              size: context.style.home.chargeBoltSize(size),
-              color: colors.accent,
+              size: home.chargeBoltSize(size),
+              color: quiet ? colors.onSurface : colors.accent,
             ),
           Icon(
             batteryIcon(status),
             size: size,
-            color: status.low ? colors.danger : colors.batteryGlyph,
+            color: quiet
+                ? colors.onSurface
+                : status.low
+                ? colors.danger
+                : colors.batteryGlyph,
           ),
-          SizedBox(width: context.style.home.statusInnerGap),
+          SizedBox(width: home.statusInnerGap),
           Text(
             label ?? '${status.percent} %',
-            style: context.style.home.status.copyWith(color: color),
+            style: status.low ? text.copyWith(color: colors.danger) : text,
           ),
         ],
       ),
@@ -71,9 +84,11 @@ class ControllerBatteriesRow extends StatelessWidget {
     super.key,
     required this.batteries,
     required this.size,
+    this.quiet = false,
   });
 
   final List<ControllerBattery> batteries;
+  final bool quiet;
 
   /// Side of the gamepad glyph.
   final double size;
@@ -83,7 +98,7 @@ class ControllerBatteriesRow extends StatelessWidget {
     final colors = context.style.colors;
     final home = context.style.home;
     final strings = context.launcher.strings;
-    final text = home.statusMuted;
+    final text = quiet ? home.barFigures : home.statusMuted;
     return Semantics(
       label: [
         for (final battery in batteries)
@@ -97,12 +112,16 @@ class ControllerBatteriesRow extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(LucideIcons.gamepad2, size: size, color: colors.textSecondary),
+          Icon(
+            LucideIcons.gamepad2,
+            size: size,
+            color: quiet ? colors.onSurface : colors.textSecondary,
+          ),
           SizedBox(width: home.statusInnerGap),
           for (final (i, battery) in batteries.indexed) ...[
             if (i > 0) Text('/', style: text),
             if (battery.percent case final percent?) ...[
-              if (battery.charging)
+              if (battery.charging && !quiet)
                 Icon(
                   LucideIcons.zap,
                   size: home.chargeBoltSize(size),

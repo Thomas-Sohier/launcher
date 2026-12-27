@@ -25,7 +25,7 @@ class LastLaunchLine extends ConsumerWidget {
     final name = last.title ?? last.id;
     // An entry written before the history kept its time only has a name.
     final at = last.at;
-    final size = style.home.statusIconSize;
+    final size = style.home.lastLaunchIconSize;
     // The label, not the duration: a checkpoint that leaves it unchanged
     // rebuilds nothing.
     final played = ref.watch(

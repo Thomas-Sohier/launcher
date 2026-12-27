@@ -90,9 +90,12 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   *Bibliothèque* du dock) ouvre tout le catalogue filtrable avec **L/R**,
   triable avec **+** (récent, A–Z, Z–A) et cherchable avec **−** (clavier
   virtuel ; **B** efface d'abord la recherche avant de quitter).
-  Dossiers et *Tous les logiciels* s'affichent en grille de **5** colonnes
-  (*Colonnes de la grille*, de 3 à 10), par rangées entières : les tuiles
-  rétrécissent un peu quand cela fait tenir une rangée de plus. Le titre de la
+  La tuile montre jusqu'à trois jaquettes (d'abord des jeux absents de la
+  rangée) et, dans son dernier quart, le nombre de logiciels.
+  Dossiers et *Tous les logiciels* s'affichent en grille, d'un bord à l'autre,
+  d'au moins **5** colonnes (*Colonnes de la grille*, de 3 à 10), par rangées
+  entières : les tuiles rétrécissent un peu quand cela fait tenir une rangée de
+  plus, et la largeur ainsi libérée prend des colonnes en plus. Le titre de la
   tuile sélectionnée
   tient sur la largeur de la carte, en 2 lignes au plus. Rangée et grille sont
   alignées sur les bords du contenu des barres haute et basse (même retrait) ;
@@ -156,6 +159,11 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   UPower peut limiter la batterie.
 - **Bouton Bureau (Bazzite)** : pastille du dock pour basculer vers KDE via
   `steamos-manager` (affichée uniquement si disponible).
+- **Bouton Steam Big Picture** : pastille du dock qui ouvre l'interface plein
+  écran de Steam, affichée si `steam` est installé, si un compte y est connecté
+  sur cette machine et si la source *Steam* est active (`source_steam`). Le
+  bouton **Guide** y ouvre le menu Guide sans mettre Steam en pause ; fermer le
+  logiciel demande à Steam de quitter.
 - **Menu rapide (Legion Go)** : panneau à droite avec trois onglets (**L/R**
   pour basculer entre *Réglages*, *Graphismes* et *Performance*) ; le jeu
   continue derrière. La luminosité, le volume et les réglages CPU/performance
@@ -365,9 +373,12 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   colorée ou image choisie dans *Paramètres › Profil › Choisir une image…*), et
   *Statistiques d'activité* (temps de jeu total, nombre de jeux joués, top 5 des
   plus joués et 5 derniers lancements issus de `play_time.json` et `history.json`).
-- **Indicateurs** : horloge (24 h / 12 h / masquée), date courte, réseau
-  (filaire / Wi-Fi / hors ligne), batterie machine et batterie des manettes
-  sans fil. Chaque élément se règle dans *Paramètres › Accueil*, sous *Barre
+- **Indicateurs** : icônes blanches sans cadre, à la taille de l'interface :
+  tunnel WireGuard, réseau (filaire / Wi-Fi), Bluetooth, batterie des manettes
+  sans fil, batterie machine, puis l'horloge (24 h / 12 h / masquée) et la date
+  dessous. Ce qui est coupé ou hors ligne n'est pas affiché ; seul le chiffre
+  d'une batterie faible passe en rouge. Toucher ces icônes ouvre le menu
+  rapide. Chaque élément se règle dans *Paramètres › Accueil*, sous *Barre
   d'état et raccourcis*.
 - **Informations système, mises à jour & diagnostic** : *Paramètres › Système ›
   Informations système* affiche en lecture seule la machine, le système, le
@@ -677,7 +688,7 @@ ssh <cible> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log"
 | `rumble_intensity` | `"high"` | Intensité de vibration des manettes intégrées sur le matériel compatible (`"off"`, `"low"`, `"medium"`, `"high"`) (*Paramètres › Manettes › Vibration*) |
 | `home_order` | `"recent"` | Ordre des tuiles : `"recent"` ou `"config"` |
 | `home_row_limit` | `12` | Tuiles avant *Tous les logiciels* (`6` à `100`) |
-| `grid_columns` | `5` | Colonnes de la grille d'un dossier ouvert et de *Tous les logiciels* (`3` à `10`, *Paramètres › Accueil › Colonnes de la grille*) |
+| `grid_columns` | `5` | Colonnes, au moins, de la grille d'un dossier ouvert et de *Tous les logiciels* (`3` à `10`, *Paramètres › Accueil › Colonnes de la grille*) |
 | `folder_sources` | `[]` | Dossiers activés (`steam`, `emulation`, `pcGames`, `applications`, `mine`) |
 | `game_folders` | `[]` | Dossiers scannés pour les jeux PC |
 | `exe_runner` | `""` | Lanceur `.exe` sous Linux (ex. `"wine"`, `"umu-run"`) |

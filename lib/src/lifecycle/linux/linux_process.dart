@@ -97,7 +97,9 @@ class LinuxProcess implements ProcessPort {
   }) async {
     final spec = application.launchSpec;
     final steamAppId = spec.steamAppId;
-    final launch = steamAppId == null
+    final launch = spec.steamClient
+        ? await _steam.openClient(spec, isCancelled: isCancelled)
+        : steamAppId == null
         ? await _spawn(application.id, spec)
         : await _steam.launch(spec, steamAppId, isCancelled: isCancelled);
     // `flatpak run` moves itself to a scope of its own. The application does
@@ -185,8 +187,10 @@ class LinuxProcess implements ProcessPort {
   }
 
   @override
-  Future<void> terminate(ProcessScope scope, Duration timeout) =>
-      _control.terminate(scope, timeout);
+  Future<void> terminate(ProcessScope scope, Duration timeout) async {
+    await _steam.quitClient(scope);
+    await _control.terminate(scope, timeout);
+  }
 
   @override
   bool matches(ProcessIdentity identity) {

@@ -329,6 +329,11 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   Bazzite et des Flatpaks, démarrage à froid de Steam par
   `steam -silent steam://rungameid/<appid>` (délai, pas de fenêtre Big Picture),
   fermeture de Steam après la partie (`close_steam_after_game`).
+- [ ] **Steam Big Picture depuis le dock (27/12/2026), jamais essayé avec un vrai
+  Steam** : `steam -gamepadui steam://open/bigpicture` à froid et client déjà
+  ouvert, fenêtre affichée par gamescope (mise à jour puis Big Picture), jeu
+  lancé depuis Big Picture (second Xwayland), menu Guide et retour, fermeture
+  par `steam -shutdown` (10 s, puis `SIGTERM`), *Quitter Steam* depuis Steam.
 - [ ] **Source Émulation, reste à voir** : pause/reprise par le Guide, Ryujinx
   venu du `PATH` ou de Flatpak, jaquettes au premier scan en ligne.
 - [ ] **Batterie système** : mise à jour en direct au branchement/débranchement du chargeur (UPower `DisplayDevice` via D-Bus), sur la Legion Go.

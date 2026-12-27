@@ -1310,7 +1310,6 @@ const _fr = <String, String>{
   'Battery power': 'Puissance batterie',
   'Fan': 'Ventilateur',
   'Active game': 'Jeu actif',
-  'Quick menu': 'Menu rapide',
   'Details': 'Détails',
   'Audio output': 'Sortie audio',
   'Speakers': 'Haut-parleurs',

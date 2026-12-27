@@ -239,11 +239,12 @@ large qu'elle (2 lignes au plus, puis « … »), ancré `ResponsiveMetrics.titl
 au-dessus de la tuile et borné à la zone sûre) : `tile_row.dart` pour la rangée console (les tuiles et leurs cadres sont mis en cache par `tile_cache.dart` : un déplacement du curseur ne reconstruit que le cadre quitté et le cadre atteint), et
 `tile_grid.dart` pour un dossier ouvert — une grille sans dock (`HomeScreen`
 le retire, `FocusNotifier.down` s'arrête à la dernière rangée) de
-`Settings.home.gridColumns` colonnes (`grid_columns`, 5 par défaut) qui remplissent
-la largeur entre les marges (`gridTileWidth`) ; la hauteur suit
-(`gridTileHeight`), donc les tuiles gardent le format d'image réglé. Si une
-tuile serait plus haute que la zone, elle rétrécit et la grille se centre
-(`gridStart`). Autant de rangées visibles que la hauteur en tient
+`Settings.home.gridColumns` colonnes au moins (`grid_columns`, 5 par défaut) qui
+remplissent toujours la largeur entre les marges (`gridTileWidth`,
+`gridColumnGap`) ; la hauteur suit
+(`gridTileHeight`), donc les tuiles gardent le format d'image réglé. Quand les
+tuiles rétrécissent pour tenir en hauteur, la largeur libérée prend des colonnes
+en plus (`ResponsiveMetrics.gridColumns`). Autant de rangées visibles que la hauteur en tient
 (`gridVisibleRows`, au moins une), défilement par rangées entières ; une
 rangée de plus est ajoutée quand les tuiles gardent au moins 80 % de leur taille
 (60 % pour passer d'une rangée à deux). Rangée et grille
@@ -268,8 +269,9 @@ rangées, dossiers et favoris reçoivent un historique vide) et coupure à
 `Settings.home.rowLimit` avec la tuile *Tous les logiciels*
 (`catalog/application/catalog_order.dart`). Cette tuile est un dossier comme
 les autres (`AllSoftwareFolder`, `catalog/models/catalog_folder_node.dart`) : ouverture, grille, retour et fil d'Ariane
-n'ont rien de particulier ; seul `CatalogTile` la dessine avec un glyphe au
-lieu de l'aperçu 2×2. Ses enfants suivent `byRecency`. Dans cette grille,
+n'ont rien de particulier ; son aperçu 2×2 (`FolderTilePreview`) montre d'abord
+des jaquettes absentes de la rangée (`AllSoftwareFolder.shown`), puis le nombre
+dans le dernier quart. Ses enfants suivent `byRecency`. Dans cette grille,
 `HomeInput` détourne L/R vers `FocusNotifier.cycleLibraryFilter` : le filtre
 (`LibraryFilter`, `catalog/models/library_filter.dart`, seul endroit qui dit
 qui appartient à quoi) est un état éphémère de `FocusState`, remis à *Tout* à

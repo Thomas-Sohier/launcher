@@ -59,6 +59,7 @@ import 'package:switch_launcher/src/features/help/help_bubble.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/application/launch_profile_latch.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
+import 'package:switch_launcher/src/features/home/presentation/widgets/folder_tile_preview.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/launch_notice.dart';
 import 'package:switch_launcher/src/features/monitor/models/system_telemetry.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
@@ -730,6 +731,11 @@ void main() {
             settingsStyle.coverLargeSize.round(),
             metrics.tileSize.round(),
             metrics.gridTileWidth.round(),
+            FolderTilePreview.coverWidth(
+              overlayStyle.home,
+              metrics.tileSize,
+              metrics.tileHeight,
+            ).round(),
             overlayStyle.modal.coverSize.round(),
             overlayStyle.modal.coverRowSize.round(),
             overlayStyle.modal.headerCoverSize.round(),
@@ -837,8 +843,8 @@ void main() {
     ],
   );
 
-  /// A row cut at [HomeSettings.defaultRowLimit] ends on the "All software" tile, drawn with
-  /// its own glyph rather than a preview of the artworks already on screen.
+  /// A row cut at [HomeSettings.defaultRowLimit] ends on the "All software"
+  /// tile: covers the row leaves out, and the count.
   Widget homeAllSoftware({bool opened = false, Settings? settings}) {
     final apps = [
       for (var i = 0; i < HomeSettings.defaultRowLimit + 2; i++)
@@ -1445,7 +1451,24 @@ void main() {
   // A living-room TV: larger interface, five portrait tiles across.
   final tv = config.settings.copyWith(
     uiScale: 1.3,
+    language: 'fr',
+    statusBar: const StatusBarSettings(showDate: true),
     home: config.settings.home.copyWith(tileAspectRatio: .75, gridColumns: 5),
+  );
+  final tvApps = [
+    for (var i = 0; i < 38; i++)
+      if ([..._media, ..._games][i % 7] case final app)
+        CatalogApplicationAdapter(
+          namespace: 'local',
+          sourceId: '$i',
+          title: app.title,
+          artwork: Uri.file('$_artDir/${app.id}.png'),
+          launchSpec: ApplicationLaunchSpec(executable: app.id),
+        ),
+  ];
+  final tvAll = AllSoftwareFolder(
+    title: const AppStrings('fr').text('All software'),
+    children: tvApps,
   );
   testWidgets(
     'home on a TV at 130 % 1920x1080',
@@ -1457,8 +1480,27 @@ void main() {
       _homePreview(
         settings: tv,
         theme: theme,
-        focus: FocusState(sections: sections, tileIndex: 1),
+        focus: FocusState(
+          sections: [
+            CatalogNodeSection(
+              name: 'Tous',
+              entries: withAllSoftware(tvApps, tvAll, 6),
+            ),
+          ],
+          tileIndex: 6,
+          dock: const [
+            DockAction.library,
+            DockAction.controllers,
+            DockAction.settings,
+            DockAction.bigPicture,
+            DockAction.desktop,
+            DockAction.power,
+          ],
+        ),
         assetsRoot: '/nonexistent',
+        battery: const BatteryStatus(percent: 64),
+        batteries: const [ControllerBattery(name: 'Xbox', percent: 82)],
+        connectivity: const ConnectivityStatus(wifi: true, bluetooth: false),
       ),
       uiScale: 1.3,
       homeSettings: tv,
@@ -1632,7 +1674,7 @@ void main() {
         DockAction.library,
         DockAction.controllers,
         DockAction.settings,
-        DockAction.quickMenu,
+        DockAction.bigPicture,
         DockAction.desktop,
         DockAction.power,
       ],

@@ -34,7 +34,9 @@ class SteamLibrary implements AppSourcePort {
   );
 
   /// Where Steam keeps its data, first one that exists wins.
-  List<String> get steamRoots => [
+  List<String> get steamRoots => rootsOf(environment);
+
+  static List<String> rootsOf(SourceEnvironment environment) => [
     p.join(environment.dataHome, 'Steam'),
     p.join(environment.home, '.steam', 'steam'),
   ];

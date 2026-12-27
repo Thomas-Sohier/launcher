@@ -8,6 +8,9 @@
 //
 // Once a game ends, a client that the launcher started may be asked to quit
 // (`close_steam_after_game`); one that was already running never is.
+//
+// Big Picture is the client itself: [SteamGameLauncher.openClient] follows it
+// until it quits, and closing it asks it to quit, whoever started it.
 
 import 'dart:async';
 import 'dart:io';
@@ -77,6 +80,7 @@ class SteamGameLauncher {
     Timer Function(Duration, void Function()) createTimer = Timer.new,
     this.shutdownDelay = const Duration(seconds: 5),
     this.shutdownTimeout = const Duration(seconds: 30),
+    this.clientQuitTimeout = const Duration(seconds: 10),
     SteamLaunchOptions? options,
   }) : _proc = proc,
        _startDetached = startDetached,
@@ -117,10 +121,17 @@ class SteamGameLauncher {
   /// How long a launch waits for a client that is quitting.
   final Duration shutdownTimeout;
 
+  /// How long closing Big Picture lets the client quit by itself.
+  final Duration clientQuitTimeout;
+
   _Client _client = const _NotOurs();
 
   /// Steam launches under way and games still running.
   int _busy = 0;
+
+  /// The client followed as an application (Big Picture), and how to ask it to
+  /// quit.
+  ({ProcessScope scope, ApplicationLaunchSpec spec})? _opened;
 
   bool _disposed = false;
 
@@ -148,6 +159,97 @@ class SteamGameLauncher {
     }
   }
 
+  /// Opens the client's own interface and follows the client until it quits.
+  Future<ProcessLaunch> openClient(
+    ApplicationLaunchSpec spec, {
+    bool Function()? isCancelled,
+  }) async {
+    _busy++;
+    _cancelShutdown();
+    try {
+      if (_client is _Quitting) await _awaitClientGone('client', isCancelled);
+      if (_clientElsewhere()) {
+        Log.process.warning('steam client runs on another DISPLAY, refusing');
+        throw const ProcessLaunchException(ProcessLaunchFailure.steamElsewhere);
+      }
+      try {
+        await _startDetached(spec.executable, spec.arguments, spec.cwd);
+      } on ProcessException catch (e) {
+        Log.process.severe('cannot start the Steam client', e);
+        throw const ProcessLaunchException(
+          ProcessLaunchFailure.steamNotStarted,
+        );
+      }
+      final root = await _awaitClient(isCancelled);
+      final scope = ProcessScope.tree(root);
+      _opened = (scope: scope, spec: spec);
+      // Followed as an application: no longer one to quit behind a game.
+      _client = const _NotOurs();
+      final gone = _exited(scope).then((_) {
+        _busy--;
+        if (_opened?.scope == scope) _opened = null;
+        return 0;
+      });
+      return ProcessLaunch(
+        process: _FollowedProcess(root, gone),
+        scope: scope,
+        startTimeTicks: _proc.stat(root)?.startTime,
+      );
+    } catch (_) {
+      _busy--;
+      _scheduleShutdown(spec);
+      rethrow;
+    }
+  }
+
+  /// Asks the client followed as [scope] to quit, which saves its state, and
+  /// waits up to [clientQuitTimeout]. Nothing for any other application.
+  Future<void> quitClient(ProcessScope scope) async {
+    final opened = _opened;
+    if (opened == null || opened.scope != scope) return;
+    Log.process.info('asking the Steam client to quit');
+    try {
+      await _startDetached(opened.spec.executable, const [
+        '-shutdown',
+      ], opened.spec.cwd);
+    } on ProcessException catch (e) {
+      Log.process.warning('cannot ask the Steam client to quit', e);
+      return;
+    }
+    await _exited(scope).timeout(clientQuitTimeout, onTimeout: () {});
+  }
+
+  /// The process the whole client hangs from: `steam.sh`, which restarts the
+  /// client after an update, else the client itself.
+  Future<int> _awaitClient(bool Function()? isCancelled) async {
+    final waiting = Stopwatch()..start();
+    while (true) {
+      if (isCancelled?.call() ?? false) {
+        throw const ProcessLaunchCancelledException();
+      }
+      final clients = _clientProcesses().keys.toList()..sort();
+      if (clients.firstOrNull case final client?) {
+        var root = client;
+        for (
+          var parent = _proc.stat(root)?.parent;
+          parent != null && _isClientScript(_proc.argv(parent));
+          parent = _proc.stat(root)?.parent
+        ) {
+          root = parent;
+        }
+        Log.process.info('steam client: pid=$client, following $root');
+        return root;
+      }
+      if (waiting.elapsed >= startTimeout) {
+        Log.process.severe('no Steam client after ${startTimeout.inSeconds} s');
+        throw const ProcessLaunchException(
+          ProcessLaunchFailure.steamNotStarted,
+        );
+      }
+      await Future<void>.delayed(pollInterval);
+    }
+  }
+
   Future<ProcessLaunch> _launch(
     ApplicationLaunchSpec spec,
     int appId,
@@ -157,7 +259,9 @@ class SteamGameLauncher {
       'steam game $appId: handing ${spec.executable} to the client '
       '(DISPLAY=${_display ?? '-'}, timeout ${startTimeout.inSeconds} s)',
     );
-    if (_client is _Quitting) await _awaitClientGone(appId, isCancelled);
+    if (_client is _Quitting) {
+      await _awaitClientGone('game $appId', isCancelled);
+    }
     // A client on another display (KDE's, in Desktop mode) would receive the
     // URL and open the game where the launcher's compositor cannot see it.
     if (_clientElsewhere()) {
@@ -311,7 +415,10 @@ class SteamGameLauncher {
   }
 
   /// A client that is quitting would swallow the next game's URL.
-  Future<void> _awaitClientGone(int appId, bool Function()? isCancelled) async {
+  Future<void> _awaitClientGone(
+    String what,
+    bool Function()? isCancelled,
+  ) async {
     final waiting = Stopwatch()..start();
     while (_client is _Quitting && _clientRunning()) {
       if (isCancelled?.call() ?? false) {
@@ -319,7 +426,7 @@ class SteamGameLauncher {
       }
       if (waiting.elapsed >= shutdownTimeout) {
         Log.process.warning(
-          'steam game $appId: client still there after '
+          'steam $what: client still there after '
           '${shutdownTimeout.inSeconds} s, launching anyway',
         );
         break;
@@ -339,8 +446,11 @@ class SteamGameLauncher {
     if (argv.isEmpty) return false;
     return _isClient(argv.first) ||
         argv.first.split('/').last == 'steamwebhelper' ||
-        argv.take(2).any((a) => a.split('/').last == 'steam.sh');
+        _isClientScript(argv);
   });
+
+  static bool _isClientScript(List<String> argv) =>
+      argv.take(2).any((a) => a.split('/').last == 'steam.sh');
 
   Map<int, int?> _clientProcesses() => {
     for (final pid in _proc.pids())

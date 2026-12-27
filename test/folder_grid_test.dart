@@ -1,6 +1,8 @@
 // Open-folder view: the row becomes a grid, the cursor moves by rows and the
 // footer names the folder path.
 
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -222,7 +224,7 @@ void main() {
               gridColumns: columns,
             );
             final reason = '$size × $uiScale, $columns @ $ratio';
-            expect(m.gridColumns, columns, reason: reason);
+            expect(m.gridColumns, greaterThanOrEqualTo(columns));
             // The tiles keep the configured aspect ratio.
             expect(
               m.gridTileWidth / m.gridTileHeight,
@@ -233,11 +235,14 @@ void main() {
                 m.gridColumns * m.gridTileWidth +
                 (m.gridColumns - 1) * m.gridColumnGap;
             final available = size.width - 2 * m.rowStart;
-            // Margin to margin, or centred when the height caps the tiles.
-            expect(width, lessThanOrEqualTo(available + 1e-6));
+            // Always margin to margin, never by tearing the columns apart.
+            expect(width, closeTo(available, 1e-6), reason: reason);
             expect(
-              m.gridStart - m.rowStart,
-              closeTo((available - width) / 2, 1e-6),
+              m.gridColumnGap,
+              inInclusiveRange(
+                m.gridGap - 1e-6,
+                math.max(3 * m.gridGap, m.gridTileWidth * .5),
+              ),
               reason: reason,
             );
             expect(m.gridVisibleRows, greaterThanOrEqualTo(1));
@@ -248,10 +253,8 @@ void main() {
   });
 
   test('five columns: two rows, margin to margin at 1080p', () {
-    expect(ResponsiveMetrics.of(_screen).gridColumns, 4);
     final m = ResponsiveMetrics.of(_screen, gridColumns: 5);
     expect(m.gridVisibleRows, 2);
-    expect(m.gridStart, m.rowStart);
     expect(
       m.gridColumns * m.gridTileWidth + (m.gridColumns - 1) * m.gridColumnGap,
       closeTo(_screen.width - 2 * m.rowStart, 1e-6),
@@ -273,6 +276,12 @@ void main() {
       expect(m.gridVisibleRows, 2);
       final free = m.centerHeight - m.titleBandHeight - m.gridViewportHeight;
       expect(free, inInclusiveRange(0, m.gridGap + 1e-6));
+      // The width the tiles gave up takes a sixth column.
+      expect(m.gridColumns, 6);
+      expect(
+        m.gridColumns * m.gridTileWidth + (m.gridColumns - 1) * m.gridColumnGap,
+        closeTo(_screen.width - 2 * m.rowStart, 1e-6),
+      );
     },
   );
 
@@ -335,11 +344,9 @@ void main() {
       expect(
         geometry.gridColumns * geometry.gridTileWidth +
             (geometry.gridColumns - 1) * geometry.gridColumnGap,
-        // Four columns are capped by the height of two rows: centred.
-        closeTo(_screen.width - 2 * geometry.gridStart, 1e-6),
+        closeTo(_screen.width - 2 * geometry.rowStart, 1e-6),
       );
       expect(tile.height, geometry.gridTileHeight);
-      expect(geometry.gridStart, greaterThanOrEqualTo(geometry.rowStart));
     });
 
     testWidgets('the grid scrolls by rows to keep the selection visible', (

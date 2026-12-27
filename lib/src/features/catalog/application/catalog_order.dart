@@ -47,4 +47,15 @@ List<CatalogNode> withAllSoftware(
   List<CatalogNode> row,
   AllSoftwareFolder all,
   int limit,
-) => row.length <= limit ? row : List.unmodifiable([...row.take(limit), all]);
+) {
+  if (row.length <= limit) return row;
+  final kept = row.take(limit).toList();
+  return List.unmodifiable([
+    ...kept,
+    AllSoftwareFolder(
+      title: all.title,
+      children: all.children,
+      shown: {for (final node in kept) node.id},
+    ),
+  ]);
+}

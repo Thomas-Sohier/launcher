@@ -473,7 +473,13 @@ void main() {
       expect(find.byIcon(LucideIcons.zap), findsOneWidget);
 
       await pump(tester, battery: const BatteryStatus(percent: 9));
-      expect(find.text('9 %'), findsOneWidget);
+      // The glyph stays white, the figure alone turns red.
+      final colors = LauncherTheme(accent: const Color(0xFF38BDF8)).colors;
+      expect(tester.widget<Text>(find.text('9 %')).style?.color, colors.danger);
+      expect(
+        tester.widget<Icon>(find.byIcon(LucideIcons.battery)).color,
+        colors.onSurface,
+      );
       expect(find.byIcon(LucideIcons.zap), findsNothing);
 
       await pump(tester);
@@ -499,15 +505,17 @@ void main() {
       await pump(tester, network: const NetworkWireless(signal: .9));
       expect(find.byIcon(LucideIcons.wifi), findsOneWidget);
 
-      await pump(tester, network: const NetworkOffline());
-      expect(find.byIcon(LucideIcons.wifiOff), findsOneWidget);
-
-      await pump(
-        tester,
-        network: const NetworkOffline(medium: NetworkMedium.wired),
-      );
-      expect(find.byIcon(LucideIcons.ethernetPort), findsOneWidget);
-      expect(find.byIcon(LucideIcons.x), findsOneWidget);
+      // Nothing for a dead link.
+      for (final medium in NetworkMedium.values) {
+        await pump(tester, network: NetworkOffline(medium: medium));
+        expect(
+          find.descendant(
+            of: find.byType(StatusBar),
+            matching: find.byType(Icon),
+          ),
+          findsNothing,
+        );
+      }
 
       await pump(tester);
       expect(find.byIcon(LucideIcons.wifi), findsNothing);
@@ -532,11 +540,14 @@ void main() {
       );
       expect(find.text('3:07 PM'), findsOneWidget);
       expect(find.text('jeu. 22 oct.'), findsOneWidget);
-      // Both close the capsule on the right, the date before the clock.
-      final half = tester.getSize(find.byType(StatusBar)).width / 2;
-      final date = tester.getCenter(find.text('jeu. 22 oct.')).dx;
-      expect(date, greaterThan(half));
-      expect(tester.getCenter(find.text('3:07 PM')).dx, greaterThan(date));
+      // Both end on the right edge, the date under the clock.
+      final bar = tester.getRect(find.byType(StatusBar));
+      final date = tester.getRect(find.text('jeu. 22 oct.'));
+      final clock = tester.getRect(find.text('3:07 PM'));
+      expect(date.right, closeTo(bar.right, .01));
+      expect(clock.right, closeTo(bar.right, .01));
+      expect(date.top, greaterThanOrEqualTo(clock.bottom - .01));
+      expect(date.bottom, lessThanOrEqualTo(bar.bottom));
 
       // It does not depend on the clock.
       await pump(
@@ -567,7 +578,7 @@ void main() {
       expect(find.byIcon(LucideIcons.gamepad2), findsNothing);
     });
 
-    testWidgets('an empty capsule collapses when every slot is empty', (
+    testWidgets('the items take no room when every slot is empty', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -598,6 +609,38 @@ void main() {
         ),
       );
       expect(tester.getSize(find.byType(FittedBox)), Size.zero);
+    });
+
+    testWidgets('the glyphs follow the interface size', (tester) async {
+      Future<double> wifiAt(double scale) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: LauncherScope(
+              theme: LauncherTheme(accent: const Color(0xFF38BDF8)),
+              strings: const AppStrings('en'),
+              assetsRoot: '',
+              child: LauncherStyleScope(
+                unit: scale,
+                child: Scaffold(
+                  body: StatusBar(
+                    prefs: StatusBarPrefs.fromSettings(const Settings()),
+                    metrics: ResponsiveMetrics.of(
+                      const Size(1920, 1080),
+                      uiScale: scale,
+                    ),
+                    network: const NetworkWireless(signal: .9),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        return tester.getSize(find.byIcon(LucideIcons.wifi)).width;
+      }
+
+      final normal = await wifiAt(1);
+      expect(normal, 30);
+      expect(await wifiAt(1.3), closeTo(normal * 1.3, 1e-6));
     });
   });
 }

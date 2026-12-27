@@ -1,8 +1,8 @@
 // Layer 5 — the open-folder grid (§5.1).
 //
 // Entering a folder switches the home tiles from the console row to a grid of
-// smaller tiles: `grid_columns` columns between the row's margins, as many rows
-// as fit the height (the dock is hidden). The selected title stays in the band above
+// smaller tiles: at least `grid_columns` columns from margin to margin, as many
+// rows as fit the height (the dock is hidden). The selected title stays in the band above
 // and the grid scrolls by whole rows when the
 // selection leaves the visible ones.
 
@@ -98,8 +98,8 @@ class _TileGridState extends State<TileGrid> {
       children: [
         TileTitleBand(
           node: entries[selected],
-          leftInset: m.gridStart,
-          rightInset: m.gridStart,
+          leftInset: m.rowStart,
+          rightInset: m.rowStart,
           height: m.titleBandHeight,
           gap: m.titleGap,
           visible: widget.focused,
@@ -116,7 +116,7 @@ class _TileGridState extends State<TileGrid> {
               // Touch: rows move under a transform, so the grid finds the tile
               // under the finger itself; a vertical swipe walks it row by row.
               child: _GridTouch(
-                originX: m.gridStart,
+                originX: m.rowStart,
                 originY: top,
                 stepX: stepX,
                 stepY: stepY,
@@ -184,7 +184,7 @@ class _TileGridState extends State<TileGrid> {
     final entry = widget.entries[index];
     return _tiles.positioned(
       entry: entry,
-      left: m.gridStart + column * stepX,
+      left: m.rowStart + column * stepX,
       top: row * stepY,
       width: tileWidth,
       height: m.gridTileHeight,

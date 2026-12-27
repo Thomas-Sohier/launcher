@@ -39,13 +39,12 @@ class HomeStyle {
   /// Pills on the tiles.
   double get badgeSize => math.max(9, 10 * _px);
 
-  /// Glyphs of the status capsule, and its battery glyph.
-  double get statusIconSize => 14 * _px;
-  double get statusBatterySize => 16 * _px;
+  /// Top bar: its glyphs, its battery glyph, the space before each item.
+  double get statusIconSize => 20 * _px;
+  double get statusBatterySize => 24 * _px;
+  double get statusItemGap => 16 * _px;
 
   double get statusInnerGap => 4 * _px;
-  EdgeInsets get statusPadding =>
-      EdgeInsets.symmetric(horizontal: 12 * _px, vertical: 6 * _px);
   double get statusBarGap => 12 * _px;
 
   /// Button of the section filters.
@@ -76,7 +75,8 @@ class HomeStyle {
   /// [size].
   double dockLabelOverhang(double size) => size;
 
-  double get lastLaunchIconGap => statusIconSize * .45;
+  double get lastLaunchIconSize => 14 * _px;
+  double get lastLaunchIconGap => lastLaunchIconSize * .45;
 
   /// The person shown in an avatar of [size] without a name.
   double avatarGlyphSize(double size) => size * .62;
@@ -133,10 +133,10 @@ class HomeStyle {
     height: 1.5,
   );
 
-  /// Name of a section in the filter bar.
+  /// Name of a section in the top bar.
   TextStyle filterLabel({required bool active}) => TextStyle(
-    color: active ? colors.accentOn : colors.muted,
-    fontSize: statusSize,
+    color: active ? colors.onSurface : colors.muted,
+    fontSize: barTextSize,
     fontWeight: FontWeight.w600,
     height: 1.5,
   );
@@ -155,8 +155,29 @@ class HomeStyle {
     fontFeatures: const [FontFeature.tabularFigures()],
   );
 
-  TextStyle get statusDate =>
-      status.copyWith(color: colors.muted, fontWeight: FontWeight.w400);
+  /// Top bar: section names and battery figures.
+  double get barTextSize => math.max(11, 13 * _px);
+
+  /// Battery figures of the top bar.
+  TextStyle get barFigures => TextStyle(
+    color: colors.onSurface,
+    fontSize: barTextSize,
+    fontWeight: FontWeight.w500,
+    height: 1.2,
+    fontFeatures: const [FontFeature.tabularFigures()],
+  );
+
+  /// Clock of the top bar, and the date under it.
+  TextStyle get barClock => barFigures.copyWith(
+    fontSize: math.max(14, 19 * _px),
+    fontWeight: FontWeight.w600,
+    height: 1.1,
+  );
+  TextStyle get barDate => barFigures.copyWith(
+    color: colors.muted,
+    fontSize: statusSize,
+    fontWeight: FontWeight.w400,
+  );
 
   TextStyle get statusMuted =>
       status.copyWith(color: colors.rowIcon, fontWeight: FontWeight.w400);
@@ -191,10 +212,10 @@ class HomeStyle {
     fontWeight: FontWeight.w700,
   );
 
-  /// Child count in the fourth cell of a folder tile.
+  /// Child count filling the fourth cell of a folder tile.
   TextStyle folderCount(double tileHeight) => TextStyle(
     color: colors.onSurface,
-    fontSize: tileHeight * .12,
+    fontSize: tileHeight * .2,
     fontWeight: FontWeight.w800,
     height: 1,
   );
@@ -267,22 +288,14 @@ class HomeStyle {
 
   double get _hairline => _px.clamp(1.0, 3.0);
 
-  /// Capsule holding the status items, and the bar of section filters.
-  BoxDecoration get statusCapsule => BoxDecoration(
-    color: colors.surface.withValues(alpha: .8),
-    borderRadius: _radii.borderMd,
-    border: Border.all(color: colors.borderSubtle, width: _hairline),
-  );
-  BoxDecoration get filterBar => BoxDecoration(
-    color: colors.surface.withValues(alpha: .9),
-    borderRadius: _radii.borderMd,
-    border: Border.all(color: colors.borderSubtle, width: _hairline),
-  );
-
-  /// Section in the filter bar, filled with the accent when it is shown.
+  /// Section in the top bar, underlined when it is shown.
   BoxDecoration filterButton({required bool active}) => BoxDecoration(
-    color: active ? colors.accent : null,
-    borderRadius: _radii.borderSm,
+    border: Border(
+      bottom: BorderSide(
+        color: active ? colors.accent : Colors.transparent,
+        width: 2 * _px,
+      ),
+    ),
   );
 
   /// Under the last-launch line, and the room it asks for under the dock.

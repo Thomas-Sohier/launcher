@@ -48,9 +48,24 @@ class CatalogFolderNode implements CatalogFolder {
 }
 
 /// The "All software" tile: every application of the catalogue in one grid,
-/// whatever its section or folder. Shown with its own glyph instead of the
-/// folder preview, whose first artworks would repeat the row.
+/// whatever its section or folder.
 class AllSoftwareFolder extends CatalogFolderNode {
-  AllSoftwareFolder({required super.title, required super.children})
-    : super(id: 'folder:all', badge: '${children.length}');
+  AllSoftwareFolder({
+    required super.title,
+    required super.children,
+    this.shown = const {},
+  }) : super(id: 'folder:all', badge: '${children.length}');
+
+  /// Ids of the tiles beside this one: its preview shows other ones first.
+  final Set<String> shown;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AllSoftwareFolder &&
+      setEquals(shown, other.shown) &&
+      super == other;
+
+  @override
+  int get hashCode =>
+      Object.hash(super.hashCode, Object.hashAllUnordered(shown));
 }
