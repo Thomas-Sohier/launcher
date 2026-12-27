@@ -88,13 +88,17 @@ void main() {
       );
       expect(power.executed, isEmpty);
 
-      // A on the default row (Cancel) closes the prompt, still doing nothing.
+      // A on the default row (Cancel) goes back to the menu, on the same
+      // action, still doing nothing.
       shell.navigate(NavKey.a);
-      expect(container.read(modalProvider), isNull);
+      expect(
+        container.read(modalProvider),
+        const PowerMenuState(PowerAction.powerOff),
+      );
       expect(power.executed, isEmpty);
     });
 
-    test('B cancels the prompt', () async {
+    test('B goes back to the menu, then closes it', () async {
       final (container, power) = await setUp();
       final shell = container.read(shellControllerProvider.notifier);
 
@@ -107,6 +111,11 @@ void main() {
         PowerConfirmChoice.confirm,
       );
 
+      shell.navigate(NavKey.b);
+      expect(
+        container.read(modalProvider),
+        const PowerMenuState(PowerAction.restart),
+      );
       shell.navigate(NavKey.b);
       expect(container.read(modalProvider), isNull);
       expect(power.executed, isEmpty);

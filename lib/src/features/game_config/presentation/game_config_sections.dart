@@ -221,31 +221,28 @@ class _Summary extends ConsumerWidget {
         SizedBox(height: style.rowGap),
         DecoratedBox(
           decoration: style.card,
-          child: ClipRRect(
-            borderRadius: style.tableRadius,
-            child: overrides.isEmpty
-                ? Padding(
-                    padding: style.cardPadding,
-                    child: Text(
-                      strings.text(
-                        'No active override — this game follows the global profile entirely.',
-                      ),
-                      style: context.style.text.consoleMessage,
+          child: overrides.isEmpty
+              ? Padding(
+                  padding: style.cardPadding,
+                  child: Text(
+                    strings.text(
+                      'No active override — this game follows the global profile entirely.',
                     ),
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final (index, item) in overrides.indexed)
-                        _OverrideRow(
-                          key: keyOf(item.id),
-                          item: item,
-                          focused: item.id == focusedId,
-                          last: index == overrides.length - 1,
-                        ),
-                    ],
+                    style: context.style.text.consoleMessage,
                   ),
-          ),
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (index, item) in overrides.indexed)
+                      _OverrideRow(
+                        key: keyOf(item.id),
+                        item: item,
+                        focused: item.id == focusedId,
+                        last: index == overrides.length - 1,
+                      ),
+                  ],
+                ),
         ),
         const GameConfigDivider(),
         ConsoleSectionLabel(strings.text(resetAll.section!)),
@@ -317,7 +314,8 @@ class _OverrideRow extends StatelessWidget {
     return Container(
       height: style.tableRowHeight,
       padding: style.tableRowPadding,
-      decoration: style.tableRow(focused: focused, last: last),
+      decoration: style.tableRow(last: last),
+      foregroundDecoration: focused ? style.tableRowFocus : null,
       child: Row(
         children: [
           Expanded(

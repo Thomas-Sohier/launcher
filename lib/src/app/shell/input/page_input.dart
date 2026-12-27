@@ -102,12 +102,12 @@ class SettingsInput extends ShellInput {
         cursor(moved: notifier.pageUp());
       case NavKey.r2:
         cursor(moved: notifier.pageDown());
+      case NavKey.plus || NavKey.minus when nav.subPage is WifiNetworkSubPage:
+        _showWifiHelp(nav);
       case NavKey.l:
       case NavKey.minus:
         sfx(SoundEffect.section);
         notifier.previousCategory();
-      case NavKey.plus when nav.subPage is WifiNetworkSubPage:
-        _showWifiHelp(nav);
       case NavKey.r:
       case NavKey.plus:
         sfx(SoundEffect.section);
@@ -158,6 +158,8 @@ class SettingsInput extends ShellInput {
         ) when nav.category.listsApplications) {
           sfx(SoundEffect.section);
           ref.read(applicationFilterProvider.notifier).next();
+        } else {
+          sfx(SoundEffect.boundary);
         }
       case NavKey.y:
         switch (nav.cursor) {
@@ -187,6 +189,8 @@ class SettingsInput extends ShellInput {
           default:
             if (nav.row?.slot case final slot?) {
               _forgetConnection(ref.read(connectionsHubProvider)[slot]);
+            } else {
+              sfx(SoundEffect.boundary);
             }
         }
       case NavKey.b:
@@ -199,7 +203,7 @@ class SettingsInput extends ShellInput {
           _routes.leaveSettings();
         }
       default:
-        break;
+        sfx(SoundEffect.boundary);
     }
   }
 
@@ -207,21 +211,13 @@ class SettingsInput extends ShellInput {
     final viewer = ref.read(logViewerProvider.notifier);
     switch (key) {
       case NavKey.up:
-        final before = ref.read(logViewerProvider).selectedIndex;
-        viewer.moveSelection(-1);
-        cursor(moved: ref.read(logViewerProvider).selectedIndex != before);
+        cursor(moved: viewer.moveSelection(-1));
       case NavKey.down:
-        final before = ref.read(logViewerProvider).selectedIndex;
-        viewer.moveSelection(1);
-        cursor(moved: ref.read(logViewerProvider).selectedIndex != before);
+        cursor(moved: viewer.moveSelection(1));
       case NavKey.l2:
-        final before = ref.read(logViewerProvider).selectedIndex;
-        viewer.pageSelection(-1);
-        cursor(moved: ref.read(logViewerProvider).selectedIndex != before);
+        cursor(moved: viewer.pageSelection(-1));
       case NavKey.r2:
-        final before = ref.read(logViewerProvider).selectedIndex;
-        viewer.pageSelection(1);
-        cursor(moved: ref.read(logViewerProvider).selectedIndex != before);
+        cursor(moved: viewer.pageSelection(1));
       case NavKey.l:
       case NavKey.minus:
         sfx(SoundEffect.section);
@@ -231,11 +227,9 @@ class SettingsInput extends ShellInput {
         sfx(SoundEffect.section);
         viewer.cycleLevel(1);
       case NavKey.left:
-        sfx(SoundEffect.move);
-        viewer.cycleDomain(-1);
+        cursor(moved: viewer.cycleDomain(-1));
       case NavKey.right:
-        sfx(SoundEffect.move);
-        viewer.cycleDomain(1);
+        cursor(moved: viewer.cycleDomain(1));
       case NavKey.y:
         sfx(SoundEffect.select);
         run(viewer.refresh());
@@ -243,7 +237,7 @@ class SettingsInput extends ShellInput {
         sfx(SoundEffect.back);
         notifier.closeSubPage();
       default:
-        break;
+        sfx(SoundEffect.boundary);
     }
   }
 
@@ -499,8 +493,9 @@ class SettingsInput extends ShellInput {
   void _clear(String id, ApplicationRowDef row) {
     final entry = ref.read(configProvider).value?.entryById(id);
     final canClear = row.canClear;
-    if (entry == null || canClear == null) return;
-    if (!canClear(entry)) return sfx(SoundEffect.boundary);
+    if (entry == null || canClear == null || !canClear(entry)) {
+      return sfx(SoundEffect.boundary);
+    }
     sfx(SoundEffect.select);
     run(ref.read(settingsActionsProvider).clearApplicationValue(id, row.field));
   }
@@ -587,6 +582,10 @@ class FileBrowserInput extends ShellInput {
         cursor(moved: notifier.move(-1));
       case NavKey.down:
         cursor(moved: notifier.move(1));
+      case NavKey.l2:
+        cursor(moved: notifier.page(-1));
+      case NavKey.r2:
+        cursor(moved: notifier.page(1));
       case NavKey.a:
         _activate(panel);
       case NavKey.b:
@@ -596,7 +595,7 @@ class FileBrowserInput extends ShellInput {
         sfx(SoundEffect.select);
         notifier.toggleHidden();
       default:
-        break;
+        sfx(SoundEffect.boundary);
     }
   }
 
@@ -695,7 +694,7 @@ class ControllersInput extends ShellInput {
         sfx(SoundEffect.back);
         _routes.leaveControllers();
       default:
-        break;
+        sfx(SoundEffect.boundary);
     }
   }
 

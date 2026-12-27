@@ -53,6 +53,7 @@ import 'package:switch_launcher/src/providers/system_providers.dart';
 import 'package:switch_launcher/src/providers/update_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
+import 'package:switch_launcher/src/shared/navigation/kept_place.dart';
 
 // --- Settings-screen navigation ---------------------------------------------
 
@@ -350,9 +351,11 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     final last = editor.max(settings);
     final line = (value - first) ~/ columns + direction;
     if (line < 0 || line > (last - first) ~/ columns) return false;
+    final column = _column.of(state, (value - first) % columns);
     state = state.doing(
-      EditingValue(math.min(value + direction * columns, last)),
+      EditingValue(math.min(first + line * columns + column, last)),
     );
+    _column.keep(state, column);
     return true;
   }
 
@@ -385,9 +388,15 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
             ? rows.where((i) => _lineOf(i) < line).lastOrNull
             : rows.where((i) => _lineOf(i) > line).firstOrNull;
         if (next == null) return false;
-        // A line of several rows is entered by its start.
-        final entered = _lineOf(next);
-        state = state.onRow(rows.firstWhere((i) => _lineOf(i) == entered));
+        // A line of several rows is entered by its start, or by the column the
+        // cursor left through a full-width row.
+        final column = _column.of(
+          state,
+          rows.where((i) => _lineOf(i) == line).toList().indexOf(rowIndex),
+        );
+        final entered = rows.where((i) => _lineOf(i) == _lineOf(next)).toList();
+        state = state.onRow(entered[column.clamp(0, entered.length - 1)]);
+        _column.keep(state, column);
       case SidebarCursor():
         final visible = _visibleCategoryIndexes();
         final pos = visible.indexOf(state.categoryIndex);
@@ -397,6 +406,8 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     }
     return true;
   }
+
+  final _column = KeptPlace();
 
   /// Moves to the row on the left or right on the same line; false when there
   /// is none.

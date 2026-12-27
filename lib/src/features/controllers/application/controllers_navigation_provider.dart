@@ -11,6 +11,7 @@ import 'package:switch_launcher/src/features/controllers/models/detected_control
 import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/shared/navigation/kept_place.dart';
 
 /// Role of a companion input node attached to a parent controller (e.g.
 /// DualSense exposes separate Motion Sensors, Touchpad and Headset Jack nodes).
@@ -351,11 +352,10 @@ class ControllersNavigationNotifier
     if (moved < 0 && selected != null) {
       moved = next.indexWhere(selected.isSameEntry);
     }
-    state = state.copyWith(
-      selectedIndex: moved >= 0
-          ? moved
-          : index.clamp(0, math.max(0, next.length - 1)),
-    );
+    final target = moved >= 0
+        ? moved
+        : math.min(index, math.max(0, next.length - 1));
+    if (target != index) state = state.copyWith(selectedIndex: target);
   }
 
   /// Published by the page, the only one to know its width. Idempotent.
@@ -381,6 +381,16 @@ class ControllersNavigationNotifier
     return true;
   }
 
+  final _crossed = KeptPlace();
+
+  /// To [index] of the other column, or where the cursor just came from: the
+  /// columns have neither the same length nor the same heights.
+  void _cross(int index) {
+    final from = state.selectedIndex;
+    state = state.copyWith(selectedIndex: _crossed.of(state, index));
+    _crossed.keep(state, from);
+  }
+
   /// From Bluetooth to the controller at the same height.
   bool left() {
     final items = _items;
@@ -390,7 +400,7 @@ class ControllersNavigationNotifier
     if (index < controllers || controllers == 0) return false;
     // The button is above the devices, level with the title of the column.
     final line = math.max(0, index - controllers - 1);
-    state = state.copyWith(selectedIndex: math.min(line, controllers - 1));
+    _cross(math.min(line, controllers - 1));
     return true;
   }
 
@@ -402,9 +412,7 @@ class ControllersNavigationNotifier
     if (!state.sideBySide) return false;
     final controllers = items.where(_isController).length;
     if (index >= controllers || controllers == items.length) return false;
-    state = state.copyWith(
-      selectedIndex: math.min(controllers + 1 + index, items.length - 1),
-    );
+    _cross(math.min(controllers + 1 + index, items.length - 1));
     return true;
   }
 

@@ -49,11 +49,22 @@ class FilePanelNotifier extends Notifier<FilePanel?> {
   /// Moves the cursor; `false` against either end.
   bool move(int delta) {
     final panel = state;
-    if (panel == null) return false;
+    if (panel == null || delta == 0) return false;
     final next = panel.selected + delta;
     if (next < 0 || next >= panel.rowCount) return false;
     state = panel.copyWith(selected: next);
     return true;
+  }
+
+  /// A jump of [step] rows, stopping on the last one of that side.
+  bool page(int direction, {int step = 5}) {
+    final panel = state;
+    if (panel == null || panel.rowCount == 0) return false;
+    final next = (panel.selected + direction * step).clamp(
+      0,
+      panel.rowCount - 1,
+    );
+    return move(next - panel.selected);
   }
 
   /// Y in the browser: lists dot-folders too, or hides them again; the

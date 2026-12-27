@@ -415,7 +415,7 @@ their respective publishers; no game is provided with this project.</sub>
 | **← / →** (D-pad / stick) | Move along the row; when held, the direction repeats (400 ms then every 90 ms), in the launcher only |
 | **↑ / ↓** | Go from the tiles to the dock (or change row in a folder) |
 | **A** | Confirm / launch / resume the kept session |
-| **B** | Back / close a menu |
+| **B** | Back one level, to the element you came from / close a menu |
 | **X** | *Options* menu of the tile (*Informations*, *Remove*, *Close*) |
 | **Y** | Pin to / unpin from favorites (or show hidden folders in a file browser); in the Guide menu, the quick menu and during a startup: game profile |
 | **L / R** or **+ / −** | Change section (on the home screen, **−** jumps straight into library search and cancelling an empty search returns to home; in the quick menu, **L/R** switch between *Controls* and *Performance* and **+ / −** open help; in *All software*, **L/R** filter, **+** cycles sort, **−** opens search; large step on the numeric values of *Settings*) |
@@ -424,6 +424,9 @@ their respective publishers; no game is provided with this project.</sub>
 | **Volume + / −** | ±5% of the system volume (`wpctl`), shown by a small indicator at the top left (same for brightness) |
 | **Power button** (Legion Go game session) | Sleep, even during a game. Ignored for 5 s after a sleep, so that the press that wakes the console does not put it back to sleep. No long press: the ACPI button sends press and release together (the *Power* menu stays in the dock); held for ~4 s, the firmware cuts the power |
 | **Touch / mouse** | 1st tap = select, 2nd tap = **A** on home tiles and destructive confirmations; 1 tap directly on quick menu toggle tiles, *Advanced*, and *Settings* sidebar categories; drag to scroll; the **A/B/X/Y/L/R** hints can be clicked |
+
+A direction leads to the element drawn there, and the opposite one comes back to
+it. A key without effect plays the end-of-list sound instead of staying silent.
 
 ### Virtual keyboard
 
@@ -457,7 +460,8 @@ leaving Settings closes the keyboard without confirming.
 | Input | Action |
 |---|---|
 | **A** on an application | Open its page |
-| **B** or **←** on a sub-page | Go back to the list, on the same row |
+| **B** on a sub-page | Go back to the list, on the same row |
+| **L2 / R2** | Jump several rows, in the file browser too |
 | **Y** on *Image* or *Working folder* | Remove the value |
 | **A** on a game folder | Remove it (after confirmation) |
 | **L / R** | Change category (leaves the sub-page) |

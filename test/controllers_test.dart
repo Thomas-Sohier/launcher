@@ -239,8 +239,9 @@ void main() {
       expect(nav.down(), isTrue);
       expect(nav.right(), isTrue);
       expect(nav.currentItem(), const BluetoothActionItem());
+      // Back to the controller it came from, not to the first one.
       expect(nav.left(), isTrue);
-      expect(nav.currentItem(), ConnectedControllerItem(pads[0]));
+      expect(nav.currentItem(), ConnectedControllerItem(pads[1]));
     });
 
     test('no way across an empty column', () async {

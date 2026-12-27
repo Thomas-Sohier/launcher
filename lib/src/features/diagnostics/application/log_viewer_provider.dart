@@ -189,10 +189,11 @@ class LogViewerNotifier extends Notifier<LogViewerState> {
   }
 
   /// Cycles through `[null (all), ...availableDomains]` by [delta].
-  void cycleDomain(int delta) {
-    if (delta == 0) return;
+  /// False when there is nothing to choose from.
+  bool cycleDomain(int delta) {
+    if (delta == 0) return false;
     final options = <String?>[null, ...state.availableDomains];
-    if (options.length <= 1) return;
+    if (options.length <= 1) return false;
     final current = options.indexOf(state.domainFilter);
     final base = current < 0 ? 0 : current;
     final nextIndex = (base + delta) % options.length;
@@ -202,25 +203,27 @@ class LogViewerNotifier extends Notifier<LogViewerState> {
       clearDomainFilter: nextDomain == null,
       selectedIndex: 0,
     );
+    return true;
   }
 
-  /// Moves [LogViewerState.selectedIndex] by [delta], clamped to filtered bounds.
-  void moveSelection(int delta) {
+  /// Moves [LogViewerState.selectedIndex] by [delta], clamped to filtered
+  /// bounds; false when it stays there.
+  bool moveSelection(int delta) {
     final count = state.filteredEntries.length;
     if (count == 0) {
       if (state.selectedIndex != 0) {
         state = state.copyWith(selectedIndex: 0);
       }
-      return;
+      return false;
     }
     final next = (state.selectedIndex + delta).clamp(0, count - 1);
-    if (next != state.selectedIndex) {
-      state = state.copyWith(selectedIndex: next);
-    }
+    if (next == state.selectedIndex) return false;
+    state = state.copyWith(selectedIndex: next);
+    return true;
   }
 
   /// Moves selection by [delta] pages of [defaultPageSize] entries.
-  void pageSelection(int delta) => moveSelection(delta * defaultPageSize);
+  bool pageSelection(int delta) => moveSelection(delta * defaultPageSize);
 
   /// Directly selects [index] (for touch interaction), clamped to bounds.
   void selectIndex(int index) {

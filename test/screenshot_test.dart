@@ -144,6 +144,7 @@ import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
+import 'support/bundled_fonts.dart';
 import 'support/game_config_items.dart';
 import 'support/game_config_preview.dart';
 import 'support/wireguard_samples.dart';
@@ -581,20 +582,7 @@ Future<void> _loadFonts() async {
       .resolve('../../')
       .toFilePath();
   final materialFonts = '$root/bin/cache/artifacts/material_fonts';
-  // The bundled fonts, every weight, as the kiosk renders them.
-  for (final (family, prefix) in const [
-    (LauncherTheme.fontFamily, 'PlusJakartaSans-'),
-    (LauncherTheme.monoFamily, 'JetBrainsMono-'),
-    ('Lucide', 'Lucide'),
-  ]) {
-    final loader = FontLoader(family);
-    for (final file in Directory('assets/fonts').listSync().whereType<File>()) {
-      final name = file.uri.pathSegments.last;
-      if (!name.startsWith(prefix) || !name.endsWith('.ttf')) continue;
-      loader.addFont(Future.value(file.readAsBytesSync().buffer.asByteData()));
-    }
-    await loader.load();
-  }
+  await loadBundledFonts();
   // Roboto draws the generated artwork; every weight, so medium/bold text is
   // not synthesised.
   final roboto = [

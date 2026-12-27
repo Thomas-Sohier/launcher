@@ -600,6 +600,18 @@ void main() {
     }
   });
 
+  test('up comes back to the tile left through a shorter line', () async {
+    final (c, _, shell) = await setUp(radios: _Radios());
+    await press(shell, [NavKey.quickMenu, ...toRadios]);
+    await press(shell, [NavKey.right, NavKey.right]);
+    final tile = c.read(quickMenuProvider);
+    expect(tile, isNot(QuickRow.wifi));
+    await press(shell, [NavKey.up]);
+    expect(c.read(quickMenuProvider), isNot(tile));
+    await press(shell, [NavKey.down]);
+    expect(c.read(quickMenuProvider), tile);
+  });
+
   test('moved keeps the column across tile rows and clamps cleanly', () {
     const lines = <List<QuickItem>>[
       [QuickRow.brightness],
@@ -778,6 +790,18 @@ void main() {
     expect(c.read(launchProfileLatchProvider), isNull);
     expect(c.read(quickMenuProvider), QuickRow.performance);
     expect(ctrl.opens, 1);
+  });
+
+  test('during a launch, a key without effect says so', () async {
+    final ctrl = _Running()..to(LifecycleState.starting);
+    final sounds = _Sounds();
+    final (_, _, shell) = await setUp(controller: ctrl, sounds: sounds);
+    addTearDown(ctrl.dispose);
+    await press(shell, [NavKey.y]);
+    sounds.played.clear();
+    // Asked once is enough, and nothing else acts there.
+    await press(shell, [NavKey.y, NavKey.a, NavKey.down]);
+    expect(sounds.played, List.filled(3, SoundEffect.boundary));
   });
 
   for (final end in [
@@ -1394,7 +1418,7 @@ void main() {
   );
 
   group('what each key does', () {
-    // Keys absent from a column do nothing, not even a sound.
+    // Every key answers: one without effect plays the end-of-list sound.
     const close = 'closed !menuClose';
     const closeHelp = '-help !menuClose';
     const boundary = '!boundary';
@@ -1418,6 +1442,19 @@ void main() {
           NavKey.plus: closeHelp,
           NavKey.minus: closeHelp,
           NavKey.quickMenu: close,
+          for (final key in [
+            NavKey.up,
+            NavKey.down,
+            NavKey.left,
+            NavKey.right,
+            NavKey.x,
+            NavKey.y,
+            NavKey.l,
+            NavKey.r,
+            NavKey.l2,
+            NavKey.r2,
+          ])
+            key: boundary,
         },
       ),
       'controls': (
@@ -1427,12 +1464,15 @@ void main() {
           NavKey.down: 'volume !move',
           NavKey.left: '!move b:0.45',
           NavKey.right: '!move b:0.55',
+          NavKey.a: boundary,
           NavKey.x: boundary,
           NavKey.y: 'performance tab:performance !section',
           NavKey.l: 'performance tab:performance !section',
           NavKey.r: 'section:optiscaler tab:graphics !section',
           NavKey.plus: boundary,
           NavKey.minus: boundary,
+          NavKey.l2: boundary,
+          NavKey.r2: boundary,
           NavKey.b: close,
           NavKey.quickMenu: close,
         },
@@ -1451,6 +1491,8 @@ void main() {
           NavKey.r: 'performance tab:performance !section',
           NavKey.plus: '+help !menuOpen',
           NavKey.minus: '+help !menuOpen',
+          NavKey.l2: boundary,
+          NavKey.r2: boundary,
           NavKey.b: close,
           NavKey.quickMenu: close,
         },
@@ -1469,6 +1511,8 @@ void main() {
           NavKey.r: 'performance tab:performance !section',
           NavKey.plus: '+help !menuOpen',
           NavKey.minus: '+help !menuOpen',
+          NavKey.l2: boundary,
+          NavKey.r2: boundary,
           NavKey.b: close,
           NavKey.quickMenu: close,
         },
@@ -1489,6 +1533,8 @@ void main() {
           NavKey.r: 'performance tab:performance !section',
           NavKey.plus: boundary,
           NavKey.minus: boundary,
+          NavKey.l2: boundary,
+          NavKey.r2: boundary,
           NavKey.b: close,
           NavKey.quickMenu: close,
         },
@@ -1507,6 +1553,8 @@ void main() {
           NavKey.r: 'brightness tab:controls !section',
           NavKey.plus: boundary,
           NavKey.minus: boundary,
+          NavKey.l2: boundary,
+          NavKey.r2: boundary,
           NavKey.b: close,
           NavKey.quickMenu: close,
         },

@@ -103,6 +103,9 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   /// The full-screen game configuration was opened from Settings.
   bool _gameConfigInSettings = false;
 
+  /// The Controllers page was opened from Settings, where B goes back.
+  bool _controllersInSettings = false;
+
   ScreenBlanker get _blanker => ref.read(screenBlankerProvider);
 
   @override
@@ -440,6 +443,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         // Read-only: either face button closes it.
         if (key == NavKey.a || key == NavKey.b) {
           _feedback.closeModal(SoundEffect.menuClose);
+        } else {
+          _feedback.sfx(SoundEffect.boundary);
         }
     }
   }
@@ -497,6 +502,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
           lifecycle?.cancelPendingLaunch();
         } else if (key == NavKey.y && state == ShellMode.home) {
           _requestLaunchProfileLatch(lifecycle);
+        } else {
+          _feedback.sfx(SoundEffect.boundary);
         }
       case StartingLaunchSurface():
         // B gives up a start that takes too long: SIGTERM to the group, then
@@ -506,6 +513,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
           _feedback.run(lifecycle?.closeActive());
         } else if (key == NavKey.y && state == ShellMode.home) {
           _requestLaunchProfileLatch(lifecycle);
+        } else {
+          _feedback.sfx(SoundEffect.boundary);
         }
       case GuideOverlaySurface(:final choice):
         _overlay.handle(key, choice);
@@ -525,10 +534,9 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
 
   void _requestLaunchProfileLatch(LifecycleControllerPort? lifecycle) {
     final id = lifecycle?.snapshot.applicationId;
-    if (id == null) return;
-    if (ref.read(launchProfileLatchProvider.notifier).request(id)) {
-      _feedback.sfx(SoundEffect.select);
-    }
+    final requested =
+        id != null && ref.read(launchProfileLatchProvider.notifier).request(id);
+    _feedback.sfx(requested ? SoundEffect.select : SoundEffect.boundary);
   }
 
   // --- Tactile -------------------------------------------------------------
@@ -544,6 +552,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _home.resetConfirm();
     ref.read(overlayProvider.notifier).hide();
     Log.app.info('route: controllers');
+    _controllersInSettings = state == ShellMode.settings;
     state = ShellMode.controllers;
     _input.rescan();
     _router.go('/controllers');
@@ -553,8 +562,18 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   void leaveControllers() {
     _closeTextEntry();
     _home.resetConfirm();
+    if (_controllersInSettings) {
+      _controllersInSettings = false;
+      return _returnToSettings();
+    }
     state = ShellMode.home;
     _router.go('/');
+  }
+
+  /// Settings is where it was left: no `enter()`.
+  void _returnToSettings() {
+    state = ShellMode.settings;
+    _router.go('/settings');
   }
 
   @override
@@ -612,11 +631,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   void leaveGameConfig() {
     _closeTextEntry();
     if (_gameConfigInSettings) {
-      // Settings is where it was left: no `enter()`.
       _gameConfigInSettings = false;
-      state = ShellMode.settings;
-      _router.go('/settings');
-      return;
+      return _returnToSettings();
     }
     // The next page opened from Settings starts from the global profile.
     ref.read(gameConfigNavProvider.notifier).openGlobal();
@@ -668,7 +684,9 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       case ShellMode.settings:
         leaveSettings();
       case ShellMode.controllers:
+        final overSettings = _controllersInSettings;
         leaveControllers();
+        if (overSettings) leaveSettings();
       case ShellMode.gameConfig:
         final overSettings = _gameConfigInSettings;
         leaveGameConfig();

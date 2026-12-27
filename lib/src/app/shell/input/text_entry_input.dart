@@ -82,10 +82,9 @@ class TextEntryInput extends ShellInput {
       case NavKey.minus:
         sfx(SoundEffect.section);
         _entry.edit((k) => k.toggleLayer());
-      case NavKey.l2 ||
-          NavKey.r2 ||
-          NavKey.quickMenu ||
-          NavKey.volumeUp ||
+      case NavKey.l2 || NavKey.r2 || NavKey.quickMenu:
+        sfx(SoundEffect.boundary);
+      case NavKey.volumeUp ||
           NavKey.volumeDown ||
           NavKey.power ||
           NavKey.screenshot:

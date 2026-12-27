@@ -325,6 +325,7 @@ void main() {
     test(
       'Software update install asks confirmation when a game is paused, then closes and installs',
       () async {
+        var tick = const Duration(seconds: 1);
         final order = <String>[];
         final updatePort = _FakeUpdatePort(
           latest: _availableUpdate,
@@ -341,6 +342,7 @@ void main() {
             lifecycleSnapshotProvider.overrideWithValue(
               AsyncData(controller.snapshot),
             ),
+            monotonicClockProvider.overrideWithValue(() => tick),
             appUpdatePortProvider.overrideWithValue(updatePort),
             updateCheckStoreProvider.overrideWithValue(
               MemoryUpdateCheckStore(),
@@ -360,16 +362,25 @@ void main() {
             .read(settingsActionsProvider)
             .execute(SettingsRowAction.checkOrInstallUpdate);
         // The release notes come first; A installs.
-        expect(container.read(modalProvider), isA<ReleaseNotesState>());
+        final notes = container.read(modalProvider);
+        expect(notes, isA<ReleaseNotesState>());
         shell.navigate(NavKey.a);
         expect(updatePort.installCalls, 0);
-        expect(
-          container.read(modalProvider),
-          const SessionExitConfirmState(
-            runningTitle: 'Prey',
-            reason: SessionExitReason.updateRestart,
-          ),
+        final prompt = SessionExitConfirmState(
+          runningTitle: 'Prey',
+          reason: SessionExitReason.updateRestart,
+          back: notes,
         );
+        expect(container.read(modalProvider), prompt);
+
+        // B, or A on Cancel, goes back to the notes it was opened from.
+        for (final key in [NavKey.b, NavKey.a]) {
+          shell.navigate(key);
+          expect(container.read(modalProvider), notes);
+          tick += const Duration(seconds: 1);
+          shell.navigate(NavKey.a);
+          expect(container.read(modalProvider), prompt);
+        }
 
         shell.navigate(NavKey.down);
         shell.navigate(NavKey.a);

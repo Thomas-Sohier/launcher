@@ -45,12 +45,12 @@ class PowerMenuInput extends ShellInput {
       case NavKey.b:
         closeModal(SoundEffect.back);
       default:
-        break;
+        sfx(SoundEffect.boundary);
     }
   }
 
-  /// The "restart / power off?" prompt: B cancels, A runs the action only when
-  /// the confirm row is the selected one.
+  /// The "restart / power off?" prompt: B goes back to the menu, A runs the
+  /// action only when the confirm row is the selected one.
   void handleConfirm(NavKey key, PowerConfirmState confirm) {
     switch (key) {
       case NavKey.up:
@@ -60,13 +60,19 @@ class PowerMenuInput extends ShellInput {
         if (confirm.selected == PowerConfirmChoice.confirm) {
           run(_execute(PowerMenuState(confirm.action)));
         } else {
-          closeModal(SoundEffect.back);
+          _backToMenu(confirm);
         }
       case NavKey.b:
-        closeModal(SoundEffect.back);
+        _backToMenu(confirm);
       default:
-        break;
+        sfx(SoundEffect.boundary);
     }
+  }
+
+  /// On the action the prompt was about.
+  void _backToMenu(PowerConfirmState confirm) {
+    sfx(SoundEffect.back);
+    modal.show(PowerMenuState(confirm.action));
   }
 
   Future<void> _execute(PowerMenuState menu) async {
@@ -95,6 +101,8 @@ class OptionsMenuInput extends ShellInput {
       if (key == NavKey.a || key == NavKey.b) {
         sfx(SoundEffect.back);
         modal.show(menu.copyWith(detailsVisible: false));
+      } else {
+        sfx(SoundEffect.boundary);
       }
       return;
     }
@@ -109,7 +117,7 @@ class OptionsMenuInput extends ShellInput {
       case NavKey.b:
         closeModal(SoundEffect.menuClose);
       default:
-        break;
+        sfx(SoundEffect.boundary);
     }
   }
 
@@ -159,7 +167,7 @@ class SwitchGameInput extends ShellInput {
       case NavKey.b:
         closeModal(SoundEffect.menuClose);
       default:
-        break;
+        sfx(SoundEffect.boundary);
     }
   }
 }
@@ -185,7 +193,7 @@ class CloseGameInput extends ShellInput {
       case NavKey.b:
         closeModal(SoundEffect.menuClose);
       default:
-        break;
+        sfx(SoundEffect.boundary);
     }
   }
 }
@@ -220,7 +228,7 @@ class RemoveConfirmInput extends ShellInput {
       case NavKey.b:
         closeModal(SoundEffect.back);
       default:
-        break;
+        sfx(SoundEffect.boundary);
     }
   }
 }
@@ -246,7 +254,7 @@ class WifiBandInput extends ShellInput {
       case NavKey.b:
         closeModal(SoundEffect.back);
       default:
-        break;
+        sfx(SoundEffect.boundary);
     }
   }
 }
@@ -273,7 +281,7 @@ class SessionSwitchInput extends ShellInput {
       case NavKey.b:
         _cancel(prompt);
       default:
-        break;
+        sfx(SoundEffect.boundary);
     }
   }
 
@@ -315,17 +323,23 @@ class SessionExitConfirmInput extends ShellInput {
       case NavKey.a:
         switch (prompt.selected) {
           case SessionExitChoice.cancel:
-            closeModal(SoundEffect.back);
+            _cancel(prompt);
           case SessionExitChoice.closeAndContinue:
             modal.hide();
             sfx(SoundEffect.select);
             run(_closeAndContinue(prompt.reason));
         }
       case NavKey.b:
-        closeModal(SoundEffect.back);
+        _cancel(prompt);
       default:
-        break;
+        sfx(SoundEffect.boundary);
     }
+  }
+
+  void _cancel(SessionExitConfirmState prompt) {
+    sfx(SoundEffect.back);
+    final back = prompt.back;
+    back == null ? modal.hide() : modal.show(back);
   }
 
   Future<void> _closeAndContinue(SessionExitReason reason) async {
@@ -378,6 +392,7 @@ class ReleaseNotesInput extends ShellInput {
             SessionExitConfirmState(
               runningTitle: running.title,
               reason: SessionExitReason.updateRestart,
+              back: notes,
             ),
           );
           return;
@@ -387,7 +402,7 @@ class ReleaseNotesInput extends ShellInput {
       case NavKey.b:
         closeModal(SoundEffect.back);
       default:
-        break;
+        sfx(SoundEffect.boundary);
     }
   }
 }
@@ -398,7 +413,7 @@ class PhoneImportInput extends ShellInput {
   PhoneImportInput(super.ref);
 
   void handle(NavKey key) {
-    if (key == NavKey.b) closeModal(SoundEffect.back);
+    key == NavKey.b ? closeModal(SoundEffect.back) : sfx(SoundEffect.boundary);
   }
 
   void handleConfirm(NavKey key, TunnelConfirmState prompt) {
@@ -417,7 +432,7 @@ class PhoneImportInput extends ShellInput {
       case NavKey.b:
         closeModal(SoundEffect.back);
       default:
-        break;
+        sfx(SoundEffect.boundary);
     }
   }
 }

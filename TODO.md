@@ -68,6 +68,14 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   (802.1X) ; pas d'implémentation hors Linux ni sans NetworkManager.
 - [ ] **Fond d'écran** : couleur unie ou image en config seulement ; pas de
   choix dans l'interface, pas d'assombrissement ni de flou.
+- [ ] **Navigation revue, à valider sur la console** : avec la vraie manette
+  (croix et stick), à 130 %, l'aller-retour entre lignes inégales, le son de
+  butée des touches sans effet, **B** depuis *Manettes* ouverte par les
+  Paramètres.
+- [ ] **Rouvrir la configuration d'un jeu** : en mode debug seulement, Riverpod
+  signale `setState() called during build` à la deuxième ouverture de la page
+  (`gameConfigHintsProvider` lu dans un `LayoutBuilder`). Sans effet visible
+  relevé ; le test d'audit l'évite en repartant d'une application neuve.
 - [ ] **Options sur les tuiles dossier** : `X` y sonne la butée. Les dossiers
   restent retirables par leur propre tuile.
 - [ ] **Dossiers imbriqués** : un seul niveau aujourd'hui.

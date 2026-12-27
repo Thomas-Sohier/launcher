@@ -6,6 +6,7 @@ import 'package:launcher_ui/launcher_ui.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/installed_applications.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_hints.dart';
+import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
@@ -16,7 +17,10 @@ import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 typedef SettingsHint = ({String button, String label});
 
 final settingsHintsProvider = Provider.autoDispose<ValueList<SettingsHint>>(
-  (ref) => ref.watch(settingsNavProvider.select(onGameConfig))
+  // The file browser covers the page and words its own hints.
+  (ref) => ref.watch(filePanelProvider.select((panel) => panel != null))
+      ? ValueList(const [])
+      : ref.watch(settingsNavProvider.select(onGameConfig))
       ? ref.watch(gameConfigHintsProvider)
       : settingsHints(
           ref.watch(settingsNavProvider),

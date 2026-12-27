@@ -56,10 +56,12 @@ class ShellInput {
     if (effect == SoundEffect.boundary) ref.read(focusFeedbackProvider).bump();
   }
 
-  /// Replaces the modal in the slot (selection moved) with the move sound.
+  /// Replaces the modal in the slot (selection moved) with the move sound; a
+  /// list of one row bumps.
   void moveModal(LauncherModal next) {
+    final moved = next != ref.read(modalProvider);
     modal.show(next);
-    sfx(SoundEffect.move);
+    cursor(moved: moved);
   }
 
   /// Closes the modal with the sound [effect].

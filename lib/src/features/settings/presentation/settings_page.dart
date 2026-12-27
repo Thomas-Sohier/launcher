@@ -1,5 +1,6 @@
 // Layer 5 — Settings page (§5.5, §7), Nintendo Switch-inspired layout.
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +29,7 @@ import 'package:switch_launcher/src/features/settings/presentation/system_hub_se
 import 'package:switch_launcher/src/features/settings/presentation/wifi_network_page.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/update_providers.dart';
+import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 export 'package:switch_launcher/src/features/settings/presentation/settings_preview.dart';
@@ -256,6 +258,7 @@ class _SettingsHintHost extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return SettingsFooterBar(
       hints: switch (preview) {
+        SettingsPreview(browser: _?) => ValueList(const []),
         final preview? when !onGameConfig(preview.nav) => settingsHints(
           preview.nav,
           preview.view.structure,
@@ -536,6 +539,30 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
     );
   }
 
+  double? _contentExtent;
+
+  /// The page changed height: something above the cursor was read after it
+  /// opened (the health of the services) and may have pushed its row away.
+  bool _onMetrics(ScrollMetricsNotification notification) {
+    final extent = notification.metrics.maxScrollExtent;
+    if (extent == _contentExtent) return false;
+    _contentExtent = extent;
+    final row = _nav.rowIndex;
+    final target = row != null && row < _rowKeys.length
+        ? _rowKeys[row].currentContext?.findRenderObject()
+        : null;
+    if (widget.preview != null || target == null || !target.attached) {
+      return false;
+    }
+    final viewport = RenderAbstractViewport.of(target);
+    final offset = notification.metrics.pixels;
+    final hidden =
+        viewport.getOffsetToReveal(target, 0).offset < offset ||
+        viewport.getOffsetToReveal(target, 1).offset > offset;
+    if (hidden) _scrollToRow(animate: false);
+    return false;
+  }
+
   @override
   void didUpdateWidget(covariant _SettingsContentPane oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -571,29 +598,32 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
         : 'settings-submenu-${widget.categoryIndex}-${widget.parentRowIndex}';
     return LauncherScrollbar(
       controller: _scrollController,
-      child: SingleChildScrollView(
-        // Where the category or sub-menu was scrolled to survives navigation.
-        key: PageStorageKey(storageKey),
-        controller: _scrollController,
-        padding: context.style.settings.contentPadding,
-        child: SettingsRowsScope(
-          rows: rows,
-          rowKeys: _rowKeys,
-          structure: widget.structure,
-          settings: widget.settings,
-          preview: widget.preview,
-          child: SettingsColumn(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ConsoleCategoryHeading(
-                  icon: cat.icon,
-                  parent: parentRow == null ? null : strings.text(cat.label),
-                  title: strings.text(parentRow?.label ?? cat.label),
-                  subtitle: parentRow == null ? cat.subtitle : null,
-                ),
-                _section(cat, parentRow),
-              ],
+      child: NotificationListener<ScrollMetricsNotification>(
+        onNotification: _onMetrics,
+        child: SingleChildScrollView(
+          // Where the category or sub-menu was scrolled to survives navigation.
+          key: PageStorageKey(storageKey),
+          controller: _scrollController,
+          padding: context.style.settings.contentPadding,
+          child: SettingsRowsScope(
+            rows: rows,
+            rowKeys: _rowKeys,
+            structure: widget.structure,
+            settings: widget.settings,
+            preview: widget.preview,
+            child: SettingsColumn(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ConsoleCategoryHeading(
+                    icon: cat.icon,
+                    parent: parentRow == null ? null : strings.text(cat.label),
+                    title: strings.text(parentRow?.label ?? cat.label),
+                    subtitle: parentRow == null ? cat.subtitle : null,
+                  ),
+                  _section(cat, parentRow),
+                ],
+              ),
             ),
           ),
         ),

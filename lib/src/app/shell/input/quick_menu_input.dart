@@ -42,6 +42,7 @@ import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
+import 'package:switch_launcher/src/shared/navigation/kept_place.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
 class QuickMenuInput extends ShellInput {
@@ -91,7 +92,7 @@ class QuickMenuInput extends ShellInput {
       run(close());
       return;
     }
-    if (ref.read(modalProvider) != null) return;
+    if (ref.read(modalProvider) != null) return sfx(SoundEffect.boundary);
     run(_open());
   }
 
@@ -229,7 +230,7 @@ class QuickMenuInput extends ShellInput {
         case NavKey.quickMenu:
           run(close());
         default:
-          break;
+          sfx(SoundEffect.boundary);
       }
       return;
     }
@@ -249,8 +250,7 @@ class QuickMenuInput extends ShellInput {
   void _handleRows(NavKey key, QuickMenuState menu) {
     switch (key) {
       case NavKey.up || NavKey.down:
-        final delta = key == NavKey.up ? -1 : 1;
-        _move(menu, menu.moved(delta, _lines(menu)));
+        _moveLine(menu, key == NavKey.up ? -1 : 1);
       // The row just went away (the filter stopped sharpening, the GPU went
       // back to automatic): up and down find the next one.
       case NavKey.plus ||
@@ -277,7 +277,7 @@ class QuickMenuInput extends ShellInput {
       case NavKey.left || NavKey.right:
         _slideKey(menu, key == NavKey.right ? 1 : -1);
       default:
-        break;
+        sfx(SoundEffect.boundary);
     }
   }
 
@@ -295,7 +295,7 @@ class QuickMenuInput extends ShellInput {
   }
 
   /// A: flips a tile, a switch or a section; a slider or a list has nothing to
-  /// confirm, but a row that does nothing says so.
+  /// confirm and bumps, like a row that does nothing.
   void _press(QuickMenuState menu) {
     final item = menu.selected;
     if (!quickItemActs(ref, item)) {
@@ -327,7 +327,7 @@ class QuickMenuInput extends ShellInput {
       case _ when menu.tab == QuickMenuTab.graphics:
         run(_adjust(menu, 1));
       default:
-        break;
+        sfx(SoundEffect.boundary);
     }
   }
 
@@ -431,6 +431,25 @@ class QuickMenuInput extends ShellInput {
     await _write(
       () => ref.read(wireGuardProvider.notifier).step(up < 0 ? 1 : -(up + 1)),
     );
+  }
+
+  final _column = KeptPlace();
+
+  /// One line up or down, back to the column left through a shorter line.
+  void _moveLine(QuickMenuState menu, int delta) {
+    final lines = _lines(menu);
+    final column = _column.of(
+      menu,
+      lines
+          .firstWhere(
+            (line) => line.contains(menu.selected),
+            orElse: () => [menu.selected],
+          )
+          .indexOf(menu.selected),
+    );
+    final next = menu.moved(delta, lines, column: column);
+    _move(menu, next);
+    _column.keep(next, column);
   }
 
   void _move(QuickMenuState from, QuickMenuState to) {

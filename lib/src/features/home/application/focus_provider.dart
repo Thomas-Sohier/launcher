@@ -19,6 +19,7 @@ import 'package:switch_launcher/src/providers/big_picture_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/desktop_mode_providers.dart';
+import 'package:switch_launcher/src/shared/navigation/kept_place.dart';
 
 // --- Home-grid focus --------------------------------------------------------
 
@@ -166,12 +167,26 @@ class FocusNotifier extends Notifier<FocusState> {
   }
 
   /// The dock's Library button: the "All software" grid, as its tile opens it.
+  /// B comes back to the element it was opened from.
   bool openLibrary() {
     final library = state.library;
-    return library != null && _open(library);
+    if (library == null) return false;
+    final from = (
+      region: state.region,
+      path: state.folderPath,
+      tile: state.selectedNode?.id,
+    );
+    state = state.copyWith(folderPath: const []);
+    _open(library);
+    _libraryFrom = from;
+    return true;
   }
 
+  /// Where [openLibrary] was asked from; null when its tile opened it.
+  ({FocusRegion region, List<String> path, String? tile})? _libraryFrom;
+
   bool _open(CatalogFolder folder) {
+    _libraryFrom = null;
     final remembered = state.rememberedSelectionByPath;
     final path = [...state.folderPath, folder.id];
     final key = '/${path.join('/')}';
@@ -200,20 +215,26 @@ class FocusNotifier extends Notifier<FocusState> {
     final remembered = {...state.rememberedSelectionByPath};
     final selected = state.selectedNode;
     if (selected != null) remembered[state.catalogPath] = selected.id;
-    final path = state.folderPath.sublist(0, state.folderPath.length - 1);
-    final parent = state.copyWith(
-      folderPath: path,
+    final from = _libraryFrom;
+    _libraryFrom = null;
+    var parent = state.copyWith(
+      folderPath:
+          from?.path ??
+          state.folderPath.sublist(0, state.folderPath.length - 1),
       libraryFilter: LibraryFilter.all,
       librarySort: LibrarySort.defaultOrder,
       libraryQuery: '',
       rememberedSelectionByPath: remembered,
-      region: FocusRegion.tiles,
+      region: from?.region ?? FocusRegion.tiles,
     );
+    if (parent.isFolderOpen && parent.currentFolder == null) {
+      // The folder it was opened from went away meanwhile.
+      parent = parent.copyWith(folderPath: const []);
+    }
     // The parent may be the root row, where a retained session shifts the
     // tiles by one: look the folder up in the composed view.
-    final index = parent.currentEntries.indexWhere(
-      (node) => node.id == folderId,
-    );
+    final wanted = from?.tile ?? folderId;
+    final index = parent.currentEntries.indexWhere((node) => node.id == wanted);
     state = parent.copyWith(tileIndex: index < 0 ? 0 : index);
     return true;
   }
@@ -223,21 +244,7 @@ class FocusNotifier extends Notifier<FocusState> {
       // Inside a folder the tiles form a grid: down moves one row down. The
       // dock is hidden there, so the last row is a stop.
       if (state.isFolderOpen) {
-        final length = state.currentEntries.length;
-        if (length == 0) return false;
-        final lastIndex = length - 1;
-        final next = state.tileIndex + state.tilesPerRow;
-        if (next <= lastIndex) {
-          state = state.copyWith(tileIndex: next);
-          return true;
-        }
-        final currentRow = state.tileIndex ~/ state.tilesPerRow;
-        final lastRow = lastIndex ~/ state.tilesPerRow;
-        if (currentRow < lastRow) {
-          state = state.copyWith(tileIndex: lastIndex);
-          return true;
-        }
-        return false;
+        return _gridLine(1);
       }
       state = state.copyWith(region: FocusRegion.dock);
       return true;
@@ -250,14 +257,22 @@ class FocusNotifier extends Notifier<FocusState> {
       state = state.copyWith(region: FocusRegion.tiles);
       return true;
     }
-    if (state.isFolderOpen) {
-      final previous = state.tileIndex - state.tilesPerRow;
-      if (previous >= 0) {
-        state = state.copyWith(tileIndex: previous);
-        return true;
-      }
-    }
-    return false;
+    return state.isFolderOpen && _gridLine(-1);
+  }
+
+  final _column = KeptPlace();
+
+  /// One line up or down the grid, in the same column: a shorter last line
+  /// gives its last tile, and the way back returns to the column.
+  bool _gridLine(int direction) {
+    final last = state.currentEntries.length - 1;
+    final columns = state.tilesPerRow;
+    final line = state.tileIndex ~/ columns + direction;
+    if (last < 0 || line < 0 || line > last ~/ columns) return false;
+    final column = _column.of(state, state.tileIndex % columns);
+    state = state.copyWith(tileIndex: math.min(line * columns + column, last));
+    _column.keep(state, column);
+    return true;
   }
 
   /// Touch: puts the cursor on tile [index] of the current view. False when
@@ -358,35 +373,37 @@ class FocusNotifier extends Notifier<FocusState> {
 
   bool selectSection(int index) {
     if (index < 0 || index >= state.sections.length) return false;
-    if (index == state.sectionIndex && state.region == FocusRegion.tiles) {
+    if (index == state.sectionIndex &&
+        state.region == FocusRegion.tiles &&
+        !state.isFolderOpen) {
       return false;
     }
-    state = state.copyWith(
-      sectionIndex: index,
-      tileIndex: 0,
-      region: FocusRegion.tiles,
-    );
+    _showSection(index);
     return true;
   }
 
+  /// The row of a section, from its first tile. An open folder belongs to the
+  /// section it was opened in: it closes.
+  void _showSection(int index) => state = state.copyWith(
+    sectionIndex: index,
+    folderPath: const [],
+    libraryFilter: LibraryFilter.all,
+    librarySort: LibrarySort.defaultOrder,
+    libraryQuery: '',
+    tileIndex: 0,
+    region: FocusRegion.tiles,
+  );
+
   bool nextSection() {
     if (state.sections.length < 2) return false;
-    state = state.copyWith(
-      sectionIndex: (state.sectionIndex + 1) % state.sections.length,
-      tileIndex: 0,
-      region: FocusRegion.tiles,
-    );
+    _showSection((state.sectionIndex + 1) % state.sections.length);
     return true;
   }
 
   bool previousSection() {
     if (state.sections.length < 2) return false;
     final len = state.sections.length;
-    state = state.copyWith(
-      sectionIndex: (state.sectionIndex - 1 + len) % len,
-      tileIndex: 0,
-      region: FocusRegion.tiles,
-    );
+    _showSection((state.sectionIndex - 1 + len) % len);
     return true;
   }
 }

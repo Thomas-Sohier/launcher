@@ -363,6 +363,7 @@ gelé ou une manette confisquée.
 | Nombre de reconstructions | `modal_rebuild_test.dart` |
 | Écoutes fermées quand elles ne servent plus | `provider_disposal_test.dart` |
 | Rendu | `screenshot_test.dart` (images dans `test/goldens/`) |
+| Navigation à la manette, écran par écran | `navigation_audit_test.dart` |
 | Aucun style, longueur chiffrée ni calcul sur un rôle du thème dans un widget | `theme_debt_test.dart` |
 
 - Un bug corrigé vient avec un test qui échouait avant. Vérifier qu'il teste la

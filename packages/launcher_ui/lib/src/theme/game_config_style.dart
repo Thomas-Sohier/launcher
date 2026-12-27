@@ -116,18 +116,22 @@ class GameConfigStyle {
   double get tableRowHeight => 45.5 * _px;
   EdgeInsets get tableRowPadding => EdgeInsets.symmetric(horizontal: 14 * _px);
   BorderRadius get tableRadius => _radii.borderLg;
-  BoxDecoration tableRow({required bool focused, required bool last}) =>
-      BoxDecoration(
-        color: focused ? colors.cardElevated : Colors.transparent,
-        border: last
-            ? null
-            : Border(
-                bottom: BorderSide(
-                  color: colors.dividerSoft,
-                  width: _surfaces.rule,
-                ),
-              ),
-      );
+  BoxDecoration tableRow({required bool last}) => BoxDecoration(
+    border: last
+        ? null
+        : Border(
+            bottom: BorderSide(
+              color: colors.dividerSoft,
+              width: _surfaces.rule,
+            ),
+          ),
+  );
+
+  /// Drawn over the row, so that its content does not move.
+  BoxDecoration get tableRowFocus => BoxDecoration(
+    borderRadius: tableRadius,
+    border: _surfaces.consoleFocusBorder,
+  );
   TextStyle get tableLabel => _text.consoleMessage.copyWith(
     color: colors.rowLabel,
     fontWeight: FontWeight.w500,

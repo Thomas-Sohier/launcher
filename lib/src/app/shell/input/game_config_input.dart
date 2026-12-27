@@ -84,7 +84,7 @@ class GameConfigInput extends ShellInput {
           _nav.focusArea(GameConfigArea.categories);
         }
       default:
-        break;
+        sfx(SoundEffect.boundary);
     }
   }
 
@@ -114,9 +114,10 @@ class GameConfigInput extends ShellInput {
     switch (area) {
       case GameConfigArea.content:
         _step(_item, delta);
-      case GameConfigArea.categories when host == null:
-        cursor(moved: delta > 0 && _nav.enterContent());
       case GameConfigArea.categories:
+        if (host == null) {
+          return cursor(moved: delta > 0 && _nav.enterContent());
+        }
         if (delta > 0) return cursor(moved: _nav.nextCategory());
         if (_nav.previousCategory()) return cursor(moved: true);
         _toSidebar(host);
@@ -124,7 +125,11 @@ class GameConfigInput extends ShellInput {
         final scopes = [null, ...ref.read(gameConfigScopesProvider)];
         final open = ref.read(gameConfigNavProvider).mode.game?.id;
         final next = scopes.indexWhere((game) => game?.id == open) + delta;
-        if (next < 0) return _toSidebar(host);
+        if (next < 0) {
+          // The full-screen page has its own column there.
+          if (host != null) return _toSidebar(host);
+          return cursor(moved: _nav.focusArea(GameConfigArea.categories));
+        }
         if (next < scopes.length) {
           return cursor(moved: _nav.selectScope(scopes[next]));
         }
@@ -136,8 +141,8 @@ class GameConfigInput extends ShellInput {
     }
   }
 
-  void _toSidebar(GameConfigHost? host) {
-    final leave = host?.onSidebar;
+  void _toSidebar(GameConfigHost host) {
+    final leave = host.onSidebar;
     cursor(moved: leave != null);
     leave?.call();
   }

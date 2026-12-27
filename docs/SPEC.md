@@ -138,7 +138,12 @@ Le rendu est une **inspiration fonctionnelle et visuelle de type réplica**, san
   bloc : le curseur s'arrête sur le bloc entier, **A** y entre, puis les quatre
   directions vont d'une couleur à l'autre.
 - Des éléments affichés côte à côte se parcourent avec **←/→** : manettes et
-  Bluetooth (page *Manettes*), interrupteurs de *Connexions*.
+  Bluetooth (page *Manettes*), interrupteurs de *Connexions*. Partout, revenir
+  sur ses pas ramène au même élément, même à travers une ligne plus courte.
+- **B** remonte d'un seul niveau, sur l'élément d'où l'on vient : la page
+  *Manettes* ouverte depuis les Paramètres y revient, une confirmation revient
+  au menu qui l'a ouverte (*Alimentation*, notes de version), la bibliothèque
+  ouverte depuis le dock revient au dock.
 - *Applications* liste dans la page les applications ajoutées ; **A** ouvre un
   sous-écran avec toute la configuration de l'entrée, **B** revient à la liste.
   *Ajouter une application…* ouvre la liste de ce qui est installé (Flatpak,
@@ -147,7 +152,7 @@ Le rendu est une **inspiration fonctionnelle et visuelle de type réplica**, san
   machine : interrupteurs, puis une liste par sorte (**A** connecte ou
   déconnecte, **Y** oublie après confirmation). Un réseau Wi-Fi enregistré a sa
   page (**A** sur celui en service, **X** sur les autres) : se déconnecter,
-  choisir la bande, rester sur la borne en service (expliqué par **+**), oublier,
+  choisir la bande, rester sur la borne en service (expliqué par **+** ou **−**), oublier,
   et les informations de la connexion. NetworkManager et BlueZ gardent
   tout ; rien n'est écrit dans la configuration du launcher. Un tunnel
   WireGuard s'importe d'un fichier de la machine, ou d'un téléphone : QR code,

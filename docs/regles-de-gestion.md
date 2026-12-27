@@ -166,7 +166,7 @@ Code : `app/shell/shell_controller.dart`, `app/shell/input/`. Tests :
 | RG-ENT-07 | Seules les directions se répètent quand on les maintient : 400 ms, puis toutes les 90 ms. La répétition s'arrête si la surface change. Dans le clavier virtuel, **X**, **L** et **R** se répètent aussi. |
 | RG-ENT-08 | Bouton power = veille. Il est ignoré 5 s après, pour que l'appui qui réveille ne rendorme pas. |
 | RG-ENT-09 | Tactile : le premier appui sélectionne, le second vaut **A**. |
-| RG-ENT-10 | Un curseur en butée le signale par un son différent de celui du déplacement. |
+| RG-ENT-10 | Un curseur en butée le signale par un son différent de celui du déplacement. Une touche sans effet sur la surface affichée joue ce même son ; aucune n'est muette. |
 | RG-ENT-11 | Si le service de manette redémarre (InputPlumber), le launcher la **reprend seul**, avec l'isolation qui correspond à la situation du moment (launcher, menu ou jeu) ; aucune touche ne reste enfoncée. |
 | RG-ENT-12 | En session de jeu gamescope, l'écran d'un accueil au repos s'atténue 30 s avant le délai choisi, puis s'éteint ; jamais avec une application au premier plan ou en démarrage. La machine ne dort pas. |
 | RG-ENT-13 | L'appui qui rallume un écran éteint ne fait rien d'autre, relâchement et répétition compris. Sur un écran seulement atténué, il agit. |

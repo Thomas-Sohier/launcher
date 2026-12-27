@@ -31,7 +31,7 @@ class OverlayInput extends ShellInput {
         sfx(SoundEffect.menuClose);
         run(lifecycle?.returnToSession()); // reprise rapide
       default:
-        break;
+        sfx(SoundEffect.boundary);
     }
   }
 

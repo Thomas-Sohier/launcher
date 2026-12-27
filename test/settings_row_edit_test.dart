@@ -140,8 +140,9 @@ void main() {
     // The last line only has one colour.
     press(NavKey.down);
     expect(edited(container), 5);
+    // Back to the column it was left from.
     press(NavKey.up);
-    expect(edited(container), 2);
+    expect(edited(container), 3);
   });
 
   test('up and down do nothing while another list is being set', () async {

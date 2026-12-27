@@ -469,13 +469,13 @@ void main() {
       await h.press([NavKey.left]);
       expect(h.nav.row!.label, 'Bluetooth');
 
-      // Down leaves the line, up comes back to its start.
+      // Down leaves the line, up comes back to the same tile.
       await h.press([NavKey.down]);
       expect(h.nav.row!.label, 'Refresh');
       await h.press([NavKey.up]);
-      expect(h.nav.row!.label, 'Wi-Fi');
+      expect(h.nav.row!.label, 'Bluetooth');
       // Left of the first tile, the sidebar as anywhere else.
-      await h.press([NavKey.left]);
+      await h.press([NavKey.left, NavKey.left]);
       expect(h.nav.onContent, isFalse);
     });
 
@@ -693,7 +693,10 @@ void main() {
         expect(h.nav.subPage, isA<WifiNetworkSubPage>());
         await h.press([NavKey.down, NavKey.down]);
         expect(h.hints, ['A Change', '+ Help', 'B Back']);
-        await h.press([NavKey.plus]);
+        // − explains too, as in the quick menu and the game configuration.
+        await h.press([NavKey.minus]);
+        expect(h.container.read(modalProvider), isA<HelpBubbleState>());
+        await h.press([NavKey.b, NavKey.plus]);
         final help = h.container.read(modalProvider)! as HelpBubbleState;
         const french = AppStrings('fr');
         for (final text in [help.title, ...help.paragraphs, help.note!]) {

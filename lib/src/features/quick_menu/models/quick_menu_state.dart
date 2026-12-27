@@ -617,16 +617,16 @@ class QuickMenuState implements LauncherModal {
     );
   }
 
-  /// One line up or down, wrapping; keeps the current column clamped to the
-  /// target line's length.
-  QuickMenuState moved(int delta, List<List<QuickItem>> lines) {
+  /// One line up or down, wrapping; keeps [column] (the current one by
+  /// default) clamped to the target line's length.
+  QuickMenuState moved(int delta, List<List<QuickItem>> lines, {int? column}) {
     if (lines.isEmpty) return this;
     final index = lines.indexWhere((line) => line.contains(selected));
     if (index < 0) {
       final next = delta > 0 ? 0 : lines.length - 1;
       return at(lines[next].first);
     }
-    final col = lines[index].indexOf(selected);
+    final col = column ?? lines[index].indexOf(selected);
     final next = (index + delta) % lines.length;
     final target = lines[next];
     return at(target[col.clamp(0, target.length - 1)]);

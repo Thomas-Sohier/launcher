@@ -82,8 +82,8 @@ class HomeInput extends ShellInput {
         if (_inLibrary && ref.read(focusProvider).libraryQuery.isNotEmpty) {
           focus.setLibraryQuery('');
           sfx(SoundEffect.back);
-        } else if (focus.back()) {
-          sfx(SoundEffect.back);
+        } else {
+          sfx(focus.back() ? SoundEffect.back : SoundEffect.boundary);
         }
       case NavKey.x:
         _openOptions();
@@ -121,7 +121,7 @@ class HomeInput extends ShellInput {
       return;
     }
     final entry = focus.selectedEntry;
-    if (entry != null) launch(entry);
+    entry == null ? sfx(SoundEffect.boundary) : launch(entry);
   }
 
   /// Starts [entry] or resumes it, from its tile or its Options menu.
@@ -187,8 +187,8 @@ class HomeInput extends ShellInput {
   void _onDockAction(DockAction action) {
     switch (action) {
       case DockAction.library:
-        if (ref.read(focusProvider.notifier).openLibrary()) {
-          sfx(SoundEffect.select);
+        if (!ref.read(focusProvider.notifier).openLibrary()) {
+          sfx(SoundEffect.boundary);
         }
       case DockAction.controllers:
         _routes.openControllers();

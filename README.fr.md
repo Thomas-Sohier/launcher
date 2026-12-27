@@ -438,7 +438,7 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
 | **← / →** (D-pad / stick) | Se déplacer dans la rangée ; maintenu, la direction se répète (400 ms puis toutes les 90 ms), dans le launcher uniquement |
 | **↑ / ↓** | Passer des tuiles au dock (ou changer de rangée dans un dossier) |
 | **A** | Valider / lancer / reprendre la session conservée |
-| **B** | Retour / fermer un menu |
+| **B** | Revenir d'un niveau, sur l'élément d'où l'on vient / fermer un menu |
 | **X** | Menu *Options* de la tuile (*Informations*, *Retirer*, *Fermer*) |
 | **Y** | Épingler / détacher des favoris (ou afficher les dossiers cachés dans un navigateur de fichiers) ; dans le menu Guide, le menu rapide et pendant un démarrage : profil du jeu |
 | **L / R** ou **+ / −** | Changer de section (depuis l'accueil, **−** ouvre directement la recherche dans la bibliothèque et annuler une recherche vide ramène à l'accueil ; dans le menu rapide, **L/R** basculent entre *Réglages* et *Performances* et **+ / −** ouvrent l'aide ; dans *Tous les logiciels*, **L/R** filtrent, **+** change le tri, **−** ouvre la recherche ; grand pas sur les réglages numériques des *Paramètres*) |
@@ -447,6 +447,9 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
 | **Volume + / −** | ±5 % du volume système (`wpctl`), rappelé par un petit indicateur en haut à gauche (idem pour la luminosité) |
 | **Bouton power** (session de jeu Legion Go) | Mise en veille, même pendant un jeu. Ignoré 5 s après une mise en veille, pour que l'appui qui réveille la console ne la rendorme pas. Pas d'appui long : le bouton ACPI envoie appui et relâchement ensemble (le menu *Alimentation* reste dans le dock) ; tenu ~4 s, le firmware coupe la machine |
 | **Tactile / souris** | 1er appui = sélectionner, 2e appui = **A** sur les tuiles d'accueil et les confirmations destructives ; 1 seul appui sur les tuiles toggle du menu rapide, *Avancé* et les catégories de la barre latérale des *Paramètres* ; glisser pour défiler ; les rappels **A/B/X/Y/L/R** sont cliquables |
+
+Une direction mène à l'élément affiché de ce côté, et la direction opposée y
+revient. Une touche sans effet joue le son de butée au lieu de rester muette.
 
 ### Clavier virtuel
 
@@ -480,7 +483,8 @@ quitter les Paramètres ferme le clavier sans valider.
 | Entrée | Action |
 |---|---|
 | **A** sur une application | Ouvrir sa page |
-| **B** ou **←** sur une sous-page | Revenir à la liste, sur la même ligne |
+| **B** sur une sous-page | Revenir à la liste, sur la même ligne |
+| **L2 / R2** | Sauter plusieurs lignes, dans le navigateur de fichiers aussi |
 | **Y** sur *Image* ou *Dossier de travail* | Retirer la valeur |
 | **A** sur un dossier de jeux | Le retirer (après confirmation) |
 | **L / R** | Changer de catégorie (quitte la sous-page) |

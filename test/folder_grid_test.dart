@@ -170,6 +170,31 @@ void main() {
     expect(container.read(focusProvider).tileIndex, 7);
   });
 
+  test('another section closes the folder open in this one', () {
+    final container = ProviderContainer(
+      overrides: [
+        sectionsProvider.overrideWithValue([
+          CatalogNodeSection(name: 'Accueil', entries: [_folder(8)]),
+          CatalogNodeSection(name: 'Steam', entries: _folder(3).children),
+        ]),
+      ],
+    );
+    addTearDown(container.dispose);
+    final focus = container.read(focusProvider.notifier);
+    for (final change in [
+      focus.nextSection,
+      focus.previousSection,
+      () => focus.selectSection(1),
+    ]) {
+      focus.selectSection(0);
+      expect(focus.openSelectedFolder(), isTrue);
+      expect(change(), isTrue);
+      final state = container.read(focusProvider);
+      expect((state.sectionIndex, state.isFolderOpen), (1, false));
+      expect(state.currentEntries, hasLength(3));
+    }
+  });
+
   test('back from the root dock returns focus to the tiles', () {
     final container = ProviderContainer(
       overrides: [

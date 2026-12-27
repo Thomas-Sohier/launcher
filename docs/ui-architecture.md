@@ -518,6 +518,17 @@ La page *Manettes* fait de même entre ses deux colonnes ; elle seule sait si
 elles sont côte à côte et le publie (`setSideBySide`), sinon tout se parcourt
 comme une liste.
 
+`KeptPlace` (`shared/navigation/kept_place.dart`) retient la colonne quittée en
+traversant une ligne plus courte (Paramètres, grille de couleurs, grille de
+tuiles, menu rapide) ou l'élément quitté dans l'autre colonne (*Manettes*) :
+l'aller-retour finit au même endroit. Tout autre déplacement l'oublie.
+
+`test/navigation_audit_test.dart` parcourt tous les écrans avec le vrai
+`ShellController` et les vrais widgets, en 1920×1080 (100, 130 et 150 %) et en
+1280×720 (150 %) : la direction mène à ce qui est dessiné là, l'aller-retour est
+exact, un seul cadre est visible et entier, aucune touche n'est muette. Un
+nouvel écran s'y ajoute.
+
 ## Réglages à plusieurs valeurs
 
 Une ligne de Paramètres porte une action (`SettingsRowAction`, exécutée par

@@ -23,6 +23,7 @@ final class SessionExitConfirmState implements LauncherModal {
     required this.runningTitle,
     required this.reason,
     this.selected = SessionExitChoice.cancel,
+    this.back,
   });
 
   /// Display title of the paused software that would be closed.
@@ -32,6 +33,10 @@ final class SessionExitConfirmState implements LauncherModal {
   final SessionExitReason reason;
 
   final SessionExitChoice selected;
+
+  /// Modal to return to on Cancel or B (the notes of an update); null closes
+  /// the prompt.
+  final LauncherModal? back;
 
   /// Moves the highlight, wrapping at both ends like the other modal lists.
   SessionExitConfirmState moved(int delta) => copyWith(
@@ -46,6 +51,7 @@ final class SessionExitConfirmState implements LauncherModal {
     runningTitle: runningTitle ?? this.runningTitle,
     reason: reason ?? this.reason,
     selected: selected ?? this.selected,
+    back: back,
   );
 
   @override
@@ -53,8 +59,9 @@ final class SessionExitConfirmState implements LauncherModal {
       other is SessionExitConfirmState &&
       other.runningTitle == runningTitle &&
       other.reason == reason &&
-      other.selected == selected;
+      other.selected == selected &&
+      other.back == back;
 
   @override
-  int get hashCode => Object.hash(runningTitle, reason, selected);
+  int get hashCode => Object.hash(runningTitle, reason, selected, back);
 }
