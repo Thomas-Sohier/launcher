@@ -175,9 +175,10 @@ liste est construite depuis la configuration, à la demande
 configuration : si l'application ouverte disparaît (fichier rechargé), il ferme
 le clavier, le navigateur et la confirmation, puis revient à la liste. Les
 écritures visent toujours l'application par son id
-(`SettingsActions.changeApplication`). **L / R**, quitter les Paramètres et
-**B** ferment la sous-page. La confirmation de suppression est une modale du
-slot commun (`RemoveConfirmState`, `RemoveConfirmDialog`). Les arguments se
+(`SettingsActions.changeApplication`). **B** et quitter les Paramètres ferment la
+sous-page ; **L / R** y butent (`nextCategory` renvoie `false`). La confirmation
+de suppression est une modale du slot commun (`RemoveConfirmState`,
+`RemoveConfirmDialog`), partagée avec la page *Manettes*. Les arguments se
 saisissent en une ligne (`arguments_text.dart`, sans shell).
 
 Seul le navigateur de fichiers reste un panneau par-dessus la page. Son état
@@ -522,6 +523,11 @@ comme une liste.
 traversant une ligne plus courte (Paramètres, grille de couleurs, grille de
 tuiles, menu rapide) ou l'élément quitté dans l'autre colonne (*Manettes*) :
 l'aller-retour finit au même endroit. Tout autre déplacement l'oublie.
+
+Deux places se gardent plus longtemps : la ligne où chaque catégorie des
+Paramètres a été laissée, jusqu'à la prochaine ouverture (`_lastRows` de
+`SettingsNavNotifier`), et la zone d'où l'on est monté aux profils de la
+configuration des jeux (`GameConfigNavNotifier.leaveScope`).
 
 `test/navigation_audit_test.dart` parcourt tous les écrans avec le vrai
 `ShellController` et les vrais widgets, en 1920×1080 (100, 130 et 150 %) et en

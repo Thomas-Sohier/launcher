@@ -385,7 +385,12 @@ void main() {
         'Device paired and connected',
       );
 
+      // The bin asks first; the destructive row takes a second tap.
       await tap(find.bySemanticsLabel('Forget'));
+      expect(bluetooth.calls, hasLength(2));
+      await tap(find.text('Yes, remove'));
+      expect(bluetooth.calls, hasLength(2));
+      await tap(find.text('Yes, remove'));
       expect(bluetooth.calls.last, 'remove:11');
       expect(bluetooth.calls, hasLength(3));
       // Past the life of the toast.

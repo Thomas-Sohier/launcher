@@ -139,11 +139,17 @@ Le rendu est une **inspiration fonctionnelle et visuelle de type réplica**, san
   directions vont d'une couleur à l'autre.
 - Des éléments affichés côte à côte se parcourent avec **←/→** : manettes et
   Bluetooth (page *Manettes*), interrupteurs de *Connexions*. Partout, revenir
-  sur ses pas ramène au même élément, même à travers une ligne plus courte.
+  sur ses pas ramène au même élément, même à travers une ligne plus courte :
+  une catégorie des Paramètres s'ouvre sur la ligne où elle a été laissée, et
+  **bas** depuis les profils de la configuration des jeux revient aux catégories
+  ou aux réglages d'où l'on est monté.
 - **B** remonte d'un seul niveau, sur l'élément d'où l'on vient : la page
   *Manettes* ouverte depuis les Paramètres y revient, une confirmation revient
   au menu qui l'a ouverte (*Alimentation*, notes de version), la bibliothèque
-  ouverte depuis le dock revient au dock.
+  ouverte depuis le dock revient au dock. Une sous-page ne se quitte que par
+  **B** : L/R n'y changent pas de catégorie.
+- Oublier un appareil Bluetooth se fait partout avec **Y**, après confirmation ;
+  sur la page *Manettes*, **X** lance ou arrête la recherche.
 - *Applications* liste dans la page les applications ajoutées ; **A** ouvre un
   sous-écran avec toute la configuration de l'entrée, **B** revient à la liste.
   *Ajouter une application…* ouvre la liste de ce qui est installé (Flatpak,
@@ -183,7 +189,7 @@ IP, lus par `SystemInfoPort` (ce qu'un backend ne sait pas lire s'affiche
   la tuile (informations, retrait, fermeture) ; Y = épingler/détacher la tuile
   des favoris, qui forment une rangée *Favoris* en tête (`favorite_entries`),
   triée par dernier lancement.
-- L/R ou +/− : changer de catégorie / sous-menu.
+- L/R ou +/− : changer de section, de catégorie ou d'onglet.
 - Tout doit être atteignable sans souris ni clavier.
 
 ### 5.3 Responsive — règles

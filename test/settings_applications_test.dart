@@ -307,15 +307,18 @@ void main() {
     expect(h.nav.onContent, isFalse);
   });
 
-  test('L/R and leaving Settings drop the sub-page', () async {
+  test('L/R stay on a sub-page, leaving Settings drops it', () async {
     final h = await _harness();
     await h.openOne();
-    await h.press([NavKey.r]);
-    expect(h.nav.subPage, isNull);
-    expect(h.nav.category.title, 'Controllers');
+    final page = h.nav;
+    await h.press([NavKey.r, NavKey.l, NavKey.plus, NavKey.minus]);
+    expect(h.nav, page);
 
-    await h.press([NavKey.l, NavKey.down, NavKey.a]);
-    expect(h.nav.subPage, isNotNull);
+    await h.press([NavKey.b, NavKey.r]);
+    expect(h.nav.category.title, 'Controllers');
+    // Back on the application the list was left on.
+    await h.press([NavKey.l, NavKey.a]);
+    expect(h.nav.subPage, page.subPage);
     h.shell.leaveSettings();
     expect(h.nav.subPage, isNull);
     expect(h.shell.state, ShellMode.home);

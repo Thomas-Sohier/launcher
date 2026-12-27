@@ -104,6 +104,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     // The desktop may have changed it.
     unawaited(ref.read(chargeLimitProvider.notifier).refresh());
     unawaited(_loadMachineValues());
+    _lastRows.clear();
     final visible = _visibleCategoryIndexes();
     state = SettingsNavState(
       categoryIndex: visible.isEmpty ? 0 : visible.first,
@@ -465,11 +466,27 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
 
   bool intoContent() {
     if (_busy || state.onContent) return false;
-    final selectable = _selectable();
-    if (selectable.isEmpty) return false;
-    state = state.onRow(selectable.first);
+    final row = _entryRow(state.categoryIndex);
+    if (row == null) return false;
+    state = state.onRow(row);
     _enterGameConfig();
     return true;
+  }
+
+  /// The row each category was left on, until Settings opens again.
+  final _lastRows = <int, int>{};
+
+  void _keepRow() {
+    final row = state.subPage?.returnRow ?? state.rowIndex;
+    if (row != null) _lastRows[state.categoryIndex] = row;
+  }
+
+  /// Where the cursor enters a category: the row it was left on, or the nearest
+  /// one above when that row is gone. Null without any row.
+  int? _entryRow(int categoryIndex) {
+    final rows = _rowsOf(kSettingsSchema[categoryIndex]);
+    final last = _lastRows[categoryIndex] ?? 0;
+    return rows.where((i) => i <= last).lastOrNull ?? rows.firstOrNull;
   }
 
   /// The game configuration has its own cursor: it starts on a row, like any
@@ -493,6 +510,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
 
   bool backToSidebar() {
     if (_busy || !state.onContent || state.subPage != null) return false;
+    _keepRow();
     state = SettingsNavState(categoryIndex: state.categoryIndex);
     return true;
   }
@@ -783,32 +801,23 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     }
   }
 
-  void nextCategory() {
-    if (_busy) return;
-    final visible = _visibleCategoryIndexes();
-    if (visible.isEmpty) return;
-    final pos = visible.indexOf(state.categoryIndex);
-    _selectCategory(visible[(pos + 1) % visible.length]);
-  }
+  bool nextCategory() => _turnCategory(1);
 
-  void previousCategory() {
-    if (_busy) return;
-    final visible = _visibleCategoryIndexes();
-    if (visible.isEmpty) return;
-    final pos = visible.indexOf(state.categoryIndex);
-    final next = pos < 0
-        ? visible.length - 1
-        : (pos - 1 + visible.length) % visible.length;
-    _selectCategory(visible[next]);
-  }
+  bool previousCategory() => _turnCategory(-1);
 
-  void _selectCategory(int categoryIndex) {
-    final selectable = _rowsOf(kSettingsSchema[categoryIndex]);
-    final next = SettingsNavState(categoryIndex: categoryIndex);
-    state = state.onContent && selectable.isNotEmpty
-        ? next.onRow(selectable.first)
-        : next;
+  /// The next category round the list. False on a sub-page: only B leaves it.
+  bool _turnCategory(int direction) {
+    if (_busy || state.subPage != null) return false;
+    final visible = _visibleCategoryIndexes();
+    if (visible.length < 2) return false;
+    final pos = visible.indexOf(state.categoryIndex);
+    final target = visible[(pos + direction) % visible.length];
+    _keepRow();
+    final row = state.onContent ? _entryRow(target) : null;
+    final next = SettingsNavState(categoryIndex: target);
+    state = row == null ? next : next.onRow(row);
     _enterGameConfig();
+    return true;
   }
 
   /// Touch: the cursor goes to category [index] in the sidebar. False when it
@@ -816,6 +825,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   bool selectCategory(int index) {
     if (_busy || !_visibleCategoryIndexes().contains(index)) return false;
     if (!state.onContent && state.categoryIndex == index) return false;
+    _keepRow();
     state = SettingsNavState(categoryIndex: index);
     return true;
   }

@@ -4,6 +4,7 @@ import 'package:switch_launcher/src/app/launcher_scope_host.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
+import 'package:switch_launcher/src/features/settings/presentation/remove_confirm_dialog.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -24,16 +25,22 @@ class ControllersContainer extends ConsumerWidget {
     final strings = ref.watch(stringsProvider);
 
     return LauncherRouteScaffold(
-      body: ControllersPage(
-        devices: detectedDevices,
-        bluetoothState: bluetoothState,
-        selectedIndex: navigation.selectedIndex,
-        onSideBySide: (value) => ref
-            .read(controllersNavigationProvider.notifier)
-            .setSideBySide(value: value),
-        batteries: batteries,
-        unmatchedBatteries: unmatchedBatteries,
-        errorMessage: error == null ? null : _errorMessage(strings, error),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          ControllersPage(
+            devices: detectedDevices,
+            bluetoothState: bluetoothState,
+            selectedIndex: navigation.selectedIndex,
+            onSideBySide: (value) => ref
+                .read(controllersNavigationProvider.notifier)
+                .setSideBySide(value: value),
+            batteries: batteries,
+            unmatchedBatteries: unmatchedBatteries,
+            errorMessage: error == null ? null : _errorMessage(strings, error),
+          ),
+          const RemoveConfirmDialog(),
+        ],
       ),
     );
   }

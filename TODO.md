@@ -71,7 +71,8 @@ constatés sont dans [`BUGS.md`](BUGS.md).
 - [ ] **Navigation revue, à valider sur la console** : avec la vraie manette
   (croix et stick), à 130 %, l'aller-retour entre lignes inégales, le son de
   butée des touches sans effet, **B** depuis *Manettes* ouverte par les
-  Paramètres.
+  Paramètres, puis **Y** (oublier, avec confirmation) et **X** (rechercher) sur
+  un appareil Bluetooth réel.
 - [ ] **Rouvrir la configuration d'un jeu** : en mode debug seulement, Riverpod
   signale `setState() called during build` à la deuxième ouverture de la page
   (`gameConfigHintsProvider` lu dans un `LayoutBuilder`). Sans effet visible

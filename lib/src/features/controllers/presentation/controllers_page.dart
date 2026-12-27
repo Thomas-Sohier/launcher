@@ -360,7 +360,7 @@ class _ControllersPageState extends State<ControllersPage> {
                       : _target(entry.index),
                   forget: entry.item.device.address == _busyAddress
                       ? null
-                      : _target(entry.index, NavKey.x),
+                      : _target(entry.index, NavKey.y),
                 ),
               ],
             ],
@@ -404,8 +404,8 @@ List<(String, String)> controllersHints(
     _ => 'Pair',
   };
   return [
-    if (ready != null && focused is! BluetoothActionItem) ('Y', search),
-    ('X', free && device.paired ? 'Forget' : 'Refresh'),
+    if (ready != null && focused is! BluetoothActionItem) ('X', search),
+    ('Y', free && device.paired ? 'Forget' : 'Refresh'),
     if (activate != null) ('A', activate),
     ('B', 'Back'),
   ];

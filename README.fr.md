@@ -224,7 +224,8 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   (FSR Gamescope + OptiScaler, ou génération d'images MAKO + OptiScaler).
   **L/R** changent de catégorie, **→/A** entrent dans le contenu, **←/→**
   ajustent, **Y** épingle (global) ou réinitialise la ligne (par jeu), **+**
-  ouvre l'aide et **B** revient à la barre latérale ou ferme la page. La ligne
+  ouvre l'aide et **B** revient à la barre latérale ou ferme la page. **↑** depuis
+  la première catégorie ou la première ligne mène aux profils, **↓** y revient. La ligne
   *Paramètres › Bibliothèque › Configuration globale des jeux* affiche le nombre
   de réglages du profil global.
 - **Profil par jeu** : en jeu, chaque réglage s'applique tout de suite et
@@ -259,7 +260,8 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   USB, avec pastille de batterie) et gère l'appairage **Bluetooth** via BlueZ
   (activer le Bluetooth, rechercher des manettes, appairer et connecter,
   déconnecter, oublier). **← / →** passent des manettes aux appareils Bluetooth
-  affichés à côté, **↑ / ↓** parcourent une colonne. Sous InputPlumber (Legion
+  affichés à côté, **↑ / ↓** parcourent une colonne. **X** lance ou arrête la
+  recherche, **Y** oublie un appareil (après confirmation). Sous InputPlumber (Legion
   Go), les manettes externes Bluetooth/USB fonctionnent en parallèle de la
   manette intégrée (entrées hybrides avec isolation synchronisée), les boutons
   spéciaux Legion sont routés exclusivement vers D-Bus sans fuite vers les jeux,
@@ -450,6 +452,8 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
 
 Une direction mène à l'élément affiché de ce côté, et la direction opposée y
 revient. Une touche sans effet joue le son de butée au lieu de rester muette.
+Chaque catégorie des *Paramètres* s'ouvre sur la ligne où vous l'aviez laissée,
+tant que vous ne quittez pas les *Paramètres*.
 
 ### Clavier virtuel
 
@@ -487,7 +491,7 @@ quitter les Paramètres ferme le clavier sans valider.
 | **L2 / R2** | Sauter plusieurs lignes, dans le navigateur de fichiers aussi |
 | **Y** sur *Image* ou *Dossier de travail* | Retirer la valeur |
 | **A** sur un dossier de jeux | Le retirer (après confirmation) |
-| **L / R** | Changer de catégorie (quitte la sous-page) |
+| **L / R** | Changer de catégorie ; sans effet sur une sous-page, que **B** quitte |
 
 ### Paramètres › Perfs & profils jeux › Graphismes
 

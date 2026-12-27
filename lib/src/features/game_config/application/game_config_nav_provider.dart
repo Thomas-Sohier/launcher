@@ -332,9 +332,18 @@ class GameConfigNavNotifier extends Notifier<GameConfigNavState> {
   bool focusArea(GameConfigArea area) {
     if (area == GameConfigArea.content) return enterContent();
     if (state.area == area) return false;
+    if (area == GameConfigArea.scope) _scopeFrom = state.area;
     state = state.copyWith(area: area);
     return true;
   }
+
+  /// Where the cursor was before it went up to the profiles.
+  GameConfigArea _scopeFrom = GameConfigArea.content;
+
+  /// Down from the profiles, back to the categories or the rows it came from.
+  bool leaveScope() => _scopeFrom == GameConfigArea.categories
+      ? focusArea(GameConfigArea.categories)
+      : enterContent();
 
   bool enterContent() {
     if (state.onContent) return false;

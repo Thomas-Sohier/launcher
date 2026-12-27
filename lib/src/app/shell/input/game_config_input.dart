@@ -105,9 +105,7 @@ class GameConfigInput extends ShellInput {
     GameConfigArea.content => _nav.down(),
     GameConfigArea.categories => embedded ? _nav.enterContent() : _nav.down(),
     GameConfigArea.scope || GameConfigArea.fullScreen =>
-      embedded
-          ? _nav.focusArea(GameConfigArea.categories)
-          : _nav.enterContent(),
+      embedded ? _nav.focusArea(GameConfigArea.categories) : _nav.leaveScope(),
   };
 
   void _sideways(GameConfigArea area, int delta, GameConfigHost? host) {

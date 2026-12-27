@@ -1,9 +1,10 @@
-// The "remove it?" prompt of Settings, for an added application, a game folder
-// or a saved connection. It lives in the shared modal slot; only what the
+// The "remove it?" prompt of Settings and of the Controllers page, for an added
+// application, a game folder or a saved connection. It lives in the shared modal slot; only what the
 // launcher or the system remembers goes, never a file.
 
 import 'package:flutter/foundation.dart';
 
+import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_device.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 /// Rows of the prompt; cancel comes first and is the default.
@@ -29,6 +30,10 @@ class RemoveConfirmState implements LauncherModal {
     required this.name,
     this.selected = RemoveChoice.cancel,
   });
+
+  /// Asked by Settings and by the Controllers page.
+  RemoveConfirmState.bluetooth(BluetoothDevice device)
+    : this(RemoveTarget.bluetoothDevice, device.address, name: device.name);
 
   final RemoveTarget target;
 

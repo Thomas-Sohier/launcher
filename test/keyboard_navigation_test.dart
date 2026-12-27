@@ -117,7 +117,7 @@ void main() {
     var rescans = 0;
     final devicesSubscription = input.onDevices.listen((_) => rescans++);
     addTearDown(devicesSubscription.cancel);
-    input.sendKey(NavKey.x);
+    input.sendKey(NavKey.y);
     await tester.pumpAndSettle();
     expect(rescans, 1);
     await press(LogicalKeyboardKey.backspace);

@@ -211,7 +211,8 @@ their respective publishers; no game is provided with this project.</sub>
   upscalers/frame generators (Gamescope FSR + OptiScaler, or MAKO + OptiScaler
   frame generation). Use **L/R** to switch categories, **→/A** to enter a
   category, **←/→** to adjust, **Y** to pin (global) or reset a row
-  (per-game), **+** for help, and **B** to return to the sidebar or close. The *Settings ›
+  (per-game), **+** for help, and **B** to return to the sidebar or close. **↑** from the
+  first category or the first row goes to the profiles, **↓** comes back to it. The *Settings ›
   Library › Global game configuration* row shows how many settings the global
   profile holds.
 - **Per-game profile**: in game, every setting applies immediately and is saved
@@ -244,7 +245,8 @@ their respective publishers; no game is provided with this project.</sub>
   battery badges) and manages **Bluetooth** pairing directly via BlueZ (turn
   Bluetooth on, scan for controllers, pair & connect, disconnect, forget). **← / →**
   go from the controllers to the Bluetooth devices shown next to them, **↑ / ↓**
-  walk one column. Under
+  walk one column. **X** starts or stops the search, **Y** forgets a device
+  (after confirmation). Under
   InputPlumber (Legion Go), external Bluetooth/USB controllers work alongside
   the built-in gamepad (hybrid input with synchronized isolation), special
   Legion buttons route exclusively to D-Bus without leaking inputs to games, and
@@ -427,6 +429,8 @@ their respective publishers; no game is provided with this project.</sub>
 
 A direction leads to the element drawn there, and the opposite one comes back to
 it. A key without effect plays the end-of-list sound instead of staying silent.
+Each category of *Settings* opens on the row you left it on, until you leave
+*Settings*.
 
 ### Virtual keyboard
 
@@ -464,7 +468,7 @@ leaving Settings closes the keyboard without confirming.
 | **L2 / R2** | Jump several rows, in the file browser too |
 | **Y** on *Image* or *Working folder* | Remove the value |
 | **A** on a game folder | Remove it (after confirmation) |
-| **L / R** | Change category (leaves the sub-page) |
+| **L / R** | Change category; no effect on a sub-page, which **B** leaves |
 
 ### Settings › Performance & game profiles › Graphics
 

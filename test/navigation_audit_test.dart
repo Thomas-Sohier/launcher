@@ -29,6 +29,7 @@ import 'package:switch_launcher/src/features/catalog/application/launch_history.
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
+import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
 import 'package:switch_launcher/src/features/diagnostics/application/log_reader_port.dart';
 import 'package:switch_launcher/src/features/diagnostics/application/system_health_port.dart';
 import 'package:switch_launcher/src/features/diagnostics/models/health_check.dart';
@@ -107,7 +108,10 @@ class _Config extends ConfigNotifier {
 }
 
 class _Bluetooth extends UnsupportedBluetooth {
-  const _Bluetooth();
+  final removed = <String>[];
+
+  @override
+  Future<void> remove(String address) async => removed.add(address);
 
   @override
   Stream<BluetoothState> watch() => Stream.value(
@@ -531,7 +535,7 @@ Future<_Audit> _open(
           for (var i = 0; i < 6; i++) 'local:app$i': Duration(hours: i + 1),
         }),
       ),
-      bluetoothPortProvider.overrideWithValue(const _Bluetooth()),
+      bluetoothPortProvider.overrideWithValue(_Bluetooth()),
       wifiPortProvider.overrideWithValue(const _Wifi()),
       wireGuardPortProvider.overrideWithValue(const _WireGuard()),
       connectivityPortProvider.overrideWithValue(const _Radios()),
@@ -699,6 +703,117 @@ void main() {
     );
     expect(a.sounds.played, [SoundEffect.move]);
     expect(nav.enterContent(), isTrue);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('down from the profiles, back where the cursor came from', (
+    tester,
+  ) async {
+    final a = await _open(tester, const Size(1920, 1080), 1);
+    a.shell.openGameConfig(
+      game: a.container.read(catalogApplicationsProvider).first,
+    );
+    GameConfigArea area() => a.container.read(gameConfigNavProvider).area;
+    a.shell.navigate(NavKey.up);
+    expect(area(), GameConfigArea.scope);
+    // Choosing a profile on the way changes nothing to it.
+    a.shell
+      ..navigate(NavKey.right)
+      ..navigate(NavKey.down);
+    expect(area(), GameConfigArea.categories);
+
+    a.shell
+      ..navigate(NavKey.right)
+      ..navigate(NavKey.up);
+    expect(area(), GameConfigArea.scope);
+    a.shell.navigate(NavKey.down);
+    expect(area(), GameConfigArea.content);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a category of Settings opens on the row it was left on', (
+    tester,
+  ) async {
+    final a = await _open(tester, const Size(1920, 1080), 1);
+    SettingsNavState nav() => a.container.read(settingsNavProvider);
+    a.shell.openSettings();
+    a.settings.selectCategory(
+      kSettingsSchema.indexWhere((c) => c.title == 'Home'),
+    );
+    a.shell.navigate(NavKey.right);
+    final first = nav().rowIndex;
+    a.shell
+      ..navigate(NavKey.down)
+      ..navigate(NavKey.down);
+    final row = nav().rowIndex;
+    expect(row, isNot(first));
+
+    // By the sidebar, through another category.
+    a.shell
+      ..navigate(NavKey.b)
+      ..navigate(NavKey.down)
+      ..navigate(NavKey.up)
+      ..navigate(NavKey.a);
+    expect(nav().rowIndex, row);
+    // From one category to the next.
+    a.shell
+      ..navigate(NavKey.r)
+      ..navigate(NavKey.l);
+    expect(nav().rowIndex, row);
+
+    // Settings opened again starts over.
+    a.shell
+      ..leaveSettings()
+      ..openSettings();
+    a.settings.selectCategory(
+      kSettingsSchema.indexWhere((c) => c.title == 'Home'),
+    );
+    a.shell.navigate(NavKey.right);
+    expect(nav().rowIndex, first);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('Controllers: Y asks before forgetting a device, X searches', (
+    tester,
+  ) async {
+    final a = await _open(tester, const Size(1920, 1080), 1);
+    final removed =
+        (a.container.read(bluetoothPortProvider) as _Bluetooth).removed;
+    a.shell.openControllers();
+    await a.settle();
+    final items = a.container.read(controllersItemsProvider);
+    a.container
+        .read(controllersNavigationProvider.notifier)
+        .select(
+          items.indexWhere(
+            (i) => i is BluetoothDeviceItem && i.device.address == '2',
+          ),
+        );
+
+    a.shell.navigate(NavKey.x);
+    await a.settle();
+    expect(a.container.read(modalProvider), isNull);
+    expect(removed, isEmpty);
+
+    a.shell.navigate(NavKey.y);
+    await a.settle();
+    expect(find.byType(ModalPanel), findsOneWidget);
+    // Cancel is selected.
+    a.shell.navigate(NavKey.a);
+    await a.settle();
+    expect(find.byType(ModalPanel), findsNothing);
+    expect(removed, isEmpty);
+    expect(a.container.read(shellControllerProvider), ShellMode.controllers);
+
+    a.shell
+      ..navigate(NavKey.y)
+      ..navigate(NavKey.down)
+      ..navigate(NavKey.a);
+    await a.settle();
+    expect(removed, ['2']);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 10));
   });

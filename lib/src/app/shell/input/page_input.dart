@@ -106,12 +106,10 @@ class SettingsInput extends ShellInput {
         _showWifiHelp(nav);
       case NavKey.l:
       case NavKey.minus:
-        sfx(SoundEffect.section);
-        notifier.previousCategory();
+        _section(moved: notifier.previousCategory());
       case NavKey.r:
       case NavKey.plus:
-        sfx(SoundEffect.section);
-        notifier.nextCategory();
+        _section(moved: notifier.nextCategory());
       case NavKey.a:
         switch (nav.cursor) {
           case SidebarCursor():
@@ -206,6 +204,9 @@ class SettingsInput extends ShellInput {
         sfx(SoundEffect.boundary);
     }
   }
+
+  void _section({required bool moved}) =>
+      sfx(moved ? SoundEffect.section : SoundEffect.boundary);
 
   void _handleLogViewer(NavKey key, SettingsNavNotifier notifier) {
     final viewer = ref.read(logViewerProvider.notifier);
@@ -441,11 +442,7 @@ class SettingsInput extends ShellInput {
         network.ssid,
         name: network.ssid,
       ),
-      BluetoothEntry(:final device) => RemoveConfirmState(
-        RemoveTarget.bluetoothDevice,
-        device.address,
-        name: device.name,
-      ),
+      BluetoothEntry(:final device) => RemoveConfirmState.bluetooth(device),
       TunnelEntry(:final tunnel) => RemoveConfirmState(
         RemoveTarget.wireGuardTunnel,
         tunnel.id,
@@ -681,9 +678,9 @@ class ControllersInput extends ShellInput {
         cursor(moved: nav.right());
       case NavKey.a:
         _activate(item, btState);
-      case NavKey.x:
-        _secondaryAction(item, btState);
       case NavKey.y:
+        _forgetOrRefresh(item, btState);
+      case NavKey.x:
         if (btState is BluetoothReady) {
           sfx(SoundEffect.select);
           run(_bluetooth.toggleScan());
@@ -731,21 +728,19 @@ class ControllersInput extends ShellInput {
     }
   }
 
-  void _secondaryAction(ControllersItem? item, BluetoothState btState) {
+  /// Y asks before forgetting a paired device, as in Settings; on anything else
+  /// it reads the controllers again.
+  void _forgetOrRefresh(ControllersItem? item, BluetoothState btState) {
     final busy = btState is BluetoothReady ? btState.busyAddress : null;
-    final forgetAddress = switch (item) {
-      ConnectedControllerItem(:final bluetooth)
-          when bluetooth != null && bluetooth.paired =>
-        bluetooth.address,
-      BluetoothDeviceItem(:final device) when device.paired => device.address,
+    final device = switch (item) {
+      ConnectedControllerItem(:final bluetooth) => bluetooth,
+      BluetoothDeviceItem(:final device) => device,
       _ => null,
     };
-    if (forgetAddress != null && busy != forgetAddress) {
-      sfx(SoundEffect.select);
-      run(_bluetooth.forget(forgetAddress));
-      return;
-    }
     sfx(SoundEffect.select);
+    if (device != null && device.paired && busy != device.address) {
+      return modal.show(RemoveConfirmState.bluetooth(device));
+    }
     try {
       input.rescan();
     } catch (exception) {
