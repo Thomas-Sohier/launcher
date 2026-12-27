@@ -91,7 +91,7 @@ class _HealthPageState extends ConsumerState<HealthPage> {
           child: switch (asyncChecks) {
             AsyncLoading() => Center(
               child: EmptyState(
-                icon: Icons.monitor_heart_outlined,
+                icon: LucideIcons.activity,
                 title: strings.text('Checking system…'),
                 message: strings.text(
                   'Inspecting active services and hardware backends.',
@@ -100,14 +100,14 @@ class _HealthPageState extends ConsumerState<HealthPage> {
             ),
             AsyncError(:final error) => Center(
               child: EmptyState(
-                icon: Icons.error_outline_rounded,
+                icon: LucideIcons.circleAlert,
                 title: strings.text('Health check failed'),
                 message: '$error',
               ),
             ),
             AsyncData(:final value) when value.isEmpty => Center(
               child: EmptyState(
-                icon: Icons.monitor_heart_outlined,
+                icon: LucideIcons.activity,
                 title: strings.text('Unavailable'),
                 message: strings.text(
                   'System health checks are not available on this platform.',
@@ -125,7 +125,7 @@ class _HealthPageState extends ConsumerState<HealthPage> {
     if (_rowKeys.length != items.length) {
       _rowKeys = List<GlobalKey>.generate(items.length, (_) => GlobalKey());
     }
-    return Scrollbar(
+    return LauncherScrollbar(
       controller: _scrollController,
       child: SingleChildScrollView(
         controller: _scrollController,
@@ -193,7 +193,7 @@ class _HealthStatusBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            Icons.check_circle_rounded,
+            LucideIcons.circleCheck,
             size: metrics.valueChevronSize,
             color: colors.success,
           ),
@@ -205,7 +205,7 @@ class _HealthStatusBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            Icons.warning_amber_rounded,
+            LucideIcons.triangleAlert,
             size: metrics.valueChevronSize,
             color: colors.dangerSoft,
           ),
@@ -226,7 +226,7 @@ class _HealthStatusBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            Icons.remove_circle_outline_rounded,
+            LucideIcons.circleMinus,
             size: metrics.valueChevronSize,
             color: colors.muted,
           ),
@@ -238,7 +238,7 @@ class _HealthStatusBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            Icons.error_rounded,
+            LucideIcons.circleAlert,
             size: metrics.valueChevronSize,
             color: colors.danger,
           ),

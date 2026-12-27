@@ -60,7 +60,10 @@ class LinuxLed implements LedPort {
     } on Object catch (e) {
       final gone = _isDeviceGone(e);
       if (gone) _needsResync = true;
-      throw LedException('Could not turn LEDs off: $e', deviceUnavailable: gone);
+      throw LedException(
+        'Could not turn LEDs off: $e',
+        deviceUnavailable: gone,
+      );
     }
   }
 

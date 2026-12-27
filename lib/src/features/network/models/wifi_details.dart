@@ -32,6 +32,7 @@ class WifiDetails {
     this.address,
     this.gateway,
     this.dns = const [],
+    this.accessPoint,
     this.hardwareAddress,
   });
 
@@ -49,6 +50,9 @@ class WifiDetails {
   final String? gateway;
   final List<String> dns;
 
+  /// BSSID of the access point in use, else of the strongest one.
+  final String? accessPoint;
+
   /// Of this machine's adapter.
   final String? hardwareAddress;
 
@@ -64,6 +68,7 @@ class WifiDetails {
       other.address == address &&
       other.gateway == gateway &&
       listEquals(other.dns, dns) &&
+      other.accessPoint == accessPoint &&
       other.hardwareAddress == hardwareAddress;
 
   @override
@@ -77,6 +82,7 @@ class WifiDetails {
     address,
     gateway,
     Object.hashAll(dns),
+    accessPoint,
     hardwareAddress,
   );
 }

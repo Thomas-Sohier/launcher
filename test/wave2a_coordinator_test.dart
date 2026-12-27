@@ -503,6 +503,8 @@ class _NoopRoutes implements ShellRoutes {
   @override
   void openGameConfig({required CatalogApplication game}) {}
   @override
+  void expandGameConfig() {}
+  @override
   void leaveGameConfig() {}
 }
 

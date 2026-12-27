@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/installed_applications.dart';
+import 'package:switch_launcher/src/features/game_config/application/game_config_hints.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
@@ -15,39 +16,62 @@ import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 typedef SettingsHint = ({String button, String label});
 
 final settingsHintsProvider = Provider.autoDispose<ValueList<SettingsHint>>(
-  (ref) => settingsHints(
-    ref.watch(settingsNavProvider),
-    ref.watch(settingsViewProvider.select((v) => v.structure)),
-    ref.watch(settingsProvider),
-    ref.watch(stringsProvider),
-    connection: switch (ref.watch(settingsNavProvider)) {
-      SettingsNavState(
-        subPage: ConnectionsSubPage(:final list),
-        :final rowIndex?,
-      ) =>
-        ref.watch(connectionEntriesProvider(list)).elementAtOrNull(rowIndex),
-      _ => null,
-    },
-    wifiPage: switch (ref.watch(settingsNavProvider)) {
-      SettingsNavState(subPage: WifiNetworkSubPage(:final ssid)) => ref.watch(
-        wifiPageProvider(ssid),
-      ),
-      _ => null,
-    },
-    installed: switch (ref.watch(settingsNavProvider)) {
-      SettingsNavState(subPage: AddApplicationSubPage(), :final rowIndex?) =>
-        ref
-            .watch(installedApplicationsProvider)
-            .value
-            ?.elementAtOrNull(rowIndex),
-      _ => null,
-    },
-  ),
+  (ref) => ref.watch(settingsNavProvider.select(onGameConfig))
+      ? ref.watch(gameConfigHintsProvider)
+      : settingsHints(
+          ref.watch(settingsNavProvider),
+          ref.watch(settingsViewProvider.select((v) => v.structure)),
+          ref.watch(settingsProvider),
+          ref.watch(stringsProvider),
+          connection: switch (ref.watch(settingsNavProvider)) {
+            SettingsNavState(
+              subPage: ConnectionsSubPage(:final list),
+              :final rowIndex?,
+            ) =>
+              ref
+                  .watch(connectionEntriesProvider(list))
+                  .elementAtOrNull(rowIndex),
+            SettingsNavState(subPage: null, row: RowDef(:final slot?)) =>
+              ref.watch(connectionsHubProvider)[slot],
+            _ => null,
+          },
+          wifiPage: switch (ref.watch(settingsNavProvider)) {
+            SettingsNavState(subPage: WifiNetworkSubPage(:final ssid)) =>
+              ref.watch(wifiPageProvider(ssid)),
+            _ => null,
+          },
+          installed: switch (ref.watch(settingsNavProvider)) {
+            SettingsNavState(
+              subPage: AddApplicationSubPage(),
+              :final rowIndex?,
+            ) =>
+              ref
+                  .watch(installedApplicationsProvider)
+                  .value
+                  ?.elementAtOrNull(rowIndex),
+            _ => null,
+          },
+          unavailable: switch (ref
+              .watch(settingsNavProvider)
+              .row
+              ?.unavailable) {
+            final reason? => ref.watch(
+              settingsViewProvider.select((view) => reason(view) != null),
+            ),
+            null => false,
+          },
+        ),
 );
+
+/// The game configuration has its own cursor, and its own hints.
+bool onGameConfig(SettingsNavState nav) =>
+    nav.subPage is GameConfigSubPage ||
+    nav.onContent && nav.subPage == null && nav.category.embedsGameConfig;
 
 /// The hints under the cursor; [connection] is the row of a connection list,
 /// [wifiPage] the network whose page is open, [installed] the application of
-/// the list one is added from (null on "Choose a file…").
+/// the list one is added from (null on "Choose a file…"). A dimmed row
+/// ([unavailable]) has no A.
 ValueList<SettingsHint> settingsHints(
   SettingsNavState nav,
   SettingsStructure structure,
@@ -56,6 +80,7 @@ ValueList<SettingsHint> settingsHints(
   ConnectionEntry? connection,
   WifiPage? wifiPage,
   InstalledApplication? installed,
+  bool unavailable = false,
 }) {
   if (nav.subPage is AddApplicationSubPage) {
     return ValueList([
@@ -78,7 +103,7 @@ ValueList<SettingsHint> settingsHints(
       (button: 'B', label: strings.text('Back')),
     ]);
   }
-  if (nav.subPage is ConnectionsSubPage) {
+  if (nav.subPage is ConnectionsSubPage || nav.row?.slot != null) {
     return _connectionHints(connection, strings);
   }
   if (nav.subPage is LogViewerSubPage) {
@@ -101,8 +126,13 @@ ValueList<SettingsHint> settingsHints(
   return switch (nav.activity) {
     EditingValue() => _editingHints(nav, settings, strings),
     // The learning card covers the page and words its own hint.
-    Browsing() ||
-    LearningButton() => _browsingHints(nav, structure, settings, strings),
+    Browsing() || LearningButton() => _browsingHints(
+      nav,
+      structure,
+      settings,
+      strings,
+      unavailable: unavailable,
+    ),
   };
 }
 
@@ -126,10 +156,17 @@ ValueList<SettingsHint> _editingHints(
   AppStrings strings,
 ) {
   // Only numbers have a large step, and only settings have numbers.
-  final editor = nav.row?.editor;
-  final large = editor == null || editor.largeStep == 0
-      ? null
-      : editor.label(settings, editor.largeStep, strings);
+  final large = switch (nav.row) {
+    RowDef(editor: final editor?) when editor.largeStep > 0 => editor.label(
+      settings,
+      editor.largeStep,
+      strings,
+    ),
+    // Every number of the machine is a percentage.
+    RowDef(machineEditor: final editor?) when editor.largeStep > 0 =>
+      percentLabel(editor.largeStep, strings),
+    _ => null,
+  };
   return ValueList([
     (button: ControllerButtonGlyph.leftRight, label: strings.text('Adjust')),
     if (large != null) ...[
@@ -145,12 +182,19 @@ ValueList<SettingsHint> _browsingHints(
   SettingsNavState nav,
   SettingsStructure structure,
   Settings settings,
-  AppStrings strings,
-) {
-  final action = _actionLabel(nav, structure, settings);
+  AppStrings strings, {
+  required bool unavailable,
+}) {
+  final action = unavailable ? null : _actionLabel(nav, structure, settings);
   final clear = _clearLabel(nav, structure);
   return ValueList([
     if (action != null) (button: 'A', label: strings.text(action)),
+    if (nav.onContent &&
+        nav.subPage == null &&
+        nav.category.listsApplications) ...[
+      (button: 'X', label: strings.text('Filter')),
+      if (nav.rowIndex != 0) (button: 'Y', label: strings.text('Profile')),
+    ],
     if (clear != null) (button: 'Y', label: strings.text(clear)),
     (button: 'B', label: strings.text(nav.onContent ? 'Back' : 'Close')),
   ]);
@@ -166,6 +210,7 @@ String? _actionLabel(
   final rowIndex = nav.rowIndex;
   if (rowIndex == null) {
     return category.listsApplications ||
+            category.embedsGameConfig ||
             category
                 .selectableRowIndexesFor(settings, structure.capabilities)
                 .isNotEmpty
@@ -179,6 +224,7 @@ String? _actionLabel(
         ApplicationRowKind.browse => 'Choose',
         ApplicationRowKind.choice => 'Adjust',
         ApplicationRowKind.toggle => 'Change',
+        ApplicationRowKind.profile => 'Open',
         ApplicationRowKind.remove => 'Remove',
       };
     case GameFoldersSubPage():
@@ -203,8 +249,7 @@ String? _actionLabel(
   if (row.navigates || row.isSubMenu) return 'Open';
   if (row.isCommand) return 'Run';
   if (row.opensKeyboard) return 'Edit';
-  if (row.editor != null) return 'Adjust';
-  return 'Change';
+  return 'Adjust';
 }
 
 /// Label of the Y hint: what it empties on the focused row.

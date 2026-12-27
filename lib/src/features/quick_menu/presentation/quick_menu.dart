@@ -1,11 +1,6 @@
-// Quick menu: one console-style panel on the right edge with three tabs
-// matching `QuickSettingsDrawer.tsx` 1:1:
-// - Tab 1 (Controls / Réglages rapides): Écran et audio, Connexions (3-col
-//   radios + full-width WireGuard), Confort et capteurs (2×2 grid).
-// - Tab 2 (Graphics / Graphismes): pipeline micro-bar, exclusive accordions
-//   (OptiScaler then MAKO), divider, Filtre Gamescope et stats.
-// - Tab 3 (Performance): scope selector, live CPU/GPU telemetry, Alimentation
-//   et cadence, Avancé (CPU & GPU).
+// Quick menu: the drawer on the right edge. An icon rail (L / R) picks one of
+// three tabs; each is a header and the sections of [quickSectionsProvider],
+// which the keys walk too.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
@@ -19,70 +14,14 @@ import 'package:switch_launcher/src/features/quick_menu/application/connectivity
 import 'package:switch_launcher/src/features/quick_menu/application/game_usage_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/quick_ui_prefs_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_graphics_tab.dart';
-import 'package:switch_launcher/src/features/quick_menu/presentation/quick_local_controls.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_perf_tab.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_row.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_tiles.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_values.dart';
-import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
-import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-
-/// What the panel itself depends on: which lines exist and the profile header.
-/// Values are watched by each line so a volume step rebuilds only its own row.
-final _structureProvider = Provider.autoDispose((ref) {
-  final advancedOpen = ref.watch(
-    quickMenuStateProvider.select((m) => m?.advancedOpen ?? false),
-  );
-  final missing = ref.watch(missingEnhancementsProvider);
-  final subMenus = {
-    if (!missing.containsKey('mako')) QuickSubMenu.mako,
-    if (!missing.containsKey('optiscaler')) QuickSubMenu.optiscaler,
-  };
-  final machine = ref.watch(quickMachineProvider);
-  final perf = machine.perf;
-  final settings = machine.settings;
-  final lines = quickLines(
-    machine,
-    pins: ref.watch(quickPinsProvider),
-    advancedOpen: advancedOpen,
-  );
-  final ecoActive = ref.watch(
-    batteryEcoStateProvider.select((s) => s is BatteryEcoActive),
-  );
-  return (
-    lines: ValueList([for (final line in lines) ValueList(line)]),
-    subMenus: ValueList(subMenus.toList()),
-    hasGame: perf.hasGame,
-    appTitle: perf.appTitle,
-    hasOverride: perf.hasOverride,
-    ecoActive: ecoActive,
-    scalingFilter: perf.display.scalingFilter,
-    hasAudioOutput: machine.available(QuickRow.audioOutput),
-    hasWireGuard: machine.available(QuickRow.wireGuard),
-    airplane: machine.radios.airplane ?? false,
-    hasTouchpad: machine.available(QuickRow.touchpad),
-    hasGyroscope: machine.available(QuickRow.gyroscope),
-    hasScalingFilter: machine.available(QuickRow.scalingFilter),
-    hasSharpness: machine.available(QuickRow.sharpness),
-    hasOverlay: machine.available(QuickRow.overlay),
-    hasPerformance: machine.available(QuickRow.performance),
-    hasTdp: machine.available(QuickRow.tdp),
-    hasFpsLimit: machine.available(QuickRow.fpsLimit),
-    hasGpuClock: machine.available(QuickRow.gpuClock),
-    hasCpuBoost: machine.available(QuickRow.cpuBoost),
-    hasSmt: machine.available(QuickRow.smt),
-    hasCpuCores: machine.available(QuickRow.cpuCores),
-    hasEpp: machine.available(QuickRow.epp),
-    hasGyroMode: machine.available(QuickRow.gyroMode),
-    tdpWatts: settings.tdp?.current,
-    fpsLimit: perf.display.fpsLimit,
-  );
-});
 
 class QuickMenu extends ConsumerWidget {
   const QuickMenu({super.key});
@@ -95,8 +34,7 @@ class QuickMenu extends ConsumerWidget {
             ? null
             : (
                 advancedOpen: m.advancedOpen,
-                expandedGraphics: m.expandedGraphics,
-                graphicsExpertsOpen: m.graphicsExpertsOpen,
+                expertsOpen: m.graphicsExpertsOpen,
                 tab: m.tab,
                 help: m.help,
               ),
@@ -106,470 +44,214 @@ class QuickMenu extends ConsumerWidget {
     if (menu.help case final help?) {
       return ModalPresence(child: HelpBubblePanel(help: help));
     }
-    final structure = ref.watch(_structureProvider);
-    final (
-      :lines,
-      :subMenus,
-      :hasGame,
-      :appTitle,
-      :hasOverride,
-      :ecoActive,
-      :scalingFilter,
-      :hasAudioOutput,
-      :hasWireGuard,
-      :airplane,
-      :hasTouchpad,
-      :hasGyroscope,
-      :hasScalingFilter,
-      :hasSharpness,
-      :hasOverlay,
-      :hasPerformance,
-      :hasTdp,
-      :hasFpsLimit,
-      :hasGpuClock,
-      :hasCpuBoost,
-      :hasSmt,
-      :hasCpuCores,
-      :hasEpp,
-      :hasGyroMode,
-      :tdpWatts,
-      :fpsLimit,
-    ) = structure;
-    ref.watch(connectivityFollowerProvider);
-    ref.watch(wireGuardFollowerProvider);
-    final usage = ref.watch(gameUsageProvider.select((u) => u != null));
-    final layout = (
-      menu.advancedOpen,
-      menu.expandedGraphics,
-      menu.graphicsExpertsOpen,
-      lines,
-      usage,
-    );
-    final isPerfTab = menu.tab == QuickMenuTab.performance;
-    final isGraphicsTab = menu.tab == QuickMenuTab.graphics;
-    final subMenuSet = subMenus.toSet();
-    final panel = ModalScope(
-      builder: (context) {
-        final strings = context.launcher.strings;
-        final style = context.style;
-        final modal = style.modal;
-        final surfaces = style.surfaces;
-
-        Widget line(List<QuickItem> rows, {bool? open}) => rows.first.isTile
-            ? QuickToggleTiles(rows: rows.cast<QuickRow>(), layout: layout)
-            : QuickRowItem(
-                row: rows.first,
-                open: open ?? menu.advancedOpen,
-                layout: layout,
-              );
-
-        Widget sectionHeading(String title) => Padding(
-          padding: EdgeInsets.only(bottom: surfaces.consoleSmallGap),
-          child: ConsoleSectionLabel(title),
-        );
-
-        // Locate real backend lines for Tab 1.
-        final brightnessLine = _findLine(lines, QuickRow.brightness);
-        final volumeLine = _findLine(lines, QuickRow.volume);
-        final audioOutputLine = _findLine(lines, QuickRow.audioOutput);
-        final radioLine = lines
-            .where((l) => l.first is QuickRow && (l.first as QuickRow).isRadio)
-            .firstOrNull;
-        final wireGuardLine = _findLine(lines, QuickRow.wireGuard);
-        final sensorRows = [
-          if (hasTouchpad) QuickRow.touchpad,
-          if (hasGyroscope) QuickRow.gyroscope,
-        ];
-
-        final tabTitle = strings.text(
-          isGraphicsTab
-              ? 'Graphics'
-              : isPerfTab
-              ? 'Performance'
-              : 'Quick settings',
-        );
-        final tabSubtitle = isGraphicsTab
-            ? (strings.isFrench
-                  ? 'Chaîne OptiScaler / MAKO, mise à l’échelle et stats'
-                  : 'OptiScaler / MAKO chain, scaling and stats')
-            : isPerfTab
-            ? (hasGame
-                  ? '${appTitle ?? ''} · ${hasOverride ? (strings.isFrench ? 'Profil personnalisé' : 'Custom profile') : (strings.isFrench ? 'Identique au défaut' : 'Same as default')}'
-                  : (strings.isFrench
-                        ? 'Profil par défaut appliqué à tous les jeux'
-                        : 'Default profile applied to all games'))
-            : (strings.isFrench
-                  ? 'Écran, audio, connexions et capteurs'
-                  : 'Screen, audio, connections and sensors');
-
-        return ModalPanel(
+    ref
+      ..watch(connectivityFollowerProvider)
+      ..watch(wireGuardFollowerProvider);
+    final content = ref.watch(quickSectionsProvider);
+    // The game's figures push the rows below them. Sampled on that tab only.
+    final usage =
+        menu.tab == QuickMenuTab.performance &&
+        ref.watch(gameUsageProvider.select((u) => u != null));
+    final layout = (content, usage);
+    return ModalPresence(
+      child: ModalScope(
+        builder: (context) => ModalPanel(
           placement: ModalPlacement.right,
           statusStrip: const SystemStatusStrip(),
           sideRail: _QuickTabRail(tab: menu.tab),
           panelKey: const ValueKey('quick-panel'),
-          bodyPadding: modal.quickBodyPadding,
-          header: ModalHeader(
-            padding: modal.quickHeaderPadding,
-            leading: Icon(
-              isGraphicsTab
-                  ? Icons.monitor_rounded
-                  : isPerfTab
-                  ? Icons.speed_rounded
-                  : Icons.tune_rounded,
-              color: style.colors.accent,
-              size: modal.quickHeaderIconSize,
-            ),
-            content: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        tabTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: style.text.dialogTitle,
-                      ),
-                    ),
-                    if (isPerfTab) ...[
-                      SizedBox(width: surfaces.consoleInlineGap),
-                      _PerfSummaryText(
-                        hasTdp: hasTdp,
-                        tdpWatts: tdpWatts,
-                        hasFpsLimit: hasFpsLimit,
-                        fpsLimit: fpsLimit,
-                      ),
-                    ],
-                  ],
-                ),
-                SizedBox(height: surfaces.consoleSmallGap / 2),
-                Text(
-                  tabSubtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: style.text.consoleRowDescription,
-                ),
-              ],
-            ),
-          ),
+          bodyPadding: context.style.modal.quickContentPadding,
+          header: _Header(tab: menu.tab),
           body: [
-            if (isGraphicsTab)
-              ...buildGraphicsTabBody(
-                context: context,
-                ref: ref,
-                subMenus: subMenuSet,
-                expanded: menu.expandedGraphics,
-                expertsOpen: menu.graphicsExpertsOpen,
-                scalingFilter: scalingFilter,
-                hasScalingFilter: hasScalingFilter,
-                hasSharpness: hasSharpness,
-                hasOverlay: hasOverlay,
-                layout: layout,
-              )
-            else if (isPerfTab)
-              ..._buildPerformanceTab(
-                context: context,
-                lines: lines,
-                hasGame: hasGame,
-                appTitle: appTitle,
-                ecoActive: ecoActive,
-                hasOverride: hasOverride,
-                hasPerformance: hasPerformance,
-                hasTdp: hasTdp,
-                hasFpsLimit: hasFpsLimit,
-                hasGpuClock: hasGpuClock,
-                hasCpuBoost: hasCpuBoost,
-                hasSmt: hasSmt,
-                hasCpuCores: hasCpuCores,
-                hasEpp: hasEpp,
-                hasGyroMode: hasGyroMode,
-                layout: layout,
-              )
-            else ...[
-              // TAB 1: Réglages rapides (Écran et audio, Connexions, Confort et capteurs)
-              sectionHeading(strings.text('Screen & audio')),
-              if (brightnessLine != null) line(brightnessLine),
-              if (volumeLine != null) line(volumeLine),
-              if (hasAudioOutput && audioOutputLine != null)
-                line(audioOutputLine)
-              else
-                const LocalAudioOutputStepper(),
-
-              SizedBox(height: surfaces.consoleSmallGap),
-              const Rule(),
-              SizedBox(height: surfaces.consoleSmallGap),
-
-              sectionHeading(strings.text('Connections')),
-              if (radioLine != null) line(radioLine),
-              if (hasWireGuard && wireGuardLine != null)
-                QuickWireGuardRow(layout: layout)
-              else
-                LocalWireGuardRow(airplane: airplane),
-
-              SizedBox(height: surfaces.consoleSmallGap),
-              const Rule(),
-              SizedBox(height: surfaces.consoleSmallGap),
-
-              sectionHeading(
-                strings.isFrench
-                    ? 'Confort et capteurs'
-                    : 'Comfort and sensors',
-              ),
-              // Row 1: Mode nuit + Microphone (2-col grid, synced via quickUiPrefsProvider)
-              Padding(
-                padding: EdgeInsets.only(bottom: surfaces.consoleRowGap),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: LocalComfortTile(
-                        icon: Icons.dark_mode_rounded,
-                        offIcon: Icons.dark_mode_outlined,
-                        label: strings.isFrench ? 'Mode nuit' : 'Night light',
-                        select: (p) => p.nightLight,
-                        onToggle: (n) => n.toggleNightLight(),
-                      ),
-                    ),
-                    SizedBox(width: surfaces.consoleRowGap),
-                    Expanded(
-                      child: LocalComfortTile(
-                        icon: Icons.mic_rounded,
-                        offIcon: Icons.mic_off_rounded,
-                        label: 'Microphone',
-                        select: (p) => !p.micMuted,
-                        onToggle: (n) => n.toggleMicMuted(),
-                        offStatusLabel: strings.text('Muted'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // Row 2: Pavé tactile + Gyroscope (real backend when available)
-              if (sensorRows.length == 2)
-                QuickToggleTiles(rows: sensorRows, layout: layout)
-              else
-                Padding(
-                  padding: EdgeInsets.only(bottom: surfaces.consoleRowGap),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: hasTouchpad
-                            ? QuickToggleTiles(
-                                rows: const [QuickRow.touchpad],
-                                layout: layout,
-                              )
-                            : LocalComfortTile(
-                                icon: Icons.touch_app_rounded,
-                                offIcon: Icons.touch_app_outlined,
-                                label: strings.text(
-                                  quickRowLabels[QuickRow.touchpad]!,
-                                ),
-                                select: (p) => p.touchpad,
-                                onToggle: (n) => n.toggleTouchpad(),
-                              ),
-                      ),
-                      SizedBox(width: surfaces.consoleRowGap),
-                      Expanded(
-                        child: hasGyroscope
-                            ? QuickToggleTiles(
-                                rows: const [QuickRow.gyroscope],
-                                layout: layout,
-                              )
-                            : LocalComfortTile(
-                                icon: Icons.screen_rotation_rounded,
-                                offIcon: Icons.screen_lock_rotation_rounded,
-                                label: strings.text(
-                                  quickRowLabels[QuickRow.gyroscope]!,
-                                ),
-                                select: (p) => p.gyroscope,
-                                onToggle: (n) => n.toggleGyroscope(),
-                              ),
-                      ),
-                    ],
-                  ),
-                ),
+            if (menu.tab == QuickMenuTab.graphics) ...[
+              SizedBox(height: context.style.modal.quickBlockGap),
+              const QuickPipelineBar(),
+              const QuickGraphicsWarnings(),
             ],
+            for (final (index, section) in content.sections.indexed)
+              _Section(
+                section: section,
+                first: index == 0,
+                advancedOpen: menu.advancedOpen,
+                expertsOpen: menu.expertsOpen,
+                layout: layout,
+              ),
           ],
-          footer: _HintFooter(
-            tab: menu.tab,
-            subMenus: subMenuSet,
-            hasProfile: hasPerformance || hasTdp,
-            hasGame: hasGame,
-            appTitle: appTitle,
-            hasOverride: hasOverride,
-          ),
-        );
-      },
+          footer: const _HintFooter(),
+        ),
+      ),
     );
-    return ModalPresence(child: panel);
   }
 }
 
-List<QuickItem>? _findLine(List<List<QuickItem>> lines, QuickRow target) =>
-    lines.where((l) => l.first == target).firstOrNull;
-
-List<Widget> _buildPerformanceTab({
-  required BuildContext context,
-  required List<List<QuickItem>> lines,
-  required bool hasGame,
-  required String? appTitle,
-  required bool ecoActive,
-  required bool hasOverride,
-  required bool hasPerformance,
-  required bool hasTdp,
-  required bool hasFpsLimit,
-  required bool hasGpuClock,
-  required bool hasCpuBoost,
-  required bool hasSmt,
-  required bool hasCpuCores,
-  required bool hasEpp,
-  required bool hasGyroMode,
-  required Object layout,
-}) {
-  final style = context.style;
-  final surfaces = style.surfaces;
-  final strings = context.launcher.strings;
-  final onTouch = TouchInput.maybeOf(context);
-  final gap = surfaces.consoleRowGap;
-
-  Widget row(QuickRow target) =>
-      QuickRowItem(row: target, open: true, layout: layout);
-
-  return [
-    // Scope segmented control: Profil par défaut | <Jeu>
-    Padding(
-      padding: EdgeInsets.only(bottom: gap),
-      child: ConsoleSegmentedControl<bool>(
-        options: [
-          ConsoleSegmentedOption(
-            value: false,
-            label: strings.text('Default profile'),
-          ),
-          ConsoleSegmentedOption(
-            value: true,
-            label: hasGame && (appTitle?.isNotEmpty ?? false)
-                ? appTitle!
-                : strings.text('Game profile'),
-          ),
-        ],
-        value: hasGame,
-        onChanged: onTouch == null || !hasGame
-            ? null
-            : (_) => onTouch(const TouchKey(NavKey.y)),
-      ),
-    ),
-    if (ecoActive || hasOverride)
-      Padding(
-        padding: EdgeInsets.only(bottom: surfaces.consoleSmallGap),
-        child: Row(
-          children: [
-            if (ecoActive) StatusChip(label: strings.text('Battery eco')),
-            if (ecoActive && hasOverride)
-              SizedBox(width: style.modal.sliderGap),
-            if (hasOverride) StatusChip(label: strings.text('Modified')),
-          ],
-        ),
-      ),
-
-    // Live telemetry section (real readings or iso placeholder)
-    const QuickPerfTab(),
-
-    SizedBox(height: surfaces.consoleSmallGap),
-    const Rule(),
-    SizedBox(height: surfaces.consoleSmallGap),
-
-    // Alimentation et cadence
-    Padding(
-      padding: EdgeInsets.only(bottom: surfaces.consoleSmallGap),
-      child: ConsoleSectionLabel(
-        strings.isFrench ? 'Alimentation et cadence' : 'Power and pacing',
-      ),
-    ),
-    if (hasPerformance && _findLine(lines, QuickRow.performance) != null)
-      row(QuickRow.performance)
-    else
-      const LocalPowerModeSegments(),
-    if (hasTdp && _findLine(lines, QuickRow.tdp) != null)
-      row(QuickRow.tdp)
-    else
-      const LocalTdpSlider(),
-    if (hasFpsLimit && _findLine(lines, QuickRow.fpsLimit) != null)
-      row(QuickRow.fpsLimit)
-    else
-      const LocalFpsStepper(),
-    const LocalRefreshStepper(),
-
-    SizedBox(height: surfaces.consoleSmallGap),
-    const Rule(),
-    SizedBox(height: surfaces.consoleSmallGap),
-
-    // Avancé (CPU & GPU)
-    Padding(
-      padding: EdgeInsets.only(bottom: surfaces.consoleSmallGap),
-      child: ConsoleSectionLabel(
-        strings.isFrench ? 'Avancé (CPU & GPU)' : 'Advanced (CPU & GPU)',
-      ),
-    ),
-    if (hasGpuClock && _findLine(lines, QuickRow.gpuClock) != null)
-      row(QuickRow.gpuClock)
-    else
-      const LocalGpuClockControls(),
-    if (hasCpuBoost && _findLine(lines, QuickRow.cpuBoost) != null)
-      row(QuickRow.cpuBoost)
-    else
-      LocalToggleRow(
-        label: 'CPU Boost',
-        select: (p) => p.cpuBoost,
-        onToggle: (n) => n.toggleCpuBoost(),
-      ),
-    if (hasSmt && _findLine(lines, QuickRow.smt) != null)
-      row(QuickRow.smt)
-    else
-      LocalToggleRow(
-        label: 'SMT (multithreading)',
-        select: (p) => p.smt,
-        onToggle: (n) => n.toggleSmt(),
-      ),
-    const LocalHalfRateShadingToggle(),
-    if (hasCpuCores && _findLine(lines, QuickRow.cpuCores) != null)
-      row(QuickRow.cpuCores),
-    if (hasEpp && _findLine(lines, QuickRow.epp) != null) row(QuickRow.epp),
-    if (hasGyroMode && _findLine(lines, QuickRow.gyroMode) != null)
-      row(QuickRow.gyroMode),
-  ];
-}
-
-class _PerfSummaryText extends ConsumerWidget {
-  const _PerfSummaryText({
-    required this.hasTdp,
-    required this.tdpWatts,
-    required this.hasFpsLimit,
-    required this.fpsLimit,
+/// One titled group of rows, after a rule when the design has one.
+class _Section extends StatelessWidget {
+  const _Section({
+    required this.section,
+    required this.first,
+    required this.advancedOpen,
+    required this.expertsOpen,
+    required this.layout,
   });
 
-  final bool hasTdp;
-  final int? tdpWatts;
-  final bool hasFpsLimit;
-  final int? fpsLimit;
+  final QuickSectionLines section;
+  final bool first;
+  final bool advancedOpen;
+  final bool expertsOpen;
+  final Object layout;
+
+  static const _titles = <QuickSection, String>{
+    QuickSection.screenAudio: 'Screen & audio',
+    QuickSection.connections: 'Connections',
+    QuickSection.comfort: 'Comfort and sensors',
+    QuickSection.pins: 'Pinned options',
+    QuickSection.engines: 'Graphics engines',
+    QuickSection.gamescope: 'Gamescope filter and stats',
+    QuickSection.power: 'Power and pacing',
+    QuickSection.advanced: 'Advanced (CPU & GPU)',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final (section: id, :lines) = section;
+    final modal = context.style.modal;
+    final gap = context.style.surfaces.consoleRowGap;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(height: modal.quickBlockGap),
+        if (!first) ...[const Rule(), SizedBox(height: modal.quickBlockGap)],
+        if (_titles[id] case final title?) ...[
+          ConsoleSectionLabel(context.launcher.strings.text(title)),
+          SizedBox(height: gap),
+        ],
+        for (final (index, child)
+            in (id == QuickSection.engines ? _engines() : _rows()).indexed) ...[
+          if (index > 0) SizedBox(height: gap),
+          child,
+        ],
+        if (id == QuickSection.scope) const QuickPerfTab(),
+      ],
+    );
+  }
+
+  Iterable<Widget> _rows() sync* {
+    for (final (index, line) in section.lines.indexed) {
+      yield line.first.isTile
+          ? QuickToggleTiles(rows: line.cast<QuickRow>(), layout: layout)
+          : QuickRowItem(
+              row: line.first,
+              open: advancedOpen,
+              layout: layout,
+              first: first && index == 0,
+            );
+    }
+  }
+
+  /// The lines under an engine's header belong to it.
+  Iterable<Widget> _engines() sync* {
+    final items = [for (final line in section.lines) line.first];
+    for (final sub in QuickSubMenu.values) {
+      final start = items.indexOf(QuickSectionToggle.forSubMenu(sub));
+      yield QuickEngine(
+        subMenu: sub,
+        lines: [
+          ...items
+              .skip(start + 1)
+              .takeWhile((i) => i is! QuickSectionToggle || i.subMenu == null),
+        ],
+        expertsOpen: expertsOpen,
+        layout: layout,
+        first: first && start == 0,
+      );
+    }
+  }
+}
+
+/// Title and subtitle of the tab; the Performance one says whose settings are
+/// shown and sums them up.
+class _Header extends ConsumerWidget {
+  const _Header({required this.tab});
+
+  final QuickMenuTab tab;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final style = context.style;
     final strings = context.launcher.strings;
-    final effectiveTdp = hasTdp
-        ? (tdpWatts ?? 15)
-        : ref.watch(quickUiPrefsProvider.select((p) => p.tdpWatts));
-    final effectiveFps = hasFpsLimit
-        ? (fpsLimit ?? 0)
-        : ref.watch(quickUiPrefsProvider.select((p) => p.fpsLimit));
-    final fpsText = effectiveFps == 0
-        ? (strings.isFrench ? 'Illimité' : 'No limit')
-        : '$effectiveFps ${strings.isFrench ? 'IPS' : 'FPS'}';
-    return Text(
-      '$effectiveTdp W · $fpsText',
-      style: context.style.text.consoleSubtitleMono,
+    final surfaces = style.surfaces;
+    var subtitle = strings.text(switch (tab) {
+      QuickMenuTab.controls => 'Screen, audio, connections and sensors',
+      QuickMenuTab.graphics => 'OptiScaler / MAKO chain, scaling and stats',
+      QuickMenuTab.performance => 'Default profile applied to all games',
+    });
+    var summary = '';
+    var eco = false;
+    if (tab == QuickMenuTab.performance) {
+      final (:game, :modified, :fps) = ref.watch(
+        perfMenuProvider.select(
+          (p) => (
+            game: p.targetAppId == null ? null : p.appTitle ?? '',
+            modified: p.hasOverride,
+            fps: p.display.fpsLimit,
+          ),
+        ),
+      );
+      final watts = ref.watch(
+        quickSettingsProvider.select((s) => s.tdp?.current),
+      );
+      eco = ref.watch(
+        batteryEcoStateProvider.select((s) => s is BatteryEcoActive),
+      );
+      if (game != null) {
+        subtitle = [
+          if (game.isNotEmpty) game,
+          strings.text(modified ? 'Custom profile' : 'Same as default'),
+        ].join(' · ');
+      }
+      summary = [
+        if (watts != null) '$watts W',
+        if (fps != null) quickFps(strings, fps),
+      ].join(' · ');
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Expanded(
+              child: Text(
+                strings.text(switch (tab) {
+                  QuickMenuTab.controls => 'Quick settings',
+                  QuickMenuTab.graphics => 'Graphics',
+                  QuickMenuTab.performance => 'Performance',
+                }),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style.text.quickMenuTitle,
+              ),
+            ),
+            if (summary.isNotEmpty)
+              Text(summary, style: style.text.quickReading),
+          ],
+        ),
+        SizedBox(height: surfaces.consoleSmallGap / 2),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style.text.quickMenuSubtitle,
+              ),
+            ),
+            if (eco) StatusChip(label: strings.text('Battery eco')),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -588,7 +270,7 @@ class _QuickTabRail extends StatelessWidget {
       target: TouchKey(key),
       child: Padding(
         padding: modal.quickRailShoulderPadding,
-        child: ConsoleGlyph(label: label),
+        child: Text(label, style: style.text.quickRailKey),
       ),
     );
     return Container(
@@ -624,14 +306,15 @@ class _QuickTabRail extends StatelessWidget {
                       ),
                       child: Icon(
                         switch (item) {
-                          QuickMenuTab.controls => Icons.tune_rounded,
-                          QuickMenuTab.graphics => Icons.monitor_rounded,
-                          QuickMenuTab.performance => Icons.speed_rounded,
+                          QuickMenuTab.controls =>
+                            LucideIcons.slidersHorizontal,
+                          QuickMenuTab.graphics => LucideIcons.monitorCog,
+                          QuickMenuTab.performance => LucideIcons.gauge,
                         },
                         size: modal.quickRailIconSize,
                         color: item == tab
                             ? style.colors.accent
-                            : style.colors.muted,
+                            : style.colors.tileStatus,
                       ),
                     ),
                   ),
@@ -646,94 +329,64 @@ class _QuickTabRail extends StatelessWidget {
   }
 }
 
-/// The button hints: `L/R Onglet` · `Y <Profil>` · `B Fermer` (plus context
-/// action hint when focused on a toggle/accordion row).
+/// `L/R Tab`, `Y <profile>`, `B Close`, spread over the width; the help on a
+/// row that has one, the reset on the profile row of a changed game.
 class _HintFooter extends ConsumerWidget {
-  const _HintFooter({
-    required this.tab,
-    required this.subMenus,
-    required this.hasProfile,
-    required this.hasGame,
-    required this.appTitle,
-    required this.hasOverride,
-  });
-
-  final QuickMenuTab tab;
-  final Set<QuickSubMenu> subMenus;
-  final bool hasProfile;
-  final bool hasGame;
-  final String? appTitle;
-  final bool hasOverride;
+  const _HintFooter();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = context.launcher.strings;
-    final profileLabel = hasGame
-        ? strings.text('Default profile')
-        : (appTitle?.isNotEmpty ?? false)
-        ? appTitle!
-        : strings.text('Game profile');
-    if (tab == QuickMenuTab.graphics && subMenus.isEmpty) {
-      return ModalHintFooter(
-        hints: [
-          ControllerHint(button: 'L/R', label: strings.text('Tab')),
-          if (hasProfile) ControllerHint(button: 'Y', label: profileLabel),
-          if (hasOverride)
-            ControllerHint(button: 'X', label: strings.text('Reset')),
-          ControllerHint(button: 'B', label: strings.text('Close')),
-        ],
-      );
-    }
-    final (:action, :hasHelp) = ref.watch(
-      quickMenuStateProvider.select((m) {
-        final selected = m?.selected;
-        final ({String button, String label})? act = switch (selected) {
-          final item? when item.isTile => (button: 'A', label: 'Toggle'),
-          final item? when isQuickToggleItem(item) => (
-            button: 'A',
-            label: 'Toggle',
-          ),
-          QuickRow.advanced => (
-            button: 'A',
-            label: m!.advancedOpen ? 'Collapse' : 'Open',
-          ),
-          final QuickSectionToggle toggle => () {
-            if (toggle.subMenu case final sub?) {
-              final open =
-                  resolveExpandedGraphics(subMenus, m!.expandedGraphics) == sub;
-              return (button: 'A', label: open ? 'Collapse' : 'Open');
-            }
-            return (
-              button: 'A',
-              label: m!.graphicsExpertsOpen ? 'Collapse' : 'Open',
-            );
-          }(),
-          final item? when item is QuickPin || item is QuickRow => (
-            button: ControllerButtonGlyph.leftRight,
-            label: 'Adjust',
-          ),
-          _ => null,
-        };
-        return (
-          action: act,
-          hasHelp: m != null && quickRowHelp(m.selected) != null,
-        );
-      }),
+    final style = context.style;
+    final (:hasGame, :target, :title, :modified) = ref.watch(
+      perfMenuProvider.select(
+        (p) => (
+          hasGame: p.hasGame,
+          target: p.targetAppId,
+          title: p.appTitle,
+          modified: p.hasOverride,
+        ),
+      ),
     );
-    return ModalHintFooter(
-      hints: [
-        ControllerHint(button: 'L/R', label: strings.text('Tab')),
-        if (hasHelp) ControllerHint(button: '+', label: strings.text('Help')),
-        if (hasProfile) ControllerHint(button: 'Y', label: profileLabel),
-        if (hasOverride)
-          ControllerHint(button: 'X', label: strings.text('Reset')),
-        if (action != null)
-          ControllerHint(
-            button: action.button,
-            label: strings.text(action.label),
+    final (:hasHelp, :onScope) = ref.watch(
+      quickMenuStateProvider.select(
+        (m) => (
+          hasHelp: m != null && quickRowHelp(m.selected) != null,
+          onScope: m?.selected == QuickRow.scope,
+        ),
+      ),
+    );
+    final other = !hasGame || target != null
+        ? strings.text('By default')
+        : (title?.isNotEmpty ?? false)
+        ? title!
+        : strings.text('Game profile');
+    final hints = [
+      ControllerHint(button: 'L/R', label: strings.text('Tab')),
+      if (hasHelp) ControllerHint(button: '+', label: strings.text('Help')),
+      if (modified && onScope)
+        ControllerHint(button: 'X', label: strings.text('Reset')),
+      ControllerHint(button: 'Y', label: other),
+      ControllerHint(button: 'B', label: strings.text('Close')),
+    ];
+    return Container(
+      height: style.modal.quickFooterHeight,
+      padding: style.modal.quickFooterPadding,
+      decoration: style.surfaces.quickFooter,
+      child: LayoutBuilder(
+        // Spread out, or shrunk together when a long title does not fit.
+        builder: (context, constraints) => FittedBox(
+          fit: BoxFit.scaleDown,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: constraints.maxWidth),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              spacing: style.surfaces.consoleInlineGap,
+              children: hints,
+            ),
           ),
-        ControllerHint(button: 'B', label: strings.text('Close')),
-      ],
+        ),
+      ),
     );
   }
 }

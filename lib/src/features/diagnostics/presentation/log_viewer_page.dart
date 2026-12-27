@@ -116,21 +116,21 @@ class _LogViewerPageState extends ConsumerState<LogViewerPage> {
           child: switch (state.load) {
             LogLoadLoading() => Center(
               child: EmptyState(
-                icon: Icons.article_outlined,
+                icon: LucideIcons.fileText,
                 title: strings.text('Loading logs…'),
                 message: strings.text('Reading recent launcher activity.'),
               ),
             ),
             LogLoadError(:final message) => Center(
               child: EmptyState(
-                icon: Icons.error_outline_rounded,
+                icon: LucideIcons.circleAlert,
                 title: strings.text('Could not read logs'),
                 message: message,
               ),
             ),
             LogLoadReady() when state.entries.isEmpty => Center(
               child: EmptyState(
-                icon: Icons.article_outlined,
+                icon: LucideIcons.fileText,
                 title: strings.text('No log entries'),
                 message: strings.text(
                   'Launcher logs will appear here once written.',
@@ -139,14 +139,14 @@ class _LogViewerPageState extends ConsumerState<LogViewerPage> {
             ),
             LogLoadReady() when filtered.isEmpty => Center(
               child: EmptyState(
-                icon: Icons.filter_list_off_rounded,
+                icon: LucideIcons.funnelX,
                 title: strings.text('No matching log entries'),
                 message: strings.text(
                   'Change the level or domain filter to see more entries.',
                 ),
               ),
             ),
-            LogLoadReady() => Scrollbar(
+            LogLoadReady() => LauncherScrollbar(
               controller: _scrollController,
               child: ListView.builder(
                 controller: _scrollController,

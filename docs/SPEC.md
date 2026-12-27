@@ -86,7 +86,7 @@ Le rendu est une **inspiration fonctionnelle et visuelle de type réplica**, san
 
 **Contrainte forte : responsive — le même layout doit tenir sur toutes les tailles et ratios d’écran** (petit moniteur → TV 4K ; 16:9 / 16:10 / ultrawide) sans casse. Référence : `design-ref-switch.jpg` (fournie).
 
-**Lisibilité / densité** : toutes les dimensions dérivent de la hauteur logique de la sortie (référence 1080p), donc d'un même angle de vue quelle que soit la densité de pixels ; Sway reste en `scale 1` (pixels natifs, pas de flou de mise à l'échelle). Un facteur utilisateur *Taille de l'interface* (`ui_scale`, 75–150 %, défaut 100 %) s'applique à tous les écrans. Police Nunito embarquée, semi-grasse par défaut.
+**Lisibilité / densité** : toutes les dimensions dérivent de la hauteur logique de la sortie (référence 1080p), donc d'un même angle de vue quelle que soit la densité de pixels ; Sway reste en `scale 1` (pixels natifs, pas de flou de mise à l'échelle). Un facteur utilisateur *Taille de l'interface* (`ui_scale`, 75–150 %, défaut 100 %) s'applique à tous les écrans. Polices `Plus Jakarta Sans` et `JetBrains Mono` embarquées, icônes `Lucide`.
 
 ### 5.1 Régions de l'écran
 

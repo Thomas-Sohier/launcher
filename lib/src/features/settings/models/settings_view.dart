@@ -9,6 +9,7 @@ import 'package:switch_launcher/src/features/network/models/wireguard_state.dart
 import 'package:switch_launcher/src/features/profile/application/activity_stats_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/settings/models/machine_capabilities.dart';
+import 'package:switch_launcher/src/features/settings/models/machine_values.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
 import 'package:switch_launcher/src/features/update/models/app_update.dart';
 
@@ -53,6 +54,7 @@ class SettingsView {
     this.wireGuard = const WireGuardUnavailable(),
     this.appUpdate = const AppUpdateIdle(),
     this.activityStats = ActivityStats.empty,
+    this.machine = const MachineValues(),
   });
 
   final Binding guideBinding;
@@ -95,6 +97,9 @@ class SettingsView {
   /// Aggregated play-time and launch statistics shown under Profile.
   final ActivityStats activityStats;
 
+  /// Levels, audio output and switches the machine keeps.
+  final MachineValues machine;
+
   SettingsStructure get structure =>
       SettingsStructure(applications: applications, capabilities: capabilities);
 
@@ -116,7 +121,8 @@ class SettingsView {
       bluetooth == other.bluetooth &&
       wireGuard == other.wireGuard &&
       appUpdate == other.appUpdate &&
-      activityStats == other.activityStats;
+      activityStats == other.activityStats &&
+      machine == other.machine;
 
   @override
   int get hashCode => Object.hash(
@@ -136,6 +142,7 @@ class SettingsView {
     wireGuard,
     appUpdate,
     activityStats,
+    machine,
   );
 
   /// Same view, told the screen it is drawn on.
@@ -156,5 +163,6 @@ class SettingsView {
     wireGuard: wireGuard,
     appUpdate: appUpdate,
     activityStats: activityStats,
+    machine: machine,
   );
 }

@@ -247,9 +247,9 @@ void main() {
     }
   });
 
-  test('five columns by default, two rows, margin to margin at 1080p', () {
-    final m = ResponsiveMetrics.of(_screen);
-    expect(m.gridColumns, 5);
+  test('five columns: two rows, margin to margin at 1080p', () {
+    expect(ResponsiveMetrics.of(_screen).gridColumns, 4);
+    final m = ResponsiveMetrics.of(_screen, gridColumns: 5);
     expect(m.gridVisibleRows, 2);
     expect(m.gridStart, m.rowStart);
     expect(
@@ -258,10 +258,7 @@ void main() {
     );
     expect(m.gridColumnGap, greaterThanOrEqualTo(m.gridGap));
     // Whole rows, clear of the footer.
-    expect(
-      m.gridViewportHeight,
-      lessThan(m.centerHeight + m.dockHeight - m.titleBandHeight),
-    );
+    expect(m.gridViewportHeight, lessThan(m.centerHeight - m.titleBandHeight));
   });
 
   group('home', () {
@@ -317,17 +314,17 @@ void main() {
       expect(find.byType(Dock), findsNothing);
       // The layout published the row length to the focus notifier.
       expect(container.read(focusProvider).tilesPerRow, geometry.gridColumns);
-      // Smaller tiles than the row, filling the whole usable width.
+      // Smaller tiles than the row, as many across.
       final tile = tester.widget<CatalogTile>(find.byType(CatalogTile).first);
       expect(tile.width, geometry.gridTileWidth);
       expect(
         geometry.gridColumns * geometry.gridTileWidth +
             (geometry.gridColumns - 1) * geometry.gridColumnGap,
-        closeTo(_screen.width - 2 * geometry.rowStart, 1e-6),
+        // Four columns are capped by the height of two rows: centred.
+        closeTo(_screen.width - 2 * geometry.gridStart, 1e-6),
       );
       expect(tile.height, geometry.gridTileHeight);
-      // Flush with the bars: the grid starts where their content starts.
-      expect(geometry.gridStart, geometry.safeInset);
+      expect(geometry.gridStart, greaterThanOrEqualTo(geometry.rowStart));
     });
 
     testWidgets('the grid scrolls by rows to keep the selection visible', (

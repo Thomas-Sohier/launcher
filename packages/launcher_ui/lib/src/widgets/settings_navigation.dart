@@ -3,11 +3,12 @@
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/src/theme/launcher_motion.dart';
 import 'package:launcher_ui/src/theme/launcher_style.dart';
+import 'package:launcher_ui/src/theme/lucide_icons.dart';
 import 'package:launcher_ui/src/touch/touch_input.dart';
 import 'package:launcher_ui/src/widgets/focus_frame.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Non-selectable zone heading in the sidebar, shown in capitals.
+/// Label of a group of categories in the sidebar.
 class SidebarSectionHeading extends StatelessWidget {
   const SidebarSectionHeading({
     super.key,
@@ -17,32 +18,20 @@ class SidebarSectionHeading extends StatelessWidget {
 
   final String label;
 
-  /// When false, a subtle horizontal separator precedes the label.
+  /// At the top of the sidebar: no gap above.
   final bool first;
 
   @override
   Widget build(BuildContext context) {
     final style = context.style;
-    final settings = style.settings;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (!first)
-          Container(
-            height: settings.hairline,
-            margin: settings.sidebarSectionRuleMargin,
-            color: style.colors.dividerSoft,
-          ),
-        Padding(
-          padding: settings.sidebarSectionPadding(first: first),
-          child: Text(
-            label.toUpperCase(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: style.text.sidebarSectionLabel,
-          ),
-        ),
-      ],
+    return Padding(
+      padding: style.settings.sidebarSectionPadding(first: first),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: style.text.sidebarSectionLabel,
+      ),
     );
   }
 }
@@ -56,6 +45,7 @@ class SidebarItem extends StatelessWidget {
     required this.isCurrent,
     this.dimmed = false,
     this.hasBadge = false,
+    this.count,
   });
   final String title;
   final IconData icon;
@@ -69,6 +59,9 @@ class SidebarItem extends StatelessWidget {
   /// Shows a subtle accent indicator dot on the right of the category row.
   final bool hasBadge;
 
+  /// Figure on the right of the row; null for none.
+  final String? count;
+
   @override
   Widget build(BuildContext context) {
     final style = context.style;
@@ -79,21 +72,20 @@ class SidebarItem extends StatelessWidget {
       padding: settings.sidebarItemMargin,
       child: FocusFrame(
         active: focused,
-        radius: style.radii.row,
+        outline: false,
         child: AnimatedContainer(
           duration: context.motion.fast,
           height: settings.sidebarItemHeight,
           padding: settings.sidebarItemPadding,
-          decoration: style.surfaces.listRow(
-            focused: focused,
-            active: isCurrent,
-          ),
+          decoration: isCurrent
+              ? style.surfaces.consoleCardActive(focused: focused)
+              : null,
           child: Row(
             children: [
               Icon(
                 icon,
                 size: settings.sidebarIconSize,
-                color: isCurrent ? colors.accent : colors.muted,
+                color: isCurrent ? colors.accent : colors.rowChevron,
               ),
               SizedBox(width: settings.sidebarGap),
               Expanded(
@@ -101,11 +93,15 @@ class SidebarItem extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: style.text.listItem.copyWith(
-                    color: isCurrent ? colors.onSurface : colors.muted,
+                  style: style.text.sidebarItem.copyWith(
+                    color: isCurrent ? colors.onSurface : colors.sidebarText,
                   ),
                 ),
               ),
+              if (count case final count?) ...[
+                SizedBox(width: settings.sidebarGap),
+                Text(count, style: style.text.consoleValueSmall),
+              ],
               if (hasBadge) ...[
                 SizedBox(width: settings.rowActionGap),
                 DecoratedBox(
@@ -152,7 +148,7 @@ class CategoryHeading extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    Icons.chevron_left_rounded,
+                    LucideIcons.chevronLeft,
                     size: settings.headingIconSize,
                     color: style.colors.accent,
                   ),
@@ -162,7 +158,7 @@ class CategoryHeading extends StatelessWidget {
             ),
             SizedBox(width: settings.breadcrumbSeparatorGap),
             Icon(
-              Icons.chevron_right_rounded,
+              LucideIcons.chevronRight,
               size: settings.headingIconSize,
               color: style.colors.muted,
             ),

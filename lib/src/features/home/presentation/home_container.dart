@@ -8,6 +8,7 @@ import 'package:switch_launcher/src/app/launcher_scope_host.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/battery/presentation/battery_indicators.dart';
+import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
@@ -21,6 +22,7 @@ import 'package:switch_launcher/src/features/home/presentation/widgets/launch_no
 import 'package:switch_launcher/src/features/home/presentation/widgets/status_bar.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_grid.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
+import 'package:switch_launcher/src/features/network/presentation/network_indicators.dart';
 import 'package:switch_launcher/src/features/options/presentation/options_menu.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/pause_overlay.dart';
@@ -34,7 +36,7 @@ import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/providers/feedback_providers.dart';
-import 'package:switch_launcher/src/providers/network_providers.dart';
+import 'package:switch_launcher/src/providers/system_providers.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
@@ -104,32 +106,33 @@ class _StatusBarHost extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final prefs = ref.watch(statusBarPrefsProvider);
-    if (prefs.showNetwork) {
-      ref.watch(wireGuardFollowerProvider);
-    }
-    final wireGuardTunnel = prefs.showNetwork
-        ? ref.watch(
-            wireGuardProvider.select(
-              (state) => state.tunnels
-                  .where((tunnel) => tunnel.isUp)
-                  .firstOrNull
-                  ?.name,
-            ),
-          )
-        : null;
+    final padding = StatusBar.itemPadding(context);
+    final size = context.style.home.statusIconSize;
     final showFilters = ref.watch(
       focusProvider.select((s) => !s.isFolderOpen && s.sections.length > 1),
     );
     return StatusBar(
       prefs: prefs,
       metrics: metrics,
-      wireGuardTunnel: wireGuardTunnel,
+      deviceLabel: ref.watch(
+        systemInfoProvider.select((info) => info.value?.machine),
+      ),
       centerSlot: showFilters ? const _SectionFilterBar() : null,
       // Each item subscribes on its own: a battery tick rebuilds only it, and
       // a hidden item does not keep its poller running.
-      controllerBatteriesSlot: _ControllerBatteriesSlot(metrics: metrics),
-      networkSlot: const _NetworkSlot(),
-      batterySlot: _OwnBatterySlot(metrics: metrics),
+      tunnelSlot: prefs.showNetwork
+          ? ActiveTunnel(size: size, padding: padding)
+          : null,
+      networkSlot: prefs.showNetwork
+          ? ActiveNetwork(size: size, padding: padding)
+          : null,
+      bluetoothSlot: prefs.showNetwork
+          ? ActiveBluetooth(size: size, padding: padding)
+          : null,
+      controllerBatteriesSlot: prefs.showControllerBattery
+          ? const _ControllerBatteriesSlot()
+          : null,
+      batterySlot: prefs.showBattery ? const _OwnBatterySlot() : null,
       now: ref.watch(clockProvider),
     );
   }
@@ -143,44 +146,27 @@ class _SectionFilterBar extends ConsumerWidget {
     final sections = ref.watch(focusProvider.select((s) => s.sections));
     final activeIndex = ref.watch(focusProvider.select((s) => s.sectionIndex));
     if (sections.length <= 1) return const SizedBox.shrink();
-    final style = context.style;
-    final colors = style.colors;
-    final surfaces = style.surfaces;
+    final home = context.style.home;
     return DecoratedBox(
-      decoration: surfaces.consoleCard(
-        focused: false,
-        fill: colors.surface,
-        idleBorder: colors.borderSubtle,
-        borderRadius: style.radii.borderMd,
-      ),
+      decoration: home.filterBar,
       child: Padding(
-        padding: surfaces.consoleTrackPadding,
+        padding: context.style.surfaces.consoleTrackPadding,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final (index, section) in sections.indexed) ...[
-              if (index > 0) SizedBox(width: surfaces.consoleSmallGap),
-              GestureDetector(
-                onTap: () =>
-                    ref.read(focusProvider.notifier).selectSection(index),
+              if (index > 0) SizedBox(width: home.statusInnerGap),
+              Touchable(
+                target: TouchItem(TouchArea.section, index),
                 child: DecoratedBox(
-                  decoration: surfaces.consoleSegment(
-                    selected: index == activeIndex,
-                  ),
+                  decoration: home.filterButton(active: index == activeIndex),
                   child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: surfaces.consoleInlineGap * 1.5,
-                      vertical: surfaces.consoleSmallGap * 1.1,
-                    ),
+                    padding: home.filterPadding,
                     child: Text(
                       section.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: style.text.consoleSegmentLabel.copyWith(
-                        color: index == activeIndex
-                            ? colors.accentOn
-                            : colors.segmentInactiveText,
-                      ),
+                      style: home.filterLabel(active: index == activeIndex),
                     ),
                   ),
                 ),
@@ -193,67 +179,36 @@ class _SectionFilterBar extends ConsumerWidget {
   }
 }
 
-class _NetworkSlot extends ConsumerWidget {
-  const _NetworkSlot();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(statusBarPrefsProvider.select((s) => s.showNetwork))) {
-      return const SizedBox.shrink();
-    }
-    return NetworkStatusIcon(
-      status: ref.watch(networkStatusProvider),
-      size: context.style.home.statusSize * 1.15,
-    );
-  }
-}
-
 class _OwnBatterySlot extends ConsumerWidget {
-  const _OwnBatterySlot({required this.metrics});
-  final ResponsiveMetrics metrics;
+  const _OwnBatterySlot();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(statusBarPrefsProvider.select((s) => s.showBattery))) {
-      return const SizedBox.shrink();
-    }
     final status = ref.watch(batteryStatusProvider);
     if (status == null) return const SizedBox.shrink();
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(width: metrics.safeInset * .45),
-        OwnBatteryIndicator(
-          status: status,
-          size: context.style.home.statusSize,
-        ),
-      ],
+    return Padding(
+      padding: StatusBar.itemPadding(context),
+      child: OwnBatteryIndicator(
+        status: status,
+        size: context.style.home.statusBatterySize,
+      ),
     );
   }
 }
 
 class _ControllerBatteriesSlot extends ConsumerWidget {
-  const _ControllerBatteriesSlot({required this.metrics});
-  final ResponsiveMetrics metrics;
+  const _ControllerBatteriesSlot();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(
-      statusBarPrefsProvider.select((s) => s.showControllerBattery),
-    )) {
-      return const SizedBox.shrink();
-    }
     final batteries = ref.watch(visibleControllerBatteriesProvider);
     if (batteries.isEmpty) return const SizedBox.shrink();
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ControllerBatteriesRow(
-          batteries: batteries,
-          size: context.style.home.statusSize,
-        ),
-        SizedBox(width: metrics.safeInset * .45),
-      ],
+    return Padding(
+      padding: StatusBar.itemPadding(context),
+      child: ControllerBatteriesRow(
+        batteries: batteries,
+        size: context.style.home.statusIconSize,
+      ),
     );
   }
 }
@@ -273,7 +228,7 @@ class _HomeFooterHost extends ConsumerWidget {
             : s.selectedNode is CatalogFolder
             ? 'Open'
             : s.session == null || s.selectedNode?.id != s.session?.id
-            ? 'Start'
+            ? 'Play'
             : 'Resume',
       ),
     );
@@ -303,7 +258,11 @@ class _HomeFooterHost extends ConsumerWidget {
           ref.watch(
             statusBarPrefsProvider.select((s) => s.showControllerBattery),
           )
-          ? ref.watch(weakestControllerBatteryProvider)
+          ? ref.watch(
+              weakestControllerBatteryProvider.select(
+                (b) => b != null && b.isLow && !b.charging ? b : null,
+              ),
+            )
           : null,
       sectionName: sectionName,
       canSwitchSection:
@@ -370,6 +329,18 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
       focused: ref.watch(isTilesFocusedProvider),
       favorites: ref.watch(favoriteEntryIdsProvider),
     );
+    final strings = context.launcher.strings;
+    // The label, not the duration: a checkpoint that leaves it unchanged
+    // rebuilds nothing.
+    final selectedId = ref.watch(
+      focusProvider.select((s) => s.selectedNode?.id),
+    );
+    final played = ref.watch(
+      playTimeProvider.select(
+        (totals) =>
+            strings.playSpan(totals.value?[selectedId] ?? Duration.zero),
+      ),
+    );
     _publishTilesPerRow();
     // What replaces the whole set of tiles: a folder, a section, a filter,
     // a sort order or a search query.
@@ -398,8 +369,9 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
           entries,
           selection,
           sessionId,
+          played: played,
           emptyMessage: view.$5.isNotEmpty
-              ? context.launcher.strings.text('No matching applications')
+              ? strings.text('No matching applications')
               : null,
         ),
       ),
@@ -411,6 +383,7 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
     List<CatalogNode> entries,
     ({int selectedIndex, bool focused, Set<String> favorites}) selection,
     String? sessionId, {
+    String? played,
     String? emptyMessage,
   }) {
     if (!folderOpen) {
@@ -421,6 +394,7 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
         metrics: widget.metrics,
         favorites: selection.favorites,
         sessionId: sessionId,
+        played: played,
       );
     }
     return TileGrid(
@@ -431,6 +405,7 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
       favorites: selection.favorites,
       sessionId: sessionId,
       emptyMessage: emptyMessage,
+      played: played,
     );
   }
 

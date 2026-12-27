@@ -62,8 +62,8 @@ class SessionExitConfirmDialog extends ConsumerWidget {
       SessionExitReason.updateRestart => 'Close game and restart',
     });
     final confirmIcon = switch (reason) {
-      SessionExitReason.desktopMode => Icons.desktop_windows_rounded,
-      SessionExitReason.updateRestart => Icons.restart_alt_rounded,
+      SessionExitReason.desktopMode => LucideIcons.monitor,
+      SessionExitReason.updateRestart => LucideIcons.rotateCw,
     };
 
     return ModalConfirmDialog<SessionExitChoice>(
@@ -73,7 +73,7 @@ class SessionExitConfirmDialog extends ConsumerWidget {
       message: '${strings.quoted(runningTitle)} $suffix',
       choices: SessionExitChoice.values,
       iconOf: (choice) => switch (choice) {
-        SessionExitChoice.cancel => Icons.undo_rounded,
+        SessionExitChoice.cancel => LucideIcons.rotateCcw,
         SessionExitChoice.closeAndContinue => confirmIcon,
       },
       labelOf: (choice) => switch (choice) {

@@ -4,6 +4,7 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/src/theme/launcher_motion.dart';
 import 'package:launcher_ui/src/theme/launcher_style.dart';
 import 'package:launcher_ui/src/theme/launcher_ui_scope.dart';
+import 'package:launcher_ui/src/theme/lucide_icons.dart';
 import 'package:launcher_ui/src/touch/touch_input.dart';
 import 'package:launcher_ui/src/widgets/content_switcher.dart';
 import 'package:material_ui/material_ui.dart';
@@ -86,7 +87,7 @@ class _Chevron extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = context.style.settings;
     return Icon(
-      left ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+      left ? LucideIcons.chevronLeft : LucideIcons.chevronRight,
       size: settings.valueChevronSize,
       color: settings.valueChevron(lit: lit),
     );
@@ -246,7 +247,7 @@ class ValueStepper extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = context.style;
     final textStyle = style.text.valueEdit;
-    final size = (textStyle.fontSize ?? 20) * 1.3;
+    final size = style.settings.valueChevronSize;
     Widget chevron(IconData icon, NavKey key, {required bool enabled}) =>
         Touchable(
           target: TouchKey(key),
@@ -260,7 +261,7 @@ class ValueStepper extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         ..._illustration(context, level, swatch, previewRatio),
-        chevron(Icons.chevron_left_rounded, NavKey.left, enabled: canDecrease),
+        chevron(LucideIcons.chevronLeft, NavKey.left, enabled: canDecrease),
         ConstrainedBox(
           constraints: BoxConstraints(
             minWidth: style.settings.stepperTextMinWidth,
@@ -284,17 +285,13 @@ class ValueStepper extends StatelessWidget {
                     LauncherUiScope.of(context).feedback?.lastKey == NavKey.left
                     ? -1
                     : 1,
-                from: .2,
+                from: context.motion.switchFromSubtle,
                 child: Text(text, style: textStyle),
               ),
             ],
           ),
         ),
-        chevron(
-          Icons.chevron_right_rounded,
-          NavKey.right,
-          enabled: canIncrease,
-        ),
+        chevron(LucideIcons.chevronRight, NavKey.right, enabled: canIncrease),
       ],
     );
   }

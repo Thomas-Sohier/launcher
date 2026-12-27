@@ -32,18 +32,18 @@ class OwnBatteryIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.style.colors;
     final strings = context.launcher.strings;
-    final color = status.low ? colors.danger : colors.onSurface;
+    final color = status.low ? colors.danger : colors.textSecondary;
     final level = (status.percent * 7 / 100).round().clamp(0, 6);
     final icon = status.charge == BatteryCharge.full
-        ? Icons.battery_full
+        ? LucideIcons.batteryFull
         : const [
-            Icons.battery_0_bar,
-            Icons.battery_1_bar,
-            Icons.battery_2_bar,
-            Icons.battery_3_bar,
-            Icons.battery_4_bar,
-            Icons.battery_5_bar,
-            Icons.battery_6_bar,
+            LucideIcons.battery,
+            LucideIcons.batteryLow,
+            LucideIcons.batteryLow,
+            LucideIcons.batteryMedium,
+            LucideIcons.batteryMedium,
+            LucideIcons.batteryMedium,
+            LucideIcons.batteryFull,
           ][level];
     return Semantics(
       label:
@@ -57,10 +57,15 @@ class OwnBatteryIndicator extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (status.charging)
-            Icon(Icons.bolt, size: size, color: colors.onSurface),
-          Icon(icon, size: size * 1.3, color: color),
+            Icon(LucideIcons.zap, size: size * .8, color: colors.accent),
+          Icon(
+            icon,
+            size: size,
+            color: status.low ? colors.danger : colors.batteryGlyph,
+          ),
+          SizedBox(width: context.style.home.statusInnerGap),
           Text(
-            label ?? '${status.percent}%',
+            label ?? '${status.percent} %',
             style: (textStyle ?? context.style.home.status).copyWith(
               color: color,
             ),
@@ -71,7 +76,9 @@ class OwnBatteryIndicator extends StatelessWidget {
   }
 }
 
-/// All the controllers' batteries, separated by a gap.
+/// All the controllers' batteries in one item: a gamepad, then `82/76 %`. A low
+/// one is red, a charging one has a bolt, one that only knows a level shows its
+/// battery glyph.
 class ControllerBatteriesRow extends StatelessWidget {
   const ControllerBatteriesRow({
     super.key,
@@ -80,18 +87,50 @@ class ControllerBatteriesRow extends StatelessWidget {
   });
 
   final List<ControllerBattery> batteries;
+
+  /// Side of the gamepad glyph.
   final double size;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      for (final (i, battery) in batteries.indexed) ...[
-        if (i > 0) SizedBox(width: size * .6),
-        _ControllerBatteryIndicator(battery: battery, size: size),
-      ],
-    ],
-  );
+  Widget build(BuildContext context) {
+    final colors = context.style.colors;
+    final home = context.style.home;
+    final strings = context.launcher.strings;
+    final text = home.statusMuted;
+    return Semantics(
+      label: [
+        for (final battery in batteries)
+          [
+            battery.name,
+            if (battery.percent case final percent?) '$percent %',
+            if (battery.charging) strings.text('Charging'),
+          ].join(', '),
+      ].join(' · '),
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(LucideIcons.gamepad2, size: size, color: colors.textSecondary),
+          SizedBox(width: home.statusInnerGap),
+          for (final (i, battery) in batteries.indexed) ...[
+            if (i > 0) Text('/', style: text),
+            if (battery.percent case final percent?) ...[
+              if (battery.charging)
+                Icon(LucideIcons.zap, size: size * .8, color: colors.accent),
+              Text(
+                '$percent',
+                style: battery.isLow && !battery.charging
+                    ? text.copyWith(color: colors.danger)
+                    : text,
+              ),
+            ] else
+              ControllerBatteryGlyph(battery: battery, size: size),
+          ],
+          if (batteries.any((b) => b.percent != null)) Text(' %', style: text),
+        ],
+      ),
+    );
+  }
 }
 
 final _leftSidePattern = RegExp(
@@ -110,47 +149,4 @@ String? controllerBatterySide(String name) {
   final hasRight = _rightSidePattern.hasMatch(name);
   if (hasLeft == hasRight) return null;
   return hasLeft ? 'L' : 'R';
-}
-
-/// One wireless controller: a gamepad glyph and its battery.
-class _ControllerBatteryIndicator extends StatelessWidget {
-  const _ControllerBatteryIndicator({
-    required this.battery,
-    required this.size,
-  });
-
-  final ControllerBattery battery;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = context.style;
-    final colors = style.colors;
-    final strings = context.launcher.strings;
-    final percent = battery.percent;
-    final side = controllerBatterySide(battery.name);
-    return Semantics(
-      label: [
-        battery.name,
-        if (percent != null) '$percent %',
-        if (battery.charging) strings.text('Charging'),
-      ].join(', '),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.sports_esports_rounded,
-            size: size * .95,
-            color: colors.onSurface,
-          ),
-          if (side != null) ...[
-            SizedBox(width: size * .12),
-            Text(side, style: style.text.caption.copyWith(color: colors.muted)),
-          ],
-          SizedBox(width: size * .2),
-          ControllerBatteryGlyph(battery: battery, size: size),
-        ],
-      ),
-    );
-  }
 }

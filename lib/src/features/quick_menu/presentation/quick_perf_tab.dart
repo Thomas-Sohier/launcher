@@ -1,17 +1,12 @@
-// Live Performance / Telemetry tab inside the Quick Menu panel (iso-mockup
-// screenshots 07 & 30):
-// - Section header `Live telemetry` with dynamic-accent watts readout.
-// - 2-column CPU (per-core accent mini-histogram) and GPU (accent bar + VRAM)
-//   cards using ConsoleCard.
-// - Optional Memory, Power & Cooling, and Active game cards.
-// Watches `systemMonitorProvider`, so 1-second polling runs ONLY while this tab
-// is visible on screen.
+// Live telemetry of the Performance tab: processor and graphics cards, then
+// what else the machine reports. Nothing it cannot read is shown.
+// Watches `systemMonitorProvider`, so the 1-second polling runs only while this
+// tab is on screen.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/game_usage_provider.dart';
-import 'package:switch_launcher/src/features/quick_menu/presentation/quick_local_controls.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_usage.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
@@ -39,9 +34,7 @@ class QuickPerfTab extends ConsumerWidget {
     final hasBatteryPower = battery?.powerWatts != null;
     final hasAny = telemetry != null || hasBatteryPower || gameUsage != null;
 
-    if (!hasAny) {
-      return const LocalTelemetryFallback();
-    }
+    if (!hasAny) return const SizedBox.shrink();
 
     final hasCpu =
         telemetry?.cpuPercent != null ||
@@ -59,7 +52,7 @@ class QuickPerfTab extends ConsumerWidget {
         : null;
 
     return Padding(
-      padding: modal.perfBodyPadding,
+      padding: EdgeInsets.only(top: modal.quickBlockGap),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -70,67 +63,69 @@ class QuickPerfTab extends ConsumerWidget {
               ),
               if (headerWatts != null) ...[
                 Icon(
-                  Icons.bolt_rounded,
-                  size: surfaces.consoleIconSize,
+                  LucideIcons.activity,
+                  size: modal.perfTelemetryIconSize,
                   color: style.colors.accent,
                 ),
                 SizedBox(width: surfaces.consoleSmallGap),
-                Text(headerWatts, style: style.text.consoleValue),
+                Text(headerWatts, style: style.text.quickReading),
               ],
             ],
           ),
-          SizedBox(height: surfaces.consoleRowGap),
           if (hasCpu || hasGpu) ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (hasCpu)
-                  Expanded(
-                    child: _MetricCard(
-                      title: strings.text('CPU'),
-                      value: _join([
-                        if (telemetry?.cpuPercent case final pct?) '$pct %',
-                        if (telemetry != null &&
-                            telemetry.onlineCoreCount <
-                                telemetry.totalCoreCount)
-                          '${telemetry.onlineCoreCount}/${telemetry.totalCoreCount}',
-                        if (telemetry?.cpuTempC case final temp?) '$temp °C',
-                      ]),
-                      extra:
-                          telemetry != null && telemetry.corePercents.isNotEmpty
-                          ? _CoreBars(cores: telemetry.corePercents)
-                          : null,
-                    ),
-                  ),
-                if (hasCpu && hasGpu) SizedBox(width: surfaces.consoleRowGap),
-                if (hasGpu)
-                  Expanded(
-                    child: _MetricCard(
-                      title: strings.text('GPU'),
-                      value: _join([
-                        if (telemetry?.gpuPercent case final pct?) '$pct %',
-                        if (telemetry?.gpuTempC case final temp?) '$temp °C',
-                      ]),
-                      fraction: telemetry?.gpuPercent == null
-                          ? null
-                          : telemetry!.gpuPercent! / 100.0,
-                      detail:
-                          (telemetry?.vramUsedBytes != null &&
-                              telemetry?.vramTotalBytes != null &&
-                              telemetry!.vramTotalBytes! > 0)
-                          ? '${strings.text('VRAM')} '
-                                '${quickMemory(telemetry.vramUsedBytes!, strings)} / '
-                                '${quickMemory(telemetry.vramTotalBytes!, strings)}'
-                          : null,
-                    ),
-                  ),
-              ],
-            ),
             SizedBox(height: surfaces.consoleRowGap),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (hasCpu)
+                    Expanded(
+                      child: _MetricCard(
+                        title: 'CPU',
+                        value: _join([
+                          if (telemetry?.cpuPercent case final pct?) '$pct %',
+                          if (telemetry != null &&
+                              telemetry.onlineCoreCount <
+                                  telemetry.totalCoreCount)
+                            '${telemetry.onlineCoreCount}/${telemetry.totalCoreCount}',
+                          if (telemetry?.cpuTempC case final temp?) '$temp °C',
+                        ]),
+                        extra:
+                            telemetry != null &&
+                                telemetry.corePercents.isNotEmpty
+                            ? _CoreBars(cores: telemetry.corePercents)
+                            : null,
+                      ),
+                    ),
+                  if (hasCpu && hasGpu) SizedBox(width: surfaces.consoleRowGap),
+                  if (hasGpu)
+                    Expanded(
+                      child: _MetricCard(
+                        title: 'GPU',
+                        value: _join([
+                          if (telemetry?.gpuPercent case final pct?) '$pct %',
+                          if (telemetry?.gpuTempC case final temp?) '$temp °C',
+                        ]),
+                        fraction: telemetry?.gpuPercent == null
+                            ? null
+                            : telemetry!.gpuPercent! / 100.0,
+                        detail:
+                            (telemetry?.vramUsedBytes != null &&
+                                telemetry?.vramTotalBytes != null &&
+                                telemetry!.vramTotalBytes! > 0)
+                            ? '${strings.text('VRAM')} '
+                                  '${quickMemoryOf(telemetry.vramUsedBytes!, telemetry.vramTotalBytes!, strings)}'
+                            : null,
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ],
           if (telemetry?.ramUsedBytes != null &&
               telemetry?.ramTotalBytes != null &&
               telemetry!.ramTotalBytes! > 0) ...[
+            SizedBox(height: surfaces.consoleRowGap),
             _MetricCard(
               title: strings.text('Memory'),
               value:
@@ -139,16 +134,15 @@ class QuickPerfTab extends ConsumerWidget {
               fraction: (telemetry.ramUsedBytes! / telemetry.ramTotalBytes!)
                   .clamp(0.0, 1.0),
             ),
-            SizedBox(height: surfaces.consoleRowGap),
           ],
-          if (telemetry?.apuPowerWatts != null ||
-              hasBatteryPower ||
+          // The first of the two powers is next to the title.
+          if ((telemetry?.apuPowerWatts != null && hasBatteryPower) ||
               telemetry?.fanRpm != null) ...[
+            SizedBox(height: surfaces.consoleRowGap),
             _PowerCoolingCard(
-              apuWatts: telemetry?.apuPowerWatts == null
-                  ? null
-                  : watts(telemetry!.apuPowerWatts!),
-              batteryWatts: battery?.powerWatts == null
+              batteryWatts:
+                  battery?.powerWatts == null ||
+                      telemetry?.apuPowerWatts == null
                   ? null
                   : '${battery!.charging ? '+' : ''}'
                         '${watts(battery.powerWatts!)}',
@@ -157,14 +151,19 @@ class QuickPerfTab extends ConsumerWidget {
                   : '${telemetry!.fanRpm} RPM',
               strings: strings,
             ),
-            SizedBox(height: surfaces.consoleRowGap),
           ],
           if (gameUsage != null) ...[
-            ConsoleCard(
+            SizedBox(height: surfaces.consoleRowGap),
+            Container(
+              padding: modal.perfCardPadding,
+              decoration: surfaces.quickRecessedCard,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ConsoleSectionLabel(strings.text('Active game')),
+                  Text(
+                    strings.text('Active game'),
+                    style: style.text.quickCardTitle,
+                  ),
                   SizedBox(height: surfaces.consoleSmallGap),
                   const QuickGameUsage(),
                 ],
@@ -198,7 +197,9 @@ class _MetricCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = context.style;
     final surfaces = style.surfaces;
-    return ConsoleCard(
+    return Container(
+      padding: style.modal.perfCardPadding,
+      decoration: surfaces.quickRecessedCard,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -210,10 +211,15 @@ class _MetricCard extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: style.text.consoleRowLabel,
+                  style: style.text.quickCardTitle,
                 ),
               ),
-              Text(value, style: style.text.consoleValue),
+              Text(
+                value,
+                style: style.text.quickReading.copyWith(
+                  color: style.colors.rowLabel,
+                ),
+              ),
             ],
           ),
           if (fraction != null) ...[
@@ -229,8 +235,8 @@ class _MetricCard extends StatelessWidget {
             ),
           ],
           if (detail != null) ...[
-            SizedBox(height: surfaces.consoleSmallGap),
-            Text(detail!, style: style.text.consoleSubtitleMono),
+            SizedBox(height: style.modal.perfLineGap),
+            Text(detail!, style: style.text.quickReadingSmall),
           ],
           if (extra != null) ...[
             SizedBox(height: surfaces.consoleRowGap),
@@ -260,20 +266,16 @@ class _CoreBars extends StatelessWidget {
           for (var i = 0; i < cores.length; i++) ...[
             if (i > 0) SizedBox(width: modal.perfCoreBarGap),
             Expanded(
+              // A core put to sleep leaves its place empty.
               child: switch (cores[i]) {
-                final int pct => Container(
-                  height: modal.perfCoreBarHeight,
+                null => const SizedBox.shrink(),
+                final int percent => FractionallySizedBox(
                   alignment: Alignment.bottomCenter,
-                  decoration: surfaces.consoleSegmentedTrack,
-                  child: FractionallySizedBox(
-                    heightFactor: (pct / 100.0).clamp(0.06, 1.0),
-                    widthFactor: 1.0,
-                    child: DecoratedBox(decoration: surfaces.consoleSliderFill),
+                  heightFactor: (percent / 100).clamp(0.06, 1.0),
+                  child: Opacity(
+                    opacity: modal.perfCoreBarOpacity,
+                    child: DecoratedBox(decoration: surfaces.perfCoreBar),
                   ),
-                ),
-                null => DecoratedBox(
-                  decoration: surfaces.consoleSegmentedTrack,
-                  child: SizedBox(height: modal.perfCoreBarHeight * 0.2),
                 ),
               },
             ),
@@ -286,13 +288,11 @@ class _CoreBars extends StatelessWidget {
 
 class _PowerCoolingCard extends StatelessWidget {
   const _PowerCoolingCard({
-    required this.apuWatts,
     required this.batteryWatts,
     required this.fanRpm,
     required this.strings,
   });
 
-  final String? apuWatts;
   final String? batteryWatts;
   final String? fanRpm;
   final AppStrings strings;
@@ -301,14 +301,17 @@ class _PowerCoolingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = context.style;
     final surfaces = style.surfaces;
-    return ConsoleCard(
+    return Container(
+      padding: style.modal.perfCardPadding,
+      decoration: surfaces.quickRecessedCard,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ConsoleSectionLabel(strings.text('Power & Cooling')),
+          Text(
+            strings.text('Power & Cooling'),
+            style: style.text.quickCardTitle,
+          ),
           SizedBox(height: surfaces.consoleSmallGap),
-          if (apuWatts != null)
-            _StatLine(label: strings.text('APU power'), value: apuWatts!),
           if (batteryWatts != null)
             _StatLine(
               label: strings.text('Battery power'),
@@ -336,7 +339,7 @@ class _StatLine extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(label, style: style.text.consoleRowDescription)),
-          Text(value, style: style.text.consoleValue),
+          Text(value, style: style.text.quickReading),
         ],
       ),
     );

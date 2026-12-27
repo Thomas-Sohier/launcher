@@ -8,6 +8,7 @@ import 'package:switch_launcher/src/app/routes/route_containers.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
+import 'package:switch_launcher/src/features/home/presentation/widgets/status_bar.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
@@ -35,7 +36,7 @@ class _Controllers extends ControllerBatteriesNotifier {
   void set(List<ControllerBattery> next) => state = next;
 }
 
-const _slots = {'_NetworkSlot', '_OwnBatterySlot', '_ControllerBatteriesSlot'};
+const _slots = {'ActiveNetwork', '_OwnBatterySlot', '_ControllerBatteriesSlot'};
 const _watched = {..._slots, '_MinuteTicker', '_UserAvatar', 'StatusBar'};
 
 void main() {
@@ -89,7 +90,7 @@ void main() {
     );
     expect(
       await rebuiltBy(() => network.set(const NetworkWireless(signal: 40))),
-      ['_NetworkSlot'],
+      ['ActiveNetwork'],
     );
     expect(
       await rebuiltBy(
@@ -108,7 +109,15 @@ void main() {
     final battery = _Battery();
     final container = ProviderContainer(
       overrides: [
-        settingsProvider.overrideWithValue(const Settings()),
+        settingsProvider.overrideWithValue(
+          const Settings(
+            statusBar: StatusBarSettings(
+              showClock: false,
+              showNetwork: false,
+              showControllerBattery: false,
+            ),
+          ),
+        ),
         sectionsProvider.overrideWithValue(const []),
         batteryStatusProvider.overrideWith(() => battery),
         assetsRootProvider.overrideWithValue('/unused'),
@@ -129,10 +138,16 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('80%'), findsOneWidget);
+    expect(find.text('80 %'), findsOneWidget);
+    final capsule = find.descendant(
+      of: find.byType(StatusBar),
+      matching: find.byType(FittedBox),
+    );
+    expect(tester.getSize(capsule).isEmpty, isFalse);
     battery.set(null);
     await tester.pump();
-    expect(find.text('80%'), findsNothing);
+    expect(find.text('80 %'), findsNothing);
+    expect(tester.getSize(capsule), Size.zero);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/main.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
@@ -127,10 +128,9 @@ Finder _tile(int i) => find.byWidgetPredicate(
   (w) => w is CatalogTile && w.entry.title == 'App $i',
 );
 
-/// Width on screen of each home tile over the width it is laid out at.
-List<double> _tileScales(WidgetTester tester) => [
-  for (var i = 0; i < 4; i++)
-    tester.getRect(_tile(i)).width / tester.getSize(_tile(i)).width,
+/// Vertical position on screen of each home tile.
+List<double> _tileTops(WidgetTester tester) => [
+  for (var i = 0; i < 4; i++) tester.getRect(_tile(i)).top,
 ];
 
 bool _animates(WidgetTester tester, Type type) =>
@@ -160,7 +160,7 @@ void main() {
       ..openSettings();
     final category = kSettingsSchema.indexWhere((c) => c.title == 'Appearance');
     final row = kSettingsSchema[category].rows.indexWhere(
-      (r) => r.label == 'Animations',
+      (r) => r.label == 'Interface animations',
     );
     final nav = container.read(settingsNavProvider.notifier)
       ..selectCategory(category)
@@ -211,9 +211,14 @@ void main() {
   group('animations off: one frame gives the end state', () {
     testWidgets('home cursor', (tester) async {
       final container = await _app(tester, animations: false);
+      final restTop = _tileTops(tester)[1];
       container.read(shellControllerProvider.notifier).navigate(NavKey.right);
       await tester.pump();
-      expect(_tileScales(tester), [1, closeTo(1.04, 1e-9), 1, 1]);
+      final tops = _tileTops(tester);
+      expect(tops[1], lessThan(restTop));
+      for (final i in [0, 2, 3]) {
+        expect(tops[i], closeTo(restTop, 1e-9), reason: 'tile $i');
+      }
       expect(tester.binding.hasScheduledFrame, isFalse);
     });
 
@@ -313,6 +318,7 @@ void main() {
       tester,
     ) async {
       final container = await _app(tester, animations: true);
+      final restTop = _tileTops(tester)[2];
       final shell = container.read(shellControllerProvider.notifier);
       // Faster than the lift: every move interrupts the one before.
       for (final key in [
@@ -326,10 +332,10 @@ void main() {
       }
       await tester.pumpAndSettle();
       expect(container.read(focusProvider).tileIndex, 2);
-      final scales = _tileScales(tester);
-      expect(scales[2], closeTo(1.04, 1e-9));
+      final tops = _tileTops(tester);
+      expect(tops[2], lessThan(restTop));
       for (final i in [0, 1, 3]) {
-        expect(scales[i], closeTo(1, 1e-9), reason: 'tile $i');
+        expect(tops[i], closeTo(restTop, 1e-9), reason: 'tile $i');
       }
     });
 
@@ -341,12 +347,13 @@ void main() {
         ..navigate(NavKey.down)
         ..navigate(NavKey.right)
         ..navigate(NavKey.right)
+        ..navigate(NavKey.right)
         ..navigate(NavKey.right);
       await tester.pumpAndSettle();
       // The dock ends on Power: A opens its menu over the pressed button.
       final icon = find.descendant(
         of: find.byType(Dock),
-        matching: find.byIcon(Icons.power_settings_new_rounded),
+        matching: find.byIcon(LucideIcons.power),
       );
       final lifted = tester.getRect(icon).width;
       shell.navigate(NavKey.a);

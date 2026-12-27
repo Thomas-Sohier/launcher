@@ -1,24 +1,22 @@
 // Layer 5 — responsive geometry of the home screen.
 //
-// Proportions follow the console home menu, expressed at a 1080p reference
-// and scaled with the usable height: status bar · selected title · one row of
-// square tiles anchored on the left · round dock buttons · footer hints.
+// Every dimension is read on the 1280x720 mock-up and multiplied by one pixel
+// of it at this screen's unit (`mockupPixel * screenUnit`), so 16:9 and 16:10
+// keep the same proportions: top bar · title band · one row of tiles from
+// margin to margin · round dock buttons · footer hints.
 
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
+import 'package:launcher_ui/launcher_ui.dart' show mockupPixel, screenUnit;
 
 // --- Domain Model -----------------------------------------------------------
 
 @immutable
 class ResponsiveMetrics {
-  // Constantes de design console (§5.3)
-  static const double _defaultOverscan =
-      0.05; // 5% de safe area TV (54px en 1080p)
+  static const double _defaultOverscan = 0.05;
   static const double _defaultTileAspectRatio = 1; // Jaquettes carrées
   static const double _defaultCornerRadius = 0.012;
-  // Minimum rounded-xl corner radius matching the console cover aesthetic.
-  static const double _consoleCornerRadius = 0.042;
 
   const ResponsiveMetrics._({
     required this.screen,
@@ -34,6 +32,8 @@ class ResponsiveMetrics {
     required this.tileGap,
     required this.tileRadius,
     required this.rowStart,
+    required this.rowColumns,
+    required this.footerInset,
     required this.gridColumns,
     required this.gridTileWidth,
     required this.gridTileHeight,
@@ -45,6 +45,7 @@ class ResponsiveMetrics {
     required this.gridRowInset,
     required this.dockButtonSize,
     required this.dockGap,
+    required this.dockTopGap,
     required this.centerHeight,
   });
 
@@ -52,7 +53,13 @@ class ResponsiveMetrics {
 
   /// Responsive unit: 1.0 at the 1080p reference.
   final double scale;
+
+  /// Side margin of the top bar, from `overscan_safe_area_fraction`: the
+  /// mock-up's 28 px at the default 5 %.
   final double safeInset;
+
+  /// Side margin of the footer.
+  final double footerInset;
   final double statusBarHeight;
   final double avatarSize;
 
@@ -62,6 +69,8 @@ class ResponsiveMetrics {
 
   /// Divider + controller hints, reaching the bottom edge of the screen.
   final double footerHeight;
+
+  /// The stage between the top bar and the footer.
   final double centerHeight;
 
   /// Tile width (equal to [tileHeight] for the default square artwork).
@@ -70,9 +79,12 @@ class ResponsiveMetrics {
   final double tileGap;
   final double tileRadius;
 
-  /// Distance from the left edge to the first tile, kept on the right too:
-  /// equal to [safeInset] so cards line up with the bars above and below.
+  /// Distance from the left edge to the first tile, kept on the right too.
   final double rowStart;
+
+  /// Tiles the home row shows between its margins: `grid_columns` held between
+  /// 3 and 5 on a 16:9 or 16:10 screen, more on a wider one.
+  final int rowColumns;
 
   /// Open-folder grid: [gridColumns] columns (`grid_columns`) between the
   /// row's margins, in the centre band plus the dock's place (the dock is
@@ -111,6 +123,9 @@ class ResponsiveMetrics {
   final double dockButtonSize;
   final double dockGap;
 
+  /// Space between the row and the dock.
+  final double dockTopGap;
+
   /// Number of tiles fully visible before the row scrolls.
   int get visibleTiles => math.max(
     1,
@@ -118,23 +133,26 @@ class ResponsiveMetrics {
         .floor(),
   );
 
-  // --- Constantes de référence 1080p -----------------------------------------
-  static const double _refUsableH = 1080 - 2 * 54; // 972
-  static const double _refStatusBar = 72;
-  static const double _refAvatar = 48;
-  // Two lines of the selected title plus [_refTitleGap].
-  static const double _refTitleBand = 76;
-  static const double _refTitleGap = 16;
-  static const double _refTile = 340;
-  static const double _refDock = 128;
-  static const double _refDockButton = 74;
-  static const double _refDockGap = 20;
-  static const double _refFooter = 64;
-  // Below the row, so the focus frame never touches the dock when a large
-  // interface size leaves the tiles no slack.
-  static const double _refRowClearance = 28;
-  static const double _tileGapFraction = 0.0625;
-  static const double _maxTileWidthFraction = 0.62;
+  // --- Pixels de la maquette 1280x720 ---------------------------------------
+  static const double _pxStatusBar = 56;
+  static const double _pxAvatar = 36;
+  static const double _pxSafeInset = 28;
+  static const double _pxFooterInset = 24;
+  static const double _pxRowStart = 32;
+  // One line of the title (33) and the gap under it.
+  static const double _pxTitleLine = 33;
+  static const double _pxTitleGap = 16;
+  static const double _pxTileGap = 16;
+  static const double _pxTileRadius = 12;
+  static const double _pxDockTop = 28;
+  static const double _pxDockButton = 44;
+  static const double _pxDockGap = 12;
+  static const double _pxFooter = 40;
+  // Kept free around the stage: the name hanging under the focused dock button
+  // and the focus frame above the title.
+  static const double _pxStageClearance = 40;
+  static const int _minRowColumns = 3;
+  static const int _maxRowColumns = 5;
   // Smallest scale a grid tile accepts to fit one more row.
   static const double _minGridShrink = 0.85;
 
@@ -144,56 +162,63 @@ class ResponsiveMetrics {
     double tileAspectRatio = _defaultTileAspectRatio,
     double cornerRadiusFraction = _defaultCornerRadius,
     double uiScale = 1.0,
-    int gridColumns = 5,
+    int gridColumns = 4,
   }) {
     final w = size.width;
     final h = size.height;
 
-    final safeInset = (math.min(w, h) * overscanFraction)
+    final scale = screenUnit(size, uiScale);
+    final px = mockupPixel * scale;
+
+    final safeInset = (_pxSafeInset * px * overscanFraction / _defaultOverscan)
         .clamp(8.0, 96.0)
         .toDouble();
-    final usableH = h - 2 * safeInset;
-    final scale = (usableH / _refUsableH * uiScale).clamp(0.5, 3.0).toDouble();
+    final marginScale = safeInset / _pxSafeInset;
+    final statusBarHeight = _pxStatusBar * px;
+    final titleBandHeight = (_pxTitleLine + _pxTitleGap) * px;
+    final dockHeight = _pxDockButton * px;
+    final footerHeight = _pxFooter * px;
+    final centerHeight = math.max(0.0, h - statusBarHeight - footerHeight);
 
-    final statusBarHeight = _refStatusBar * scale;
-    final titleBandHeight = _refTitleBand * scale;
-    final dockHeight = _refDock * scale;
-    final footerHeight = _refFooter * scale;
-    final centerHeight = math.max(
+    // The row runs from margin to margin. The mock-up's column count is that of
+    // a 16:9 screen; a wider one shows more tiles of about the same size.
+    final rowStart = _pxRowStart * marginScale;
+    final tileGap = _pxTileGap * px;
+    final rowWidth = math.max(0.0, w - 2 * rowStart);
+    final columns = math.max(1, gridColumns);
+    final wanted = columns.clamp(_minRowColumns, _maxRowColumns);
+    double widthFor(int count, double room) =>
+        math.max(0.0, (room - tileGap * (count - 1)) / count);
+    final reference = widthFor(
+      wanted,
+      math.max(0.0, math.min(w, h * 16 / 9) - 2 * rowStart),
+    );
+    final rowColumns = math.max(
+      wanted,
+      ((rowWidth + tileGap) / (reference + tileGap) + 1e-6).floor(),
+    );
+    var tileWidth = widthFor(rowColumns, rowWidth);
+    var tileHeight = tileWidth / tileAspectRatio;
+    final tileRoom = math.max(
       0.0,
-      h - safeInset - statusBarHeight - dockHeight - footerHeight,
+      centerHeight -
+          titleBandHeight -
+          (_pxDockTop + _pxStageClearance) * px -
+          dockHeight,
     );
-
-    // The tile is sized from the height so every resolution keeps the same
-    // rhythm; very narrow screens shrink it to leave room for a neighbour.
-    var tileHeight = math.min(
-      _refTile * scale,
-      centerHeight - titleBandHeight - _refRowClearance * scale,
-    );
-    tileHeight = math.max(tileHeight, 0.0);
-    var tileWidth = tileHeight * tileAspectRatio;
-    final maxTileWidth = (w - 2 * safeInset) * _maxTileWidthFraction;
-    if (tileWidth > maxTileWidth) {
-      tileWidth = maxTileWidth;
-      tileHeight = tileWidth / tileAspectRatio;
+    if (tileHeight > tileRoom) {
+      tileHeight = tileRoom;
+      tileWidth = tileHeight * tileAspectRatio;
     }
 
-    // The grid spreads [gridColumns] tiles between the row's margins, in the
-    // centre band plus the dock's place; the inset keeps the focus frame off
-    // the clip edge.
-    // Flush with the status bar and footer content (same inset).
-    final rowStart = safeInset;
-    final columns = math.max(1, gridColumns);
-    final gridGap = tileHeight * _tileGapFraction;
+    // The grid spreads [gridColumns] tiles between the row's margins, over the
+    // whole stage; the inset keeps the focus frame off the clip edge.
+    final gridGap = tileGap;
     final gridRowInset = gridGap * .5;
-    final gridAvailable = math.max(0.0, w - 2 * rowStart);
+    final gridAvailable = rowWidth;
     final gridRoom = math.max(
       0.0,
-      centerHeight +
-          dockHeight -
-          titleBandHeight -
-          2 * gridRowInset -
-          _refRowClearance * scale,
+      centerHeight - titleBandHeight - 2 * gridRowInset - gridGap,
     );
     var gridTileWidth = math.max(
       0.0,
@@ -232,28 +257,33 @@ class ResponsiveMetrics {
       scale: scale,
       safeInset: safeInset,
       statusBarHeight: statusBarHeight,
-      avatarSize: _refAvatar * scale,
+      avatarSize: _pxAvatar * px,
       titleBandHeight: titleBandHeight,
       dockHeight: dockHeight,
       footerHeight: footerHeight,
       centerHeight: centerHeight,
       tileSize: tileWidth,
       tileHeight: tileHeight,
-      tileGap: tileHeight * _tileGapFraction,
-      tileRadius:
-          tileHeight * math.max(cornerRadiusFraction, _consoleCornerRadius),
+      tileGap: tileGap,
+      tileRadius: math.max(
+        _pxTileRadius * px,
+        tileHeight * cornerRadiusFraction,
+      ),
       rowStart: rowStart,
+      rowColumns: rowColumns,
+      footerInset: _pxFooterInset * marginScale,
       gridColumns: columns,
       gridTileWidth: gridTileWidth,
       gridTileHeight: gridTileHeight,
       gridStart: rowStart + (gridAvailable - gridWidth) / 2,
       gridColumnGap: gridColumnGap,
       gridVisibleRows: gridVisibleRows,
-      titleGap: _refTitleGap * scale,
+      titleGap: _pxTitleGap * px,
       gridGap: gridGap,
       gridRowInset: gridRowInset,
-      dockButtonSize: _refDockButton * scale,
-      dockGap: _refDockGap * scale,
+      dockButtonSize: _pxDockButton * px,
+      dockGap: _pxDockGap * px,
+      dockTopGap: _pxDockTop * px,
     );
   }
 

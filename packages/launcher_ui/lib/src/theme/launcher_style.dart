@@ -10,7 +10,8 @@
 // Where things live:
 //   colors      launcher_colors.dart   palette, by role (ThemeExtension)
 //   text        launcher_text.dart     named text roles
-//   space/radii launcher_radii.dart  shared spacing and corner radii
+//   space       launcher_space.dart    shared spacing scale
+//   radii       launcher_radii.dart    shared corner radii
 //   surfaces    launcher_surfaces.dart panel, card, rows, pills, shadows
 //   focus       launcher_focus.dart    the pulsing selection frame
 //   motion      launcher_motion.dart   durations and curves (context.motion)
@@ -19,15 +20,20 @@
 //   home        home_style.dart        home screen, dock, tiles
 //   launch      launch_style.dart      full-screen launch screen
 //   controllers controllers_style.dart Controllers screen
+//   gameConfig  game_config_style.dart Game configuration
+//   connections connections_style.dart Settings › Connections and System
 //   keyboard    keyboard_style.dart    virtual keyboard
 
+import 'package:launcher_ui/src/theme/connections_style.dart';
 import 'package:launcher_ui/src/theme/controllers_style.dart';
+import 'package:launcher_ui/src/theme/game_config_style.dart';
 import 'package:launcher_ui/src/theme/home_style.dart';
 import 'package:launcher_ui/src/theme/keyboard_style.dart';
 import 'package:launcher_ui/src/theme/launch_style.dart';
 import 'package:launcher_ui/src/theme/launcher_colors.dart';
 import 'package:launcher_ui/src/theme/launcher_focus.dart';
 import 'package:launcher_ui/src/theme/launcher_radii.dart';
+import 'package:launcher_ui/src/theme/launcher_space.dart';
 import 'package:launcher_ui/src/theme/launcher_surfaces.dart';
 import 'package:launcher_ui/src/theme/launcher_text.dart';
 import 'package:launcher_ui/src/theme/launcher_theme.dart';
@@ -53,14 +59,38 @@ class LauncherStyle {
   LauncherColors get colors => theme.colors;
 
   late final LauncherText text = LauncherText(unit, colors, material.textTheme);
+  late final LauncherSpace space = LauncherSpace(unit);
   late final LauncherRadii radii = LauncherRadii(unit);
-  late final LauncherSurfaces surfaces = LauncherSurfaces(unit, colors);
+  late final LauncherSurfaces surfaces = LauncherSurfaces(unit, colors, radii);
   late final LauncherFocusStyle focus = LauncherFocusStyle(unit, colors);
-  late final SettingsStyle settings = SettingsStyle(unit, colors);
-  late final ModalStyle modal = ModalStyle(unit, colors);
-  late final HomeStyle home = HomeStyle(unit, colors);
+  late final SettingsStyle settings = SettingsStyle(
+    unit,
+    colors,
+    radii,
+    surfaces,
+  );
+  late final GameConfigStyle gameConfig = GameConfigStyle(
+    unit,
+    colors,
+    text,
+    surfaces,
+    radii,
+  );
+  late final ConnectionsStyle connections = ConnectionsStyle(
+    unit,
+    colors,
+    text,
+    surfaces,
+    radii,
+  );
+  late final ModalStyle modal = ModalStyle(unit, colors, radii, surfaces);
+  late final HomeStyle home = HomeStyle(unit, colors, radii, surfaces);
   late final LaunchStyle launch = LaunchStyle(unit, colors);
-  late final ControllersStyle controllers = ControllersStyle(unit, colors);
+  late final ControllersStyle controllers = ControllersStyle(
+    unit,
+    colors,
+    radii,
+  );
   late final KeyboardStyle keyboard = KeyboardStyle(unit, colors);
 
   @override
@@ -117,12 +147,11 @@ class LauncherStyleScope extends StatelessWidget {
     return switch (_kind) {
       _UnitKind.explicit => inherit(unit),
       _UnitKind.modal => inherit(
-        ModalStyle.unitFor(MediaQuery.sizeOf(context).height, scope.uiScale),
+        screenUnit(MediaQuery.sizeOf(context), scope.uiScale),
       ),
       _UnitKind.settings => LayoutBuilder(
-        builder: (context, constraints) => inherit(
-          SettingsStyle.unitFor(constraints.maxHeight, scope.uiScale),
-        ),
+        builder: (context, constraints) =>
+            inherit(screenUnit(constraints.biggest, scope.uiScale)),
       ),
     };
   }

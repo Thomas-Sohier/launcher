@@ -78,10 +78,15 @@ void main() {
   }
 
   List<String> highlighted(WidgetTester tester) => [
-    for (final item in tester.widgetList<ModalMenuItem>(
-      find.byType(ModalMenuItem),
+    for (final item in tester.widgetList(
+      find.byWidgetPredicate(
+        (w) => w is ModalMenuItem || w is ConsoleActionRow,
+      ),
     ))
-      if (item.highlighted) item.label,
+      if (item
+          case ModalMenuItem(highlighted: true, :final label) ||
+              ConsoleActionRow(focused: true, :final label))
+        label,
   ];
 
   Future<void> expectRowsOnly(
@@ -96,7 +101,7 @@ void main() {
     final rebuilt = await rebuiltBy(tester, move);
     expect(rebuilt, isNot(contains(ModalPanel)));
     expect(rebuilt, isNot(contains(ModalHeader)));
-    expect(rebuilt, contains(ModalMenuItem));
+    expect(rebuilt.intersection({ModalMenuItem, ConsoleActionRow}), isNotEmpty);
     expect(highlighted(tester), [to]);
   }
 
@@ -144,8 +149,8 @@ void main() {
       const OptionsMenu(),
       open: state,
       moved: state.moved(1),
-      from: 'Configure',
-      to: 'Informations',
+      from: 'Play',
+      to: 'Game profile (performance & graphics)',
     );
   });
 

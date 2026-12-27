@@ -355,7 +355,7 @@ favorite_entries = ["local:two", "other:host:3"]
     });
   });
 
-  testWidgets('a pinned tile wears a star, an unpinned one does not', (
+  testWidgets('the title band says a pinned tile is a favourite', (
     tester,
   ) async {
     tester.view
@@ -375,37 +375,32 @@ favorite_entries = ["local:two", "other:host:3"]
         exec: 'two',
       ).toCatalogApplication(),
     ];
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: LauncherScope(
-            theme: LauncherTheme(accent: Colors.cyan),
-            strings: const AppStrings('en'),
-            assetsRoot: '/unused',
-            child: LauncherStyleScope(
-              unit: ResponsiveMetrics.of(const Size(1920, 1080)).scale,
-              child: TileRow(
-                entries: entries,
-                selectedIndex: 1,
-                metrics: ResponsiveMetrics.of(const Size(1920, 1080)),
-                focused: true,
-                favorites: const {'local:one'},
-              ),
+    Widget row(int selected) => MaterialApp(
+      home: Scaffold(
+        body: LauncherScope(
+          theme: LauncherTheme(accent: Colors.cyan),
+          strings: const AppStrings('en'),
+          assetsRoot: '/unused',
+          child: LauncherStyleScope(
+            unit: ResponsiveMetrics.of(const Size(1920, 1080)).scale,
+            child: TileRow(
+              entries: entries,
+              selectedIndex: selected,
+              metrics: ResponsiveMetrics.of(const Size(1920, 1080)),
+              focused: true,
+              favorites: const {'local:one'},
             ),
           ),
         ),
       ),
     );
+    await tester.pumpWidget(row(1));
 
-    final pinned = find.byKey(const ValueKey('local:one'));
-    final plain = find.byKey(const ValueKey('local:two'));
-    expect(
-      find.descendant(of: pinned, matching: find.byIcon(Icons.star_rounded)),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: plain, matching: find.byIcon(Icons.star_rounded)),
-      findsNothing,
-    );
+    // Nothing sits on the covers: the band speaks for the selected tile.
+    expect(find.byIcon(Icons.star_rounded), findsNothing);
+    await tester.pumpWidget(row(0));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+    expect(find.text('Favorite'), findsOneWidget);
   });
 }

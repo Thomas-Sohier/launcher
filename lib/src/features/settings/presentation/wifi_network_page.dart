@@ -1,18 +1,18 @@
-// Settings › Connections › Wi-Fi networks › a saved network:
-// Breadcrumb, network summary, band segmented control, BSSID pinning with
-// collapsible MT7922 / Moonlight help box, 2-column link telemetry table, and
-// maintenance actions.
+// Settings › Connections › a saved network: its link, the band and access point
+// it keeps to, the readings of the link, then how to join or forget it. One
+// row per [WifiPageItem], in the same order.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/domain/connection_link.dart';
-import 'package:switch_launcher/src/features/network/models/wifi_details.dart';
 import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
-import 'package:switch_launcher/src/features/settings/application/connection_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/settings/models/wifi_band_state.dart';
+import 'package:switch_launcher/src/features/settings/presentation/connection_widgets.dart';
+import 'package:switch_launcher/src/features/settings/presentation/settings_frame.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_sections.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
@@ -40,11 +40,6 @@ class _WifiNetworkPageState extends ConsumerState<WifiNetworkPage> {
   final Map<WifiPageItem, GlobalKey> _itemKeys = {
     for (final item in WifiPageItem.values) item: GlobalKey(),
   };
-
-  bool _showPinHelp = true;
-  bool _autoConnect = true;
-
-  bool get _isPreview => widget.fixedPage != null || widget.fixedNav != null;
 
   @override
   void initState() {
@@ -90,9 +85,7 @@ class _WifiNetworkPageState extends ConsumerState<WifiNetworkPage> {
     final motion = animate
         ? context.motion
         : const LauncherMotion(enabled: false);
-    if (item == null ||
-        item == WifiPageItem.link ||
-        item == WifiPageItem.band) {
+    if (item == null || rowIndex <= 1) {
       _scrollController.scrollTo(0, motion: motion);
       return;
     }
@@ -100,7 +93,7 @@ class _WifiNetworkPageState extends ConsumerState<WifiNetworkPage> {
     if (target == null) return;
     Scrollable.ensureVisible(
       target,
-      alignment: item == WifiPageItem.hardwareAddress ? .55 : .35,
+      alignment: .35,
       duration: motion.medium,
       curve: motion.standard,
     );
@@ -114,11 +107,6 @@ class _WifiNetworkPageState extends ConsumerState<WifiNetworkPage> {
 
   @override
   Widget build(BuildContext context) {
-    final style = context.style;
-    final colors = style.colors;
-    final surfaces = style.surfaces;
-    final strings = context.launcher.strings;
-
     if (widget.fixedPage == null) {
       ref.watch(wifiPageCursorProvider(widget.ssid));
     }
@@ -126,631 +114,449 @@ class _WifiNetworkPageState extends ConsumerState<WifiNetworkPage> {
         widget.fixedPage ?? ref.watch(wifiPageProvider(widget.ssid));
     // Forgotten or out of range: the navigation is on its way back.
     if (page == null) return const SizedBox.shrink();
-
     final rowIndex =
         widget.fixedNav?.rowIndex ??
         ref.watch(settingsNavProvider.select((n) => n.rowIndex));
-    final items = page.items;
-    final selectedItem = rowIndex == null
-        ? null
-        : items.elementAtOrNull(rowIndex);
 
+    final surfaces = context.style.surfaces;
+    final style = context.style.connections;
+    final strings = context.launcher.strings;
     final network = page.network;
-    final details = page.details;
-    final isConnected = network.link == ConnectionLink.connected;
+    final items = page.items;
+    final sectionGap = SizedBox(height: surfaces.consoleSectionGap);
+    final rowGap = SizedBox(height: surfaces.consoleRowGap);
+    final controlGap = SizedBox(height: style.controlGap);
+    final divider = [sectionGap, const Rule(), sectionGap];
 
-    int indexOf(WifiPageItem item) => items.indexOf(item);
-
-    final activeBand =
-        details.band ??
-        (network.band != WifiBand.automatic ? network.band : null);
-    final bandLabel = activeBand != null
-        ? strings.text(activeBand.label)
-        : strings.text(network.band.label);
-    final summaryParts = <String>[
-      bandLabel,
-      if (details.speedMbps case final speed?)
-        if (strings.isFrench) '$speed Mbit/s' else '$speed Mbps',
-      strings.text(network.stays ? 'Pinned AP' : 'Auto roaming'),
-    ];
-
-    final bandOptions = [
-      for (final choice in network.bandChoices)
-        ConsoleSegmentedOption<WifiBand>(
-          value: choice,
-          label: choice == WifiBand.automatic
-              ? 'Auto'
-              : strings.text(choice.label),
+    Widget row(WifiPageItem item, Widget Function({bool focused}) builder) {
+      final index = items.indexOf(item);
+      return KeyedSubtree(
+        key: _itemKeys[item],
+        child: Touchable(
+          target: TouchItem(TouchArea.settingsRow, index),
+          child: builder(focused: rowIndex == index),
         ),
-    ];
+      );
+    }
 
-    final telemetryRows = _buildTelemetryRows(page, strings);
-
-    return Scrollbar(
+    final readings = items.where((item) => item.isReading).toList();
+    final unavailable = page.unavailable(WifiPageItem.reconnect);
+    return LauncherScrollbar(
       controller: _scrollController,
       child: SingleChildScrollView(
         key: PageStorageKey('settings-wifi-${widget.ssid}'),
         controller: _scrollController,
-        padding: style.settings.contentPadding,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ConsoleCategoryHeading(
-              icon: Icons.wifi_rounded,
-              title: strings.text('Connections'),
-              subtitle: settingsCategorySubtitle('Connections'),
-            ),
-
-            // --- Breadcrumb + live connection status ---
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Touchable(
-                        target: const TouchKey(NavKey.b),
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: _isPreview
-                              ? null
-                              : () => ref
-                                    .read(settingsNavProvider.notifier)
-                                    .closeSubPage(),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.arrow_back_rounded,
-                                size: surfaces.consoleIconSize * .78,
-                                color: colors.textSecondary,
-                              ),
-                              SizedBox(width: surfaces.consoleSmallGap),
-                              Text(
-                                strings.text('Connections'),
-                                style: style.text.consoleRowDescription
-                                    .copyWith(color: colors.textSecondary),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      SizedBox(width: surfaces.consoleInlineGap),
-                      Text(
-                        '/',
-                        style: style.text.consoleRowDescription.copyWith(
-                          color: colors.textSubtle,
-                        ),
-                      ),
-                      SizedBox(width: surfaces.consoleInlineGap),
-                      Flexible(
-                        child: Text(
-                          network.ssid,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: style.text.consoleRowDescription.copyWith(
-                            color: colors.onSurface,
-                          ),
-                        ),
-                      ),
-                    ],
+        padding: context.style.settings.contentPadding,
+        child: SettingsColumn(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ConsoleCategoryHeading(
+                icon: LucideIcons.wifi,
+                title: strings.text('Connections'),
+                subtitle: settingsCategorySubtitle('Connections'),
+              ),
+              _WayBack(network),
+              sectionGap,
+              row(
+                WifiPageItem.link,
+                ({focused = false}) => _Summary(page, focused: focused),
+              ),
+              sectionGap,
+              ConsoleSectionLabel(
+                strings.text('Gaming stability and radio band'),
+              ),
+              controlGap,
+              if (items.contains(WifiPageItem.band)) ...[
+                row(
+                  WifiPageItem.band,
+                  ({focused = false}) => _BandChoice(
+                    page,
+                    focused: focused,
+                    onChanged: widget.fixedPage != null
+                        ? null
+                        : (band) => ref
+                              .read(modalProvider.notifier)
+                              .show(WifiBandState(network, band)),
                   ),
                 ),
-                SizedBox(width: surfaces.consoleInlineGap),
-                Text(
-                  isConnected
-                      ? (strings.isFrench ? 'Connecté' : 'Connected')
-                      : network.saved
-                      ? strings.text('Saved')
-                      : strings.text('In range'),
-                  style: style.text.consoleTileStatus.copyWith(
-                    color: isConnected ? colors.accent : colors.muted,
+                controlGap,
+                Padding(
+                  padding: style.noteInset,
+                  child: Text(
+                    strings.text(
+                      'Forcing a band avoids drops when the access point automatically switches between 2.4 GHz, 5 GHz and 6 GHz.',
+                    ),
+                    style: style.note,
+                  ),
+                ),
+                controlGap,
+              ],
+              row(
+                WifiPageItem.stays,
+                ({focused = false}) => ConsoleToggleRow(
+                  label: strings.text('Stay on this access point (pin BSSID)'),
+                  description: network.stays
+                      ? strings.accessPointKept(page.details.accessPoint)
+                      : strings.accessPointFree(page.details.accessPoint),
+                  checked: network.stays,
+                  focused: focused,
+                ),
+              ),
+              controlGap,
+              Padding(
+                padding: style.noteInset,
+                child: row(
+                  WifiPageItem.help,
+                  ({focused = false}) =>
+                      _Help(open: page.helpOpen, focused: focused),
+                ),
+              ),
+              if (readings.isNotEmpty) ...[
+                ...divider,
+                ConsoleSectionLabel(strings.text('Link information')),
+                rowGap,
+                DecoratedBox(
+                  decoration: style.tableCard(focused: false),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (index, item) in readings.indexed)
+                        row(item, ({focused = false}) {
+                          final (label, value) = _reading(item, page, strings);
+                          return ReadingLine(
+                            label: label,
+                            value: value,
+                            figure: item != WifiPageItem.security,
+                            first: index == 0,
+                            last: index == readings.length - 1,
+                            focused: focused,
+                          );
+                        }),
+                    ],
                   ),
                 ),
               ],
-            ),
-
-            SizedBox(height: surfaces.consoleRowGap * 1.4),
-
-            // --- Network summary card ---
-            KeyedSubtree(
-              key: _itemKeys[WifiPageItem.link],
-              child: Touchable(
-                target: TouchItem(
-                  TouchArea.settingsRow,
-                  indexOf(WifiPageItem.link),
-                ),
-                child: ConsoleCard(
-                  focused: selectedItem == WifiPageItem.link,
-                  child: Row(
-                    children: [
-                      _WifiBadge(active: isConnected),
-                      SizedBox(width: surfaces.consoleInlineGap * 1.4),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              network.ssid,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: style.text.consoleTopBarTitle,
-                            ),
-                            SizedBox(height: surfaces.consoleSmallGap * .4),
-                            Text(
-                              summaryParts.join('  ·  '),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: style.text.consoleSubtitleMono,
-                            ),
-                          ],
-                        ),
-                      ),
-                      SizedBox(width: surfaces.consoleInlineGap),
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: _isPreview
-                            ? null
-                            : () => ref
-                                  .read(connectionActionsProvider)
-                                  .toggleWifi(network),
-                        child: Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: surfaces.consoleInlineGap * 1.4,
-                            vertical: surfaces.consoleSmallGap * 1.2,
-                          ),
-                          decoration: isConnected
-                              ? surfaces.quickTile(on: false)
-                              : surfaces.consoleSegment(selected: true),
-                          child: Text(
-                            isConnected
-                                ? strings.text('Disconnect')
-                                : (strings.isFrench
-                                      ? 'Se connecter'
-                                      : 'Connect'),
-                            style: style.text.consoleSegmentLabel.copyWith(
-                              color: isConnected
-                                  ? colors.rowLabel
-                                  : colors.accentOn,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+              ...divider,
+              row(
+                WifiPageItem.autoConnect,
+                ({focused = false}) => ConsoleToggleRow(
+                  label: strings.text('Auto-connect'),
+                  description: strings.text(
+                    'Automatically reconnects whenever this network is in range',
                   ),
+                  checked: network.autoConnect,
+                  focused: focused,
                 ),
               ),
-            ),
-
-            SizedBox(height: surfaces.consoleSectionGap),
-
-            // --- Section: Gaming stability & radio band ---
-            ConsoleSectionLabel(
-              strings.text('Gaming stability and radio band'),
-            ),
-            SizedBox(height: surfaces.consoleRowGap),
-
-            if (items.contains(WifiPageItem.band)) ...[
-              KeyedSubtree(
-                key: _itemKeys[WifiPageItem.band],
-                child: Touchable(
-                  target: TouchItem(
-                    TouchArea.settingsRow,
-                    indexOf(WifiPageItem.band),
+              rowGap,
+              row(
+                WifiPageItem.reconnect,
+                ({focused = false}) => ConsoleActionRow(
+                  icon: LucideIcons.refreshCw,
+                  label: strings.text('Reassociate on selected band'),
+                  description: strings.text(
+                    'Forces a new radio association on the selected band',
                   ),
-                  child: ConsoleSegmentedControl<WifiBand>(
-                    label: network.band == WifiBand.automatic
-                        ? (strings.isFrench
-                              ? 'Bande de fréquence · Auto${details.band != null ? ' (${strings.text(details.band!.label)})' : ''}'
-                              : 'Frequency band · Auto${details.band != null ? ' (${strings.text(details.band!.label)})' : ''}')
-                        : (strings.isFrench
-                              ? 'Bande de fréquence · ${strings.text(network.band.label)} forcée'
-                              : 'Frequency band · ${strings.text(network.band.label)} forced'),
-                    valueLabel: network.band == WifiBand.automatic
-                        ? 'Auto'
-                        : strings.text(network.band.label),
-                    options: bandOptions,
-                    value: network.band,
-                    focused: selectedItem == WifiPageItem.band,
-                    onChanged: _isPreview
-                        ? null
-                        : (band) => ref
-                              .read(connectionActionsProvider)
-                              .setWifiBand(network, band),
-                  ),
-                ),
-              ),
-              SizedBox(height: surfaces.consoleSmallGap * 1.2),
-              Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: surfaces.consoleSmallGap,
-                ),
-                child: Text(
-                  strings.text(
-                    'Forcing a band avoids drops when the access point automatically switches between 2.4 GHz, 5 GHz and 6 GHz.',
-                  ),
-                  style: style.text.consoleRowDescription,
-                ),
-              ),
-              SizedBox(height: surfaces.consoleRowGap * 1.2),
-            ],
-
-            KeyedSubtree(
-              key: _itemKeys[WifiPageItem.stays],
-              child: Touchable(
-                target: TouchItem(
-                  TouchArea.settingsRow,
-                  indexOf(WifiPageItem.stays),
-                ),
-                child: ConsoleToggleRow(
-                  label: strings.text('Stay on this access point (pin BSSID)'),
-                  description: _bssidSubtitle(network, details, strings),
-                  checked: network.stays,
-                  focused: selectedItem == WifiPageItem.stays,
-                  onTap: _isPreview
+                  focused: focused,
+                  disabledReason: unavailable == null
                       ? null
-                      : () => ref
-                            .read(connectionActionsProvider)
-                            .toggleWifiStays(network),
+                      : strings.text(unavailable),
                 ),
               ),
-            ),
-
-            SizedBox(height: surfaces.consoleRowGap),
-
-            // --- Inline collapsible MT7922 / Moonlight help box ---
-            Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: surfaces.consoleSmallGap,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => setState(() => _showPinHelp = !_showPinHelp),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.help_outline_rounded,
-                          size: surfaces.consoleIconSize * .82,
-                          color: colors.accent,
-                        ),
-                        SizedBox(width: surfaces.consoleSmallGap * 1.2),
-                        Flexible(
-                          child: Text(
-                            strings.text(
-                              _showPinHelp
-                                  ? 'Hide access point pinning explanation'
-                                  : 'Why pin the access point on Legion Go / MT7922?',
-                            ),
-                            style: style.text.consoleRowDescription.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+              rowGap,
+              row(
+                WifiPageItem.forget,
+                ({focused = false}) => ConsoleActionRow(
+                  icon: LucideIcons.trash2,
+                  label: strings.text('Forget this network'),
+                  description: strings.text(
+                    'Deletes the password, preferred band and pinned access point',
                   ),
-                  if (_showPinHelp) ...[
-                    SizedBox(height: surfaces.consoleRowGap),
-                    Container(
-                      padding: surfaces.consoleCardPadding,
-                      decoration: surfaces.perfCard,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            strings.text(
-                              'A network often has several access points (one per band or repeater). While gaming or streaming with Moonlight, searching for a better access point causes stutters — and can even hang some Wi-Fi chips (MT7922) until a reboot.',
-                            ),
-                            style: style.text.consoleRowDescription.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                          SizedBox(height: surfaces.consoleSmallGap * 1.2),
-                          Text(
-                            strings.text(
-                              'Turn this option off if you move to another room or change routers.',
-                            ),
-                            style: style.text.consoleRowDescription,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-
-            // --- Section: Live link telemetry table ---
-            if (telemetryRows.isNotEmpty) ...[
-              SizedBox(height: surfaces.consoleSectionGap),
-              const Rule(),
-              SizedBox(height: surfaces.consoleSectionGap),
-              ConsoleSectionLabel(strings.text('Link information')),
-              SizedBox(height: surfaces.consoleRowGap),
-              ConsoleCard(
-                padding: EdgeInsets.zero,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final (idx, row) in telemetryRows.indexed) ...[
-                      if (idx > 0) const Rule(),
-                      _TelemetryRowTile(
-                        row: row,
-                        itemKey: row.item == null ? null : _itemKeys[row.item],
-                        rowIndex: row.item == null ? null : indexOf(row.item!),
-                        selected: row.item != null && selectedItem == row.item,
-                      ),
-                    ],
-                  ],
+                  destructive: true,
+                  focused: focused,
                 ),
               ),
             ],
-
-            // --- Section: Maintenance actions ---
-            SizedBox(height: surfaces.consoleSectionGap),
-            const Rule(),
-            SizedBox(height: surfaces.consoleSectionGap),
-            ConsoleSectionLabel(strings.text('Maintenance')),
-            SizedBox(height: surfaces.consoleRowGap),
-            ConsoleToggleRow(
-              label: strings.text('Auto-connect'),
-              description: strings.text(
-                'Automatically reconnects whenever this network is in range',
-              ),
-              checked: _autoConnect,
-              onTap: () => setState(() => _autoConnect = !_autoConnect),
-            ),
-            SizedBox(height: surfaces.consoleRowGap),
-            ConsoleActionRow(
-              icon: Icons.refresh_rounded,
-              label: strings.text('Reassociate on selected band'),
-              description: strings.text(
-                'Forces a new radio association on the selected band',
-              ),
-              onTap: _isPreview
-                  ? null
-                  : () =>
-                        ref.read(connectionActionsProvider).toggleWifi(network),
-            ),
-            if (items.contains(WifiPageItem.forget)) ...[
-              SizedBox(height: surfaces.consoleRowGap),
-              KeyedSubtree(
-                key: _itemKeys[WifiPageItem.forget],
-                child: Touchable(
-                  target: TouchItem(
-                    TouchArea.settingsRow,
-                    indexOf(WifiPageItem.forget),
-                  ),
-                  child: ConsoleActionRow(
-                    icon: Icons.delete_outline_rounded,
-                    label: strings.text('Forget this network'),
-                    description: strings.text(
-                      'Deletes the password, preferred band and pinned access point',
-                    ),
-                    destructive: true,
-                    focused: selectedItem == WifiPageItem.forget,
-                    onTap: _isPreview
-                        ? null
-                        : () => ref
-                              .read(modalProvider.notifier)
-                              .show(
-                                RemoveConfirmState(
-                                  RemoveTarget.wifiNetwork,
-                                  network.ssid,
-                                  name: network.ssid,
-                                ),
-                              ),
-                  ),
-                ),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _WifiBadge extends StatelessWidget {
-  const _WifiBadge({required this.active});
+(String, String) _reading(
+  WifiPageItem item,
+  WifiPage page,
+  AppStrings strings,
+) {
+  final details = page.details;
+  return switch (item) {
+    WifiPageItem.signal => (
+      strings.text('Signal strength'),
+      '${details.signalPercent} %',
+    ),
+    WifiPageItem.frequency => (
+      strings.text('Active frequency'),
+      [
+        if (details.band case final band?) strings.text(band.label),
+        if (details.channel case final channel?) strings.wifiChannel(channel),
+        '${details.frequencyMhz} MHz',
+      ].join(' · '),
+    ),
+    WifiPageItem.speed => (
+      strings.text('Link speed'),
+      strings.linkSpeed(details.speedMbps ?? 0),
+    ),
+    WifiPageItem.security => (
+      strings.text('Security'),
+      strings.text(details.protection?.label ?? 'Unknown'),
+    ),
+    WifiPageItem.address => (strings.text('IP address'), details.address ?? ''),
+    WifiPageItem.gateway => (strings.text('Gateway'), details.gateway ?? ''),
+    WifiPageItem.dns => (strings.text('DNS servers'), details.dns.join(', ')),
+    WifiPageItem.accessPoint => (
+      strings.text('Access point (BSSID)'),
+      '${details.accessPoint} · '
+          '${strings.text(page.network.stays ? 'Pinned' : 'Auto')}',
+    ),
+    WifiPageItem.hardwareAddress => (
+      strings.text('MAC address'),
+      details.hardwareAddress ?? '',
+    ),
+    _ => ('', ''),
+  };
+}
 
-  final bool active;
+/// `← Connections / name`, and the state of the link. Touching it is **B**.
+class _WayBack extends StatelessWidget {
+  const _WayBack(this.network);
+
+  final WifiNetwork network;
 
   @override
   Widget build(BuildContext context) {
     final style = context.style;
-    final colors = style.colors;
-    final surfaces = style.surfaces;
-    final size = style.settings.thumbnailSize * .78;
-    return Container(
-      width: size,
-      height: size,
-      decoration: active
-          ? surfaces.consoleCardActive(
-              focused: false,
-              borderRadius: style.radii.borderSm,
-            )
-          : surfaces.consoleCoverFallback.copyWith(
-              borderRadius: style.radii.borderSm,
-            ),
-      child: Icon(
-        Icons.wifi_rounded,
-        size: surfaces.consoleIconSize,
-        color: active ? colors.accent : colors.textSecondary,
-      ),
+    final connections = style.connections;
+    final strings = context.launcher.strings;
+    final linked = network.link != ConnectionLink.disconnected;
+    return Row(
+      children: [
+        Touchable(
+          target: const TouchKey(NavKey.b),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                LucideIcons.arrowLeft,
+                size: connections.backIconSize,
+                color: style.colors.textSecondary,
+              ),
+              SizedBox(width: connections.metaIconGap),
+              Text(
+                strings.text('Connections'),
+                style: style.text.breadcrumbParent,
+              ),
+            ],
+          ),
+        ),
+        SizedBox(width: connections.titleGap),
+        Text('/', style: connections.dot),
+        SizedBox(width: connections.titleGap),
+        Expanded(
+          child: Text(
+            network.ssid,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style.text.breadcrumbCurrent,
+          ),
+        ),
+        SizedBox(width: connections.columnGap),
+        Text(
+          strings.connectionLink(network.link) ?? strings.text('Saved'),
+          style: connections.status.copyWith(
+            color: linked ? null : style.colors.muted,
+          ),
+        ),
+      ],
     );
   }
 }
 
-typedef _TelemetryRow = ({
-  WifiPageItem? item,
-  String label,
-  String value,
-  bool mono,
-});
+class _Summary extends StatelessWidget {
+  const _Summary(this.page, {required this.focused});
 
-List<_TelemetryRow> _buildTelemetryRows(WifiPage page, AppStrings strings) {
-  final details = page.details;
-  final network = page.network;
-  return [
-    if (details.signalPercent case final pct?)
-      (
-        item: WifiPageItem.signal,
-        label: strings.isFrench ? 'Force du signal' : 'Signal strength',
-        value: '$pct %',
-        mono: true,
-      ),
-    if (details.frequencyMhz case final mhz?)
-      (
-        item: WifiPageItem.frequency,
-        label: strings.text('Band & channel'),
-        value: [
-          if (details.band case final band?) strings.text(band.label),
-          if (details.channel case final ch?) strings.wifiChannel(ch),
-          '$mhz MHz',
-        ].join(' · '),
-        mono: true,
-      ),
-    if (details.speedMbps case final speed?)
-      (
-        item: WifiPageItem.speed,
-        label: strings.isFrench ? 'Débit de liaison' : 'Link speed',
-        value: strings.isFrench ? '$speed Mbit/s' : '$speed Mbps',
-        mono: true,
-      ),
-    if (details.protection case final protection?)
-      (
-        item: WifiPageItem.security,
-        label: strings.text('Security'),
-        value: strings.text(protection.label),
-        mono: false,
-      ),
-    if (details.address case final address?)
-      (
-        item: WifiPageItem.address,
-        label: strings.text('IPv4 address'),
-        value: address,
-        mono: true,
-      ),
-    if (details.gateway case final gateway?)
-      (
-        item: WifiPageItem.gateway,
-        label: strings.text('Gateway'),
-        value: gateway,
-        mono: true,
-      ),
-    if (details.dns.isNotEmpty)
-      (
-        item: WifiPageItem.dns,
-        label: strings.text('DNS servers'),
-        value: details.dns.join(', '),
-        mono: true,
-      ),
-    if (details.hardwareAddress case final mac?)
-      (
-        item: null,
-        label: strings.text('Access point (BSSID)'),
-        value: '$mac · ${strings.text(network.stays ? 'Pinned' : 'Auto')}',
-        mono: true,
-      ),
-    if (details.hardwareAddress case final mac?)
-      (
-        item: WifiPageItem.hardwareAddress,
-        label: strings.text('MAC address'),
-        value: mac,
-        mono: true,
-      ),
-  ];
-}
-
-String _bssidSubtitle(
-  WifiNetwork network,
-  WifiDetails details,
-  AppStrings strings,
-) {
-  final mac = details.hardwareAddress;
-  if (network.stays) {
-    return mac != null
-        ? (strings.isFrench
-              ? 'Figé sur $mac · aucune recherche d’autre borne'
-              : 'Pinned to $mac · no roaming to other access points')
-        : strings.text(
-            'Pinned access point · no roaming to other access points',
-          );
-  }
-  return mac != null
-      ? (strings.isFrench
-            ? 'BSSID actuel $mac · peut basculer vers un répéteur'
-            : 'Current BSSID $mac · may switch to a repeater')
-      : strings.text('May automatically switch to another access point');
-}
-
-class _TelemetryRowTile extends StatelessWidget {
-  const _TelemetryRowTile({
-    required this.row,
-    required this.selected,
-    this.itemKey,
-    this.rowIndex,
-  });
-
-  final _TelemetryRow row;
-  final bool selected;
-  final GlobalKey? itemKey;
-  final int? rowIndex;
+  final WifiPage page;
+  final bool focused;
 
   @override
   Widget build(BuildContext context) {
     final style = context.style;
-    final colors = style.colors;
-    final surfaces = style.surfaces;
-
-    Widget content = Container(
-      padding: surfaces.consoleCardPadding,
-      decoration: selected
-          ? surfaces.consoleCard(
-              focused: true,
-              borderRadius: style.radii.borderSm,
-            )
-          : null,
+    final connections = style.connections;
+    final strings = context.launcher.strings;
+    final network = page.network;
+    final linked = network.link != ConnectionLink.disconnected;
+    return Container(
+      padding: connections.summaryPadding,
+      decoration: connections.summaryCard(focused: focused),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(row.label, style: style.text.consoleRowDescription),
-          SizedBox(width: surfaces.consoleInlineGap * 1.5),
+          Container(
+            width: connections.summaryBadgeSize,
+            height: connections.summaryBadgeSize,
+            decoration: connections.summaryBadge(active: linked),
+            child: Icon(
+              LucideIcons.wifi,
+              size: connections.summaryIconSize,
+              color: linked ? style.colors.accent : style.colors.textSecondary,
+            ),
+          ),
+          SizedBox(width: connections.columnGap),
           Expanded(
-            child: Text(
-              row.value,
-              textAlign: TextAlign.right,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: row.mono
-                  ? style.text.consoleSubtitleMono.copyWith(
-                      color: colors.rowLabel,
-                    )
-                  : style.text.consoleRowDescription.copyWith(
-                      color: colors.rowLabel,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  network.ssid,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: style.text.consoleHeaderTitle,
+                ),
+                DottedLine([
+                  Text(
+                    strings.text((page.details.band ?? network.band).label),
+                    style: connections.summaryFigure,
+                  ),
+                  if (page.details.speedMbps case final speed?)
+                    Text(
+                      strings.linkSpeed(speed),
+                      style: connections.summaryFigure,
                     ),
+                  Text(
+                    strings.text(network.stays ? 'Pinned AP' : 'Auto roaming'),
+                    style: connections.summaryMeta,
+                  ),
+                ]),
+              ],
+            ),
+          ),
+          SizedBox(width: connections.tableGap),
+          Container(
+            padding: connections.linkButtonPadding,
+            decoration: connections.linkButton(connected: linked),
+            child: Text(
+              strings.text(linked ? 'Disconnect' : 'Connect'),
+              style: connections.linkButtonLabel(connected: linked),
             ),
           ),
         ],
       ),
     );
+  }
+}
 
-    if (rowIndex != null && rowIndex! >= 0) {
-      content = Touchable(
-        target: TouchItem(TouchArea.settingsRow, rowIndex!),
-        child: content,
-      );
-    }
-    if (itemKey != null) {
-      content = KeyedSubtree(key: itemKey, child: content);
-    }
-    return content;
+/// The bands of the network; choosing one opens the confirmation, since it
+/// cuts the link.
+class _BandChoice extends StatelessWidget {
+  const _BandChoice(
+    this.page, {
+    required this.focused,
+    required this.onChanged,
+  });
+
+  final WifiPage page;
+  final bool focused;
+  final ValueChanged<WifiBand>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.launcher.strings;
+    final band = page.network.band;
+    final inUse = page.details.band;
+    String name(WifiBand band) => band == WifiBand.automatic
+        ? strings.text('Auto')
+        : strings.text(band.label);
+    return ConsoleSegmentedControl<WifiBand>(
+      label: band == WifiBand.automatic
+          ? strings.bandFree(inUse == null ? null : name(inUse))
+          : strings.bandForced(name(band)),
+      valueLabel: name(band),
+      options: [
+        for (final choice in page.network.bandChoices)
+          ConsoleSegmentedOption(value: choice, label: name(choice)),
+      ],
+      value: band,
+      focused: focused,
+      onChanged: onChanged,
+    );
+  }
+}
+
+/// Why to stay on one access point: a link, and its text once unfolded.
+class _Help extends StatelessWidget {
+  const _Help({required this.open, required this.focused});
+
+  final bool open;
+  final bool focused;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style.connections;
+    final strings = context.launcher.strings;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: style.helpLinkPadding,
+          decoration: style.helpLink(focused: focused),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                LucideIcons.circleQuestionMark,
+                size: style.backIconSize,
+                color: context.style.colors.accent,
+              ),
+              SizedBox(width: style.metaGap),
+              Flexible(
+                child: Text(
+                  strings.text(
+                    open
+                        ? 'Hide access point pinning explanation'
+                        : 'Why pin the access point on Legion Go / MT7922?',
+                  ),
+                  style: style.helpLabel,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (open) ...[
+          SizedBox(height: style.helpGap),
+          Container(
+            padding: style.linePadding,
+            decoration: style.helpBox,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  strings.text(
+                    'A network often has several access points (one per band or repeater). While gaming or streaming with Moonlight, searching for a better access point causes stutters — and can even hang some Wi-Fi chips (MT7922) until a reboot.',
+                  ),
+                  style: style.helpText,
+                ),
+                SizedBox(height: style.metaGap),
+                Text(
+                  strings.text(
+                    'Turn this option off if you move to another room or change routers.',
+                  ),
+                  style: style.helpNote,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
   }
 }

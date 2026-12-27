@@ -3,91 +3,88 @@
 // unit: every getter below is already multiplied.
 
 import 'package:launcher_ui/src/theme/launcher_colors.dart';
+import 'package:launcher_ui/src/theme/launcher_radii.dart';
+import 'package:launcher_ui/src/theme/launcher_surfaces.dart';
 import 'package:material_ui/material_ui.dart';
 
 @immutable
 class SettingsStyle {
-  const SettingsStyle(this.unit, this.colors);
+  const SettingsStyle(this.unit, this.colors, this._radii, this._surfaces);
 
   final double unit;
   final LauncherColors colors;
+  final LauncherRadii _radii;
+  final LauncherSurfaces _surfaces;
 
-  // --- Responsive frame (functions of the viewport, not of the unit) -------
+  // --- Frame ---------------------------------------------------------------
 
-  static const double referenceHeight = 1080;
-  static const double minimumScale = .72;
-  static const double maximumScale = 1.35;
-  static const double sidebarFraction = .305;
-  static const double sidebarMinimumWidth = 290;
-  static const double sidebarMaximumWidth = 520;
+  /// Width of the category sidebar.
+  double get sidebarWidth => 224 * _px;
 
-  /// Unit of a Settings (or Controllers) screen given [height] and the
-  /// interface size chosen by the user.
-  static double unitFor(double height, double uiScale) =>
-      (height / referenceHeight).clamp(minimumScale, maximumScale) * uiScale;
-
-  /// Width of the category sidebar in a screen [width] wide.
-  static double sidebarWidthFor(double width) =>
-      (width * sidebarFraction).clamp(sidebarMinimumWidth, sidebarMaximumWidth);
+  /// Widest the rows of a page grow; the column is centred past it.
+  double get contentMaxWidth => 672 * _px;
 
   // --- Dimensions and spacing ----------------------------------------------
+
+  /// One pixel of the 720p mock-ups.
+  double get _px => mockupPixel * unit;
 
   /// One physical pixel, whatever the unit (separators between regions).
   final double hairline = 1;
 
-  double get headerHeight => 104 * unit;
-  double get headerHorizontalPadding => 48 * unit;
-  double get headerIconSize => 40 * unit;
-  double get headerGap => 18 * unit;
-  double get sidebarTopPadding => 14 * unit;
-  double get sidebarBottomPadding => 14 * unit;
-  double get sidebarItemHeight => 58 * unit;
-  double get sidebarItemHorizontalMargin => 14 * unit;
-  double get sidebarItemVerticalMargin => 2 * unit;
-  double get sidebarItemHorizontalPadding => 12 * unit;
-  double get sidebarIconSize => 28 * unit;
-  double get sidebarGap => 18 * unit;
+  double get headerHeight => 48 * _px;
+  double get headerHorizontalPadding => 24 * _px;
+  double get headerIconSize => 18 * _px;
+  double get headerGap => 10 * _px;
+  double get sidebarTopPadding => 16 * _px;
+  double get sidebarBottomPadding => 16 * _px;
+  double get sidebarItemHeight => 35.5 * _px;
+  double get sidebarItemHorizontalMargin => 12 * _px;
+  double get sidebarItemVerticalMargin => 2 * _px;
+  double get sidebarItemHorizontalPadding => 10 * _px;
+  double get sidebarIconSize => 16 * _px;
+  double get sidebarGap => 10 * _px;
   double get sidebarBadgeSize => (9 * unit).clamp(6.0, 14.0);
   BoxDecoration get sidebarBadge =>
       BoxDecoration(shape: BoxShape.circle, color: colors.accent);
-  double get sidebarSectionFirstTopPadding => 2 * unit;
-  double get sidebarSectionRuleTopPadding => 10 * unit;
-  double get sidebarSectionRuleBottomPadding => 8 * unit;
-  double get sidebarSectionBottomPadding => 3 * unit;
+  double get sidebarSectionTopPadding => 18 * _px;
+  double get sidebarSectionBottomPadding => 6 * _px;
   double get breadcrumbSeparatorGap => 6 * unit;
-  double get valueChevronSize => 24 * unit;
-  double get stepperTextMinWidth => 52 * unit;
-  double get contentHorizontalPadding => 52 * unit;
-  double get contentTopPadding => 38 * unit;
-  double get contentBottomPadding => 30 * unit;
-  double get headingBottomPadding => 28 * unit;
-  double get headingIconSize => 38 * unit;
-  double get headingGap => 18 * unit;
-  double get rowHeight => 74 * unit;
-  double get navigateChevronSize => 32 * unit;
-  double get sectionHeadingTopPadding => 30 * unit;
+  double get valueChevronSize => 16 * _px;
+  double get stepperTextMinWidth => 74 * _px;
+  double get contentHorizontalPadding => 28 * _px;
+  double get contentTopPadding => 20 * _px;
+  double get contentBottomPadding => 20 * _px;
+  double get headingBottomPadding => 20 * _px;
+  double get headingIconSize => 16 * _px;
+  double get headingGap => 10 * _px;
+
+  /// Accent square holding the icon of a page heading.
+  double get headingBadgeSize => 32 * _px;
+  double get rowHeight => 40 * _px;
+  double get navigateChevronSize => 16 * _px;
+  double get sectionHeadingTopPadding => 16 * _px;
 
   /// Opacity of a row that has no effect right now (`enabledWhen`).
   double get disabledRowOpacity => .45;
-  double get rowBottomMargin => 8 * unit;
-  double get currentMarkerWidth => 5 * unit;
-  double get rowHorizontalPadding => 24 * unit;
-  double get rowVerticalPadding => 16 * unit;
-  double get libraryRowHeight => 92 * unit;
-  double get libraryRowGap => 24 * unit;
-  double get thumbnailSize => 68 * unit;
-  double get thumbnailIconSize => 32 * unit;
-  double get headerCoverSize => 168 * unit;
-  double get subPageHeaderGap => 32 * unit;
+  double get rowBottomMargin => 4 * _px;
+  double get rowHorizontalPadding => 12 * _px;
+  double get rowVerticalPadding => 10 * _px;
+  double get libraryRowHeight => 68 * _px;
+  double get libraryRowGap => 12 * _px;
+  double get thumbnailSize => 48 * _px;
+  double get thumbnailIconSize => 20 * _px;
+  double get headerCoverSize => 64 * _px;
+  double get subPageHeaderGap => 14 * _px;
   double get emptyStateIconSize => 64 * unit;
   double get rowActionGap => 12 * unit;
   double get valuePartGap => 14 * unit;
-  double get toggleWidth => 62 * unit;
-  double get toggleHeight => 34 * unit;
-  double get toggleInset => 4 * unit;
-  double get swatchSize => 22 * unit;
+  double get toggleWidth => 36 * _px;
+  double get toggleHeight => 20 * _px;
+  double get toggleInset => 2 * _px;
+  double get swatchSize => 14 * _px;
   double get levelWidth => 120 * unit;
-  double get levelHeight => 10 * unit;
+  double get levelHeight => 6 * _px;
   double get previewHeight => 34 * unit;
   double get learningWidth => 600 * unit;
   double get learningPadding => 38 * unit;
@@ -97,14 +94,88 @@ class SettingsStyle {
   double get learningHintGap => 28 * unit;
   double get folderPanelWidth => 860 * unit;
   double get folderRowHeight => 58 * unit;
-  double get footerHeight => 84 * unit;
-  double get footerHorizontalPadding => 42 * unit;
-  double get footerHintGap => 30 * unit;
-  double get hintButtonSize => 30 * unit;
-  double get hintGap => 9 * unit;
+  double get footerHeight => 40 * _px;
+  double get footerHorizontalPadding => 24 * _px;
+  double get footerHintGap => 16 * _px;
+  double get hintGap => 6 * _px;
   double get cornerRadius => 3 * unit;
   double get learningCornerRadius => 4 * unit;
   double get focusBorderWidth => 3 * unit;
+
+  // --- Top bar and profile card -----------------------------------------------
+
+  /// Between two readings of the top bar, and inside one.
+  double get statusGap => 12 * _px;
+  double get statusInnerGap => 4 * _px;
+  double get statusIconSize => 14 * _px;
+  double get statusBatterySize => 16 * _px;
+
+  double get profileAvatarSize => 48 * _px;
+  double get profileCardGap => 14 * _px;
+  EdgeInsets get profileCardPadding => EdgeInsets.all(16 * _px);
+  EdgeInsets get activityRowPadding =>
+      EdgeInsets.symmetric(horizontal: 14 * _px, vertical: 8 * _px);
+
+  // --- Library and applications ---------------------------------------------
+
+  /// A line of a grouped card (application, folder): cover or badge, text,
+  /// then what can be pressed. Extents hold the hairline between two lines.
+  EdgeInsets get groupRowPadding =>
+      EdgeInsets.symmetric(horizontal: 14 * _px, vertical: 10 * _px);
+  double get groupRowGap => 14 * _px;
+  double get applicationRowExtent => 77.5 * _px;
+  double get installedRowExtent => 69 * _px;
+  double get folderRowExtent => 57 * _px;
+  double get folderBadgeSize => 36 * _px;
+  double get coverSmallSize => 48 * _px;
+  double get coverLargeSize => 68 * _px;
+  double get coverGap => 12 * _px;
+  double get headerLineGap => 4 * _px;
+  double get groupListTopGap => 6 * _px;
+  double get metaGap => 6 * _px;
+  double get lineGap => 2 * _px;
+  double get rowButtonSize => 32 * _px;
+  double get rowButtonIconSize => 14 * _px;
+  double get favoriteIconSize => 13 * _px;
+  double get breadcrumbHeight => 18 * _px;
+  EdgeInsets get pillPadding => _surfaces.pillPadding;
+  EdgeInsets get primaryButtonPadding => _surfaces.primaryButtonPadding;
+  EdgeInsets get codePadding =>
+      EdgeInsets.symmetric(horizontal: 8 * _px, vertical: 5 * _px);
+  double get codeGap => 6 * _px;
+
+  /// A grouped list keeps the margins of a page, its column centred in
+  /// [width]; the ring of a focused line fits in them.
+  EdgeInsets groupListPadding(double width) {
+    final side = (width - contentMaxWidth) / 2;
+    final inset = side < contentHorizontalPadding
+        ? contentHorizontalPadding
+        : side;
+    return EdgeInsets.symmetric(horizontal: inset);
+  }
+
+  EdgeInsets get groupFooterPadding => EdgeInsets.only(top: 16 * _px);
+
+  /// Hairline over the edge of a cover.
+  BoxDecoration coverOutline(BorderRadius radius) =>
+      _surfaces.surfaceOutline(radius, width: hairline);
+
+  /// Square button at the end of a line.
+  BoxDecoration get rowButton =>
+      BoxDecoration(color: colors.cardIdle, borderRadius: _radii.borderMd);
+
+  /// Button that adds something, and the same once it is done.
+  BoxDecoration addButton({required bool enabled}) => BoxDecoration(
+    color: enabled ? colors.accentSoft : colors.cardIdle,
+    borderRadius: _radii.borderMd,
+    border: Border.all(
+      color: enabled ? colors.accentBorder : Colors.transparent,
+      width: hairline,
+    ),
+  );
+
+  /// Pane right of the sidebar.
+  Color get detailPane => colors.bgDetailPane;
 
   // --- Derived dimensions ---------------------------------------------------
 
@@ -141,9 +212,6 @@ class SettingsStyle {
   /// Side margin of the header and footer bars.
   double get barInset => footerHorizontalPadding * .5;
 
-  double get sidebarMarkerGap => sidebarGap * .7;
-  double get currentMarkerHeight => sidebarItemHeight * .5;
-  double get currentMarkerRadius => 2 * unit;
   double get folderRowGap => 2 * unit;
 
   EdgeInsets get headerPadding =>
@@ -157,16 +225,10 @@ class SettingsStyle {
   );
   EdgeInsets get sidebarItemPadding =>
       EdgeInsets.symmetric(horizontal: sidebarItemHorizontalPadding);
-  EdgeInsets get sidebarSectionRuleMargin => EdgeInsets.fromLTRB(
-    sidebarItemHorizontalMargin + sidebarItemHorizontalPadding,
-    sidebarSectionRuleTopPadding,
-    sidebarItemHorizontalMargin + sidebarItemHorizontalPadding,
-    sidebarSectionRuleBottomPadding,
-  );
   EdgeInsets sidebarSectionPadding({required bool first}) =>
       EdgeInsets.fromLTRB(
         sidebarItemHorizontalMargin + sidebarItemHorizontalPadding,
-        first ? sidebarSectionFirstTopPadding : 0,
+        first ? 0 : sidebarSectionTopPadding,
         sidebarItemHorizontalMargin + sidebarItemHorizontalPadding,
         sidebarSectionBottomPadding,
       );
@@ -196,16 +258,10 @@ class SettingsStyle {
 
   // --- Decorations ----------------------------------------------------------
 
-  /// Marker bar of the open category in the sidebar.
-  BoxDecoration currentMarker({required bool current}) => BoxDecoration(
-    color: current ? colors.accent : Colors.transparent,
-    borderRadius: BorderRadius.circular(currentMarkerRadius),
-  );
-
   /// On/off pill: filled with the accent when on, outlined when off.
   BoxDecoration togglePill({required bool on}) => BoxDecoration(
     color: on ? colors.accent : Colors.transparent,
-    borderRadius: BorderRadius.circular(toggleHeight / 2),
+    borderRadius: _radii.pill(toggleHeight),
     border: Border.all(
       color: on ? colors.accent : colors.controlOffBorder,
       width: stroke,
@@ -227,11 +283,11 @@ class SettingsStyle {
   /// Empty part of a level bar and its filled part.
   BoxDecoration get levelTrack => BoxDecoration(
     color: colors.dividerSoft,
-    borderRadius: BorderRadius.circular(levelHeight / 2),
+    borderRadius: _radii.pill(levelHeight),
   );
   BoxDecoration get levelFill => BoxDecoration(
     color: colors.accent,
-    borderRadius: BorderRadius.circular(levelHeight / 2),
+    borderRadius: _radii.pill(levelHeight),
   );
 
   /// Corners of a cover thumbnail.
@@ -253,7 +309,7 @@ class SettingsStyle {
   /// Framed tile of the game-folders panel (accent outline, no glow).
   BoxDecoration get folderPanel => BoxDecoration(
     color: colors.tile,
-    borderRadius: BorderRadius.circular(learningCornerRadius),
+    borderRadius: _radii.borderSmall,
     border: Border.all(color: colors.accent, width: focusBorderWidth),
   );
 

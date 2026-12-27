@@ -272,7 +272,9 @@ void main() {
       expect(port.reads, 0);
 
       c.read(quickValuesReadProvider.notifier).markRead();
-      c.read(modalProvider.notifier).show(const QuickMenuState());
+      c
+          .read(modalProvider.notifier)
+          .show(const QuickMenuState(tab: QuickMenuTab.performance));
       await tester.pumpAndSettle();
       expect(find.textContaining('Memory 2.0 GB'), findsOneWidget);
 

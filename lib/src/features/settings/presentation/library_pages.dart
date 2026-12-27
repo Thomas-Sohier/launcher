@@ -5,380 +5,194 @@
 // exact.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_input/launcher_input.dart' show NavKey;
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/catalog/application/installed_applications.dart';
+import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
+import 'package:switch_launcher/src/features/settings/application/library_summary_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/settings/presentation/grouped_list.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_sections.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/widgets/application_cover.dart';
 
-enum _AppFilter { all, games, media, apps }
-
-/// The category *Applications*: filter chips + "+ Add an application" CTA in
-/// the header toolbar, then lazy rounded cards with 48×48 cover art.
-class ApplicationsList extends ConsumerStatefulWidget {
+/// The category *Applications*: filters and "Add an application" over the
+/// configured ones.
+class ApplicationsList extends ConsumerWidget {
   const ApplicationsList({
     super.key,
     this.fixedNav,
+    this.fixedFilter,
+    this.fixedPlayTimes,
     required this.category,
     required this.applications,
-    this.favoriteEntries = const [],
+    required this.home,
   });
 
-  /// Navigation frozen for previews.
+  /// Navigation, filter and play times frozen for previews.
   final SettingsNavState? fixedNav;
+  final ApplicationFilter? fixedFilter;
+  final Map<String, Duration>? fixedPlayTimes;
   final CatDef category;
   final List<MenuEntry> applications;
-  final List<String> favoriteEntries;
+  final HomeSettings home;
 
   @override
-  ConsumerState<ApplicationsList> createState() => _ApplicationsListState();
-}
-
-class _ApplicationsListState extends ConsumerState<ApplicationsList> {
-  final ScrollController _scroll = ScrollController();
-  _AppFilter _filter = _AppFilter.all;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _follow(false));
-    if (widget.fixedNav == null) {
-      ref.listenManual(
-        settingsNavProvider.select((n) => n.rowIndex),
-        (_, _) =>
-            WidgetsBinding.instance.addPostFrameCallback((_) => _follow(true)),
-      );
-    }
-  }
-
-  void _follow(bool animate) {
-    if (!mounted || !_scroll.hasClients) return;
-    final SettingsNavState nav =
-        widget.fixedNav ?? ref.read(settingsNavProvider);
-    final row = nav.rowIndex;
-    if (row == null) return;
-    final motion = animate
-        ? context.motion
-        : const LauncherMotion(enabled: false);
-    if (row <= 0) {
-      _scroll.scrollTo(0, motion: motion);
-      return;
-    }
-    final metrics = context.style.settings;
-    final extent = metrics.libraryRowExtent;
-    final position = _scroll.position;
-    final listIndex = row - 1;
-    final top = metrics.listPadding.top + listIndex * extent;
-    var offset = position.pixels;
-    final lowest = top + extent * 1.5 - position.viewportDimension;
-    final highest = top - extent / 2;
-    if (offset > highest) offset = highest;
-    if (offset < lowest) offset = lowest;
-    offset = offset.clamp(0.0, position.maxScrollExtent);
-    if (offset == position.pixels) return;
-    _scroll.scrollTo(offset, motion: motion);
-  }
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  bool _matchesFilter(MenuEntry entry) {
-    if (_filter == _AppFilter.all) return true;
-    final bag =
-        '${entry.title} ${entry.subtitle ?? ''} ${entry.badge ?? ''} ${entry.exec}'
-            .toLowerCase();
-    final isMedia =
-        bag.contains('kodi') ||
-        bag.contains('plex') ||
-        bag.contains('jellyfin') ||
-        bag.contains('youtube') ||
-        bag.contains('vacuumtube') ||
-        bag.contains('media') ||
-        bag.contains('média') ||
-        bag.contains('tv');
-    final isApp =
-        bag.contains('firefox') ||
-        bag.contains('chrome') ||
-        bag.contains('browser') ||
-        bag.contains('moonlight') ||
-        bag.contains('nightjar') ||
-        bag.contains('discord') ||
-        bag.contains('heroic') ||
-        bag.contains('web') ||
-        bag.contains('pc');
-    return switch (_filter) {
-      _AppFilter.all => true,
-      _AppFilter.media => isMedia,
-      _AppFilter.apps => isApp && !isMedia,
-      _AppFilter.games => !isMedia && !isApp,
-    };
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final style = context.style;
-    final colors = style.colors;
-    final surfaces = style.surfaces;
-    final metrics = style.settings;
     final strings = context.launcher.strings;
-
-    final filtered = [
-      for (final (idx, entry) in widget.applications.indexed)
-        if (_matchesFilter(entry)) (rowIndex: idx + 1, entry: entry),
+    final fixed = fixedNav;
+    final ApplicationFilter filter =
+        fixedFilter ??
+        (fixed != null
+            ? ApplicationFilter.all
+            : ref.watch(applicationFilterProvider));
+    final playTimes =
+        fixedPlayTimes ??
+        (fixed != null ? null : ref.watch(playTimeProvider).value) ??
+        const {};
+    final shown = [
+      for (final (index, entry) in applications.indexed)
+        if (filter.matches(entry)) (row: index + 1, entry: entry),
     ];
-    final coverSize = style.settings.thumbnailSize * .72;
-
-    final fixedNav = widget.fixedNav;
-    final bool addFocused = fixedNav != null
-        ? fixedNav.rowIndex == 0
-        : ref.watch(settingsNavProvider.select((n) => n.rowIndex == 0));
-
-    final favorites = widget.favoriteEntries.toSet();
-
-    void openAddApplication() {
-      if (fixedNav != null) return;
-      ref.read(settingsNavProvider.notifier)
-        ..selectRow(0)
-        ..openAddApplication();
-    }
-
-    void openGamePerf() {
-      if (fixedNav != null) return;
-      final perfCategory = kSettingsSchema.indexWhere(
-        (c) => c.embedsGameConfig,
-      );
-      if (perfCategory >= 0) {
-        ref.read(settingsNavProvider.notifier).selectCategory(perfCategory);
-      } else {
-        ref.read(settingsNavProvider.notifier).openGameConfig();
-      }
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: metrics.listHeadingPadding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    final favorites = home.favoriteEntries.toSet();
+    return GroupedListPage(
+      fixedNav: fixed,
+      storageKey: 'settings-applications',
+      rows: [for (final item in shown) item.row],
+      extent: style.settings.applicationRowExtent,
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ConsoleCategoryHeading(
+            icon: category.icon,
+            title: strings.text(category.title),
+            subtitle: settingsCategorySubtitle(category.title),
+          ),
+          Row(
             children: [
-              ConsoleCategoryHeading(
-                icon: widget.category.icon,
-                title: strings.text(widget.category.title),
-                subtitle: settingsCategorySubtitle(widget.category.title),
-              ),
-              Row(
-                children: [
-                  Container(
-                    padding: surfaces.consoleTrackPadding,
-                    decoration: surfaces.consoleSegmentedTrack,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final (idx, tab) in [
-                          (
-                            id: _AppFilter.all,
-                            label: strings.isFrench ? 'Toutes' : 'All',
-                          ),
-                          (id: _AppFilter.games, label: strings.text('Games')),
-                          (id: _AppFilter.media, label: strings.text('Media')),
-                          (id: _AppFilter.apps, label: strings.text('Apps')),
-                        ].indexed) ...[
-                          if (idx > 0)
-                            SizedBox(width: surfaces.consoleSmallGap * .6),
-                          _FilterChipPill(
-                            label: tab.label,
-                            active: _filter == tab.id,
-                            onTap: () => setState(() => _filter = tab.id),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const Spacer(),
-                  Touchable(
-                    target: const TouchItem(TouchArea.settingsRow, 0),
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: openAddApplication,
-                      child: Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: surfaces.consoleInlineGap * 1.4,
-                          vertical: surfaces.consoleSmallGap * 1.3,
-                        ),
-                        decoration: surfaces.consoleCard(
-                          focused: addFocused,
-                          fill: colors.accent,
-                          borderRadius: style.radii.borderSm,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.add_rounded,
-                              size: surfaces.consoleIconSize * .9,
-                              color: colors.accentOn,
-                            ),
-                            SizedBox(width: surfaces.consoleSmallGap),
-                            Text(
-                              strings.text('Add an application'),
-                              style: style.text.consoleSegmentLabel.copyWith(
-                                color: colors.accentOn,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: surfaces.consoleSectionGap * .85),
-              Row(
-                children: [
-                  Expanded(
-                    child: ConsoleSectionLabel(
-                      strings.text('Configured applications'),
-                    ),
-                  ),
-                  SizedBox(width: surfaces.consoleInlineGap),
-                  Text(
-                    strings.isFrench
-                        ? '${filtered.length} affichée${filtered.length > 1 ? 's' : ''}'
-                        : '${filtered.length} shown',
-                    style: style.text.consoleSubtitleMono.copyWith(
-                      color: colors.textSubtle,
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: surfaces.consoleSmallGap),
+              _FilterTrack(current: filter),
+              const Spacer(),
+              _AddButton(fixedNav: fixed),
             ],
           ),
-        ),
-        Expanded(
-          child: Scrollbar(
-            controller: _scroll,
-            child: CustomScrollView(
-              key: const PageStorageKey('settings-applications'),
-              controller: _scroll,
-              slivers: [
-                if (widget.applications.isEmpty)
-                  SliverToBoxAdapter(
-                    child: EmptyState(
-                      icon: widget.category.icon,
-                      title: strings.text('No application added yet'),
-                      message: strings.text(
-                        'Pick a program or a .desktop file: it gets its own tile on '
-                        'the home screen.',
-                      ),
-                    ),
-                  )
-                else if (filtered.isEmpty)
-                  SliverPadding(
-                    padding: metrics.listPadding,
-                    sliver: SliverToBoxAdapter(
-                      child: ConsoleCard(
-                        child: Column(
-                          children: [
-                            Text(
-                              strings.text('No application in this category'),
-                              style: style.text.consoleRowLabel,
-                            ),
-                            SizedBox(height: surfaces.consoleSmallGap),
-                            GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () =>
-                                  setState(() => _filter = _AppFilter.all),
-                              child: Text(
-                                strings.text('Show all applications'),
-                                style: style.text.consoleRowDescription
-                                    .copyWith(color: colors.accent),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  )
-                else
-                  SliverPadding(
-                    padding: metrics.listPadding,
-                    sliver: SliverFixedExtentList.builder(
-                      itemExtent: metrics.libraryRowExtent,
-                      itemCount: filtered.length,
-                      itemBuilder: (context, index) {
-                        final item = filtered[index];
-                        final entry = item.entry;
-                        final isFav =
-                            favorites.contains(entry.id) ||
-                            favorites.contains('manual:${entry.id}');
-                        return _RowHost(
-                          fixedNav: widget.fixedNav,
-                          index: item.rowIndex,
-                          showRule: index < filtered.length - 1,
-                          row: (_, {required selected, required showRule}) =>
-                              _ApplicationCardRow(
-                                entry: entry,
-                                coverSize: coverSize,
-                                isFavorite: isFav,
-                                selected: selected,
-                                onOpenPerf: fixedNav != null
-                                    ? null
-                                    : openGamePerf,
-                              ),
-                        );
-                      },
-                    ),
-                  ),
-              ],
-            ),
+          SizedBox(height: style.surfaces.consoleSectionGap),
+          CountedSectionLabel(
+            label: 'Configured applications',
+            count: strings.shownCount(shown.length),
           ),
-        ),
-      ],
+          SizedBox(height: style.settings.rowBottomMargin),
+        ],
+      ),
+      empty: applications.isEmpty
+          ? EmptyState(
+              icon: category.icon,
+              title: strings.text('No application added yet'),
+              message: strings.text(
+                'Pick a program or a .desktop file: it gets its own tile on '
+                'the home screen.',
+              ),
+            )
+          : const _EmptyFilter(),
+      line: (index) {
+        final (:row, :entry) = shown[index];
+        final tile = manualCatalogId(entry.id);
+        return _ApplicationLine(
+          entry: entry,
+          row: row,
+          favorite: favorites.contains(tile),
+          playTime: playTimes[tile],
+        );
+      },
     );
   }
 }
 
-class _FilterChipPill extends StatelessWidget {
-  const _FilterChipPill({
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
+class _FilterTrack extends StatelessWidget {
+  const _FilterTrack({required this.current});
 
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
+  final ApplicationFilter current;
 
   @override
   Widget build(BuildContext context) {
     final style = context.style;
     final colors = style.colors;
     final surfaces = style.surfaces;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: surfaces.consoleInlineGap * 1.2,
-          vertical: surfaces.consoleSmallGap * .95,
-        ),
-        decoration: surfaces.consoleSegment(selected: active),
-        child: Text(
-          label,
-          style: style.text.consoleSegmentLabel.copyWith(
-            color: active ? colors.accentOn : colors.segmentInactiveText,
+    return Container(
+      padding: surfaces.consoleTrackPadding,
+      decoration: surfaces.consoleFilterTrack,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final filter in ApplicationFilter.values) ...[
+            if (filter.index > 0) SizedBox(width: style.space.xs),
+            Touchable(
+              target: TouchItem(TouchArea.settingsRow, filter),
+              child: Container(
+                padding: style.settings.pillPadding,
+                decoration: surfaces.consoleSegment(
+                  selected: filter == current,
+                ),
+                child: Text(
+                  context.launcher.strings.text(filter.label),
+                  style: style.text.consoleSegmentLabel.copyWith(
+                    color: filter == current ? colors.accentOn : null,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Row 0 of the list.
+class _AddButton extends ConsumerWidget {
+  const _AddButton({required this.fixedNav});
+
+  final SettingsNavState? fixedNav;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final style = context.style;
+    final colors = style.colors;
+    final focused = fixedNav != null
+        ? fixedNav!.rowIndex == 0
+        : ref.watch(settingsNavProvider.select((n) => n.rowIndex == 0));
+    return Touchable(
+      target: const TouchItem(
+        TouchArea.settingsRow,
+        SettingsRowTouch(0, NavKey.a),
+      ),
+      child: DecoratedBox(
+        decoration: style.surfaces.consolePrimaryButton(focused: focused),
+        child: Padding(
+          padding: style.settings.primaryButtonPadding,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                LucideIcons.plus,
+                size: style.settings.rowButtonIconSize,
+                color: colors.accentOn,
+              ),
+              SizedBox(width: style.settings.metaGap),
+              Text(
+                context.launcher.strings.text('Add an application'),
+                style: style.text.breadcrumbCurrent.copyWith(
+                  color: colors.accentOn,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -386,122 +200,38 @@ class _FilterChipPill extends StatelessWidget {
   }
 }
 
-class _ApplicationCardRow extends StatelessWidget {
-  const _ApplicationCardRow({
-    required this.entry,
-    required this.coverSize,
-    required this.isFavorite,
-    required this.selected,
-    this.onOpenPerf,
-  });
-
-  final MenuEntry entry;
-  final double coverSize;
-  final bool isFavorite;
-  final bool selected;
-  final VoidCallback? onOpenPerf;
+/// No application passes the filter.
+class _EmptyFilter extends StatelessWidget {
+  const _EmptyFilter();
 
   @override
   Widget build(BuildContext context) {
     final style = context.style;
-    final colors = style.colors;
-    final surfaces = style.surfaces;
     final strings = context.launcher.strings;
-    final perfButtonSize = surfaces.consoleIconSize * 1.65;
-    final sourceLabel = _inferSourceMeta(entry, strings);
-    final cmd = commandLine(entry);
-
-    return Padding(
-      padding: EdgeInsets.only(bottom: surfaces.consoleRowGap),
-      child: ConsoleCard(
-        focused: selected,
-        padding: EdgeInsets.symmetric(
-          horizontal: surfaces.consoleCardPadding.horizontal * .5,
-          vertical: surfaces.consoleSmallGap * 1.2,
-        ),
-        child: Row(
+    return DecoratedBox(
+      decoration: style.surfaces.consoleGroupCard(focused: false),
+      child: Padding(
+        padding: style.settings.emptyStatePadding,
+        child: Column(
           children: [
-            ApplicationCover(
-              title: entry.title,
-              picture: entry.icon,
-              size: coverSize,
+            Text(
+              strings.text('No application in this category'),
+              textAlign: TextAlign.center,
+              style: style.text.consoleRowLabel,
             ),
-            SizedBox(width: surfaces.consoleInlineGap * 1.4),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          entry.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: style.text.consoleRowLabel,
-                        ),
-                      ),
-                      if (isFavorite) ...[
-                        SizedBox(width: surfaces.consoleSmallGap),
-                        Icon(
-                          Icons.star_rounded,
-                          size: surfaces.consoleIconSize * .78,
-                          color: colors.accent,
-                        ),
-                      ],
-                      if (entry.badge case final badge?
-                          when badge.isNotEmpty) ...[
-                        SizedBox(width: surfaces.consoleSmallGap * 1.2),
-                        Text(
-                          badge,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: style.text.consoleTileStatus.copyWith(
-                            color: colors.textSubtle,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  Text(
-                    sourceLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: style.text.consoleRowDescription,
-                  ),
-                  if (cmd.isNotEmpty)
-                    Text(
-                      cmd,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: style.text.consoleSubtitleMono.copyWith(
-                        color: colors.textSubtle,
-                      ),
-                    ),
-                ],
+            SizedBox(height: style.surfaces.consoleRowGap),
+            Touchable(
+              target: const TouchItem(
+                TouchArea.settingsRow,
+                SettingsRowTouch(0, NavKey.a),
               ),
-            ),
-            SizedBox(width: surfaces.consoleInlineGap),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onOpenPerf,
-              child: Container(
-                width: perfButtonSize,
-                height: perfButtonSize,
-                decoration: surfaces.quickTile(on: false),
-                child: Icon(
-                  Icons.speed_rounded,
-                  size: surfaces.consoleIconSize * .85,
-                  color: colors.muted,
+              child: Text(
+                strings.text('Add an installed application'),
+                textAlign: TextAlign.center,
+                style: style.text.breadcrumbCurrent.copyWith(
+                  color: style.colors.accent,
                 ),
               ),
-            ),
-            SizedBox(width: surfaces.consoleSmallGap),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: surfaces.consoleChevronSize,
-              color: selected ? colors.onSurface : colors.muted,
             ),
           ],
         ),
@@ -510,20 +240,175 @@ class _ApplicationCardRow extends StatelessWidget {
   }
 }
 
-String _inferSourceMeta(MenuEntry entry, AppStrings strings) {
-  final exec = entry.exec.toLowerCase();
-  final source = exec.contains('flatpak')
-      ? 'Flatpak'
-      : exec.contains('steam')
-      ? 'Steam'
-      : exec.contains('umu-run') ||
-            exec.contains('wine') ||
-            exec.endsWith('.exe')
+class _ApplicationLine extends StatelessWidget {
+  const _ApplicationLine({
+    required this.entry,
+    required this.row,
+    required this.favorite,
+    required this.playTime,
+  });
+
+  final MenuEntry entry;
+  final int row;
+  final bool favorite;
+  final Duration? playTime;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style;
+    final settings = style.settings;
+    final strings = context.launcher.strings;
+    return Row(
+      children: [
+        OutlinedCover(title: entry.title, picture: entry.icon),
+        SizedBox(width: settings.groupRowGap),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ApplicationTitle(
+                title: entry.title,
+                badge: entry.badge,
+                favorite: favorite,
+              ),
+              SizedBox(height: settings.lineGap),
+              DottedLine(
+                text: applicationSource(entry, strings),
+                end: playTime == null ? null : strings.playSpan(playTime!),
+              ),
+              SizedBox(height: settings.lineGap),
+              Text(
+                commandLine(entry),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style.text.applicationCommand,
+              ),
+            ],
+          ),
+        ),
+        SizedBox(width: style.surfaces.consoleInlineGap),
+        LineButton(
+          icon: LucideIcons.gauge,
+          target: TouchItem(
+            TouchArea.settingsRow,
+            SettingsRowTouch(row, NavKey.y),
+          ),
+          filled: true,
+        ),
+        SizedBox(width: settings.metaGap),
+        LineButton(
+          icon: LucideIcons.chevronRight,
+          target: TouchItem(
+            TouchArea.settingsRow,
+            SettingsRowTouch(row, NavKey.a),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Cover with a hairline on its edge.
+class OutlinedCover extends StatelessWidget {
+  const OutlinedCover({
+    super.key,
+    required this.title,
+    this.picture,
+    this.large = false,
+  });
+
+  final String title;
+  final String? picture;
+  final bool large;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style;
+    final radius = large ? style.radii.borderLg : style.radii.borderMd;
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: style.settings.coverOutline(radius),
+      child: ApplicationCover(
+        title: title,
+        picture: picture,
+        size: large
+            ? style.settings.coverLargeSize
+            : style.settings.coverSmallSize,
+        borderRadius: radius,
+      ),
+    );
+  }
+}
+
+/// Name, star of a favourite, badge.
+class ApplicationTitle extends StatelessWidget {
+  const ApplicationTitle({
+    super.key,
+    required this.title,
+    this.badge,
+    this.favorite = false,
+    this.large = false,
+  });
+
+  final String title;
+  final String? badge;
+  final bool favorite;
+  final bool large;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style;
+    final gap = SizedBox(width: style.surfaces.consoleRowGap);
+    return Row(
+      children: [
+        Flexible(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: large
+                ? style.text.consoleDialogTitle
+                : style.text.applicationTitle,
+          ),
+        ),
+        if (favorite) ...[
+          gap,
+          Icon(
+            Icons.star_rounded,
+            size: style.settings.favoriteIconSize,
+            color: style.colors.accent,
+          ),
+        ],
+        if (badge case final badge? when badge.isNotEmpty) ...[
+          gap,
+          Text(
+            badge,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style.text.consoleRowDescription,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Where an added application comes from, then its subtitle.
+String applicationSource(MenuEntry entry, AppStrings strings) {
+  final program = p.basename(entry.exec).toLowerCase();
+  final source = findWindowsExecutableArg([entry.exec, ...entry.args]) != null
       ? 'Windows (.exe)'
-      : strings.text('Local application');
-  final sub = entry.subtitle?.trim();
-  if (sub != null && sub.isNotEmpty) return '$source · $sub';
-  return source;
+      : switch (program) {
+          'flatpak' => 'Flatpak',
+          'steam' => 'Steam',
+          _ => strings.text('Local application'),
+        };
+  return [
+    source,
+    if (entry.subtitle?.trim() case final subtitle? when subtitle.isNotEmpty)
+      subtitle,
+  ].join(' · ');
 }
 
 /// Applications › Add an application: the installed ones, then "Choose a
@@ -538,127 +423,268 @@ class AddApplicationList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = context.launcher.strings;
-    final size = context.style.settings.thumbnailSize * .72;
+    final style = context.style;
+    final fixed = fixedNav;
     final List<InstalledApplication>? installed =
         fixedInstalled ?? ref.watch(installedApplicationsProvider).value;
     final applications = installed ?? const <InstalledApplication>[];
-    return SettingsListPage(
-      fixedNav: fixedNav,
+    final fileRow = applications.length;
+    final fileFocused = fixed != null
+        ? fixed.rowIndex == fileRow
+        : ref.watch(settingsNavProvider.select((n) => n.rowIndex == fileRow));
+    return GroupedListPage(
+      fixedNav: fixed,
       storageKey: 'settings-add-application',
-      heading: ConsoleCategoryHeading(
-        icon: Icons.apps_rounded,
-        parent: strings.text('Applications'),
-        title: strings.text('Add an application'),
-      ),
-      count: applications.length + 1,
-      empty: applications.isEmpty
-          ? EmptyState(
-              icon: Icons.search_rounded,
-              title: strings.text(
-                installed == null ? 'Scanning…' : 'No applications',
-              ),
-              message: strings.text(
-                'The applications installed on this machine appear here.',
-              ),
-            )
-          : null,
-      row: (index, {required selected, required showRule}) {
-        if (index == applications.length) {
-          return ConsoleListCardRow(
-            leading: _AccentIconBadge(
-              icon: Icons.folder_open,
-              accent: true,
-              size: size,
-            ),
-            title: strings.text('Choose a file…'),
-            subtitle: strings.text('A program or a .desktop file'),
-            selected: selected,
-          );
-        }
-        final application = applications[index];
-        return ConsoleListCardRow(
-          leading: ApplicationCover(
-            title: application.title,
-            picture: application.artwork,
-            size: size,
+      rows: [for (var i = 0; i < applications.length; i++) i],
+      extent: style.settings.installedRowExtent,
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ConsoleCategoryHeading(
+            icon: LucideIcons.appWindow,
+            title: strings.text('Applications'),
+            subtitle: settingsCategorySubtitle('Applications'),
           ),
-          title: application.title,
-          subtitle: [
-            strings.text(switch (application.kind) {
-              CatalogSourceKind.desktop => 'Desktop',
-              CatalogSourceKind.pcGame => 'Program',
-              final kind => kind.label,
-            }),
-            if (_statusLabel(application.status) case final status?)
-              strings.text(status),
-            // Two programs often share a name: their folder tells them apart.
-            if (application.kind == CatalogSourceKind.pcGame)
-              p.dirname(application.application.sourceId),
-          ].join(' · '),
-          selected: selected,
-        );
-      },
+          SettingsBreadcrumb(
+            parent: strings.text('Applications'),
+            title: strings.text('Add an application'),
+            trailing: installed == null
+                ? null
+                : strings.detectedCount(applications.length),
+          ),
+          SizedBox(height: style.surfaces.consoleSectionGap),
+          const CountedSectionLabel(
+            label: 'Applications installed on the system',
+          ),
+          SizedBox(height: style.settings.rowBottomMargin),
+        ],
+      ),
+      empty: EmptyState(
+        icon: LucideIcons.search,
+        title: strings.text(
+          installed == null ? 'Scanning…' : 'No applications',
+        ),
+        message: strings.text(
+          'The applications installed on this machine appear here.',
+        ),
+      ),
+      line: (index) =>
+          _InstalledLine(application: applications[index], row: index),
+      footerRow: fileRow,
+      footer: Touchable(
+        target: TouchItem(TouchArea.settingsRow, fileRow),
+        child: ConsoleActionRow(
+          icon: LucideIcons.folderOpen,
+          label: strings.text('Choose a file…'),
+          description: strings.text(
+            'Pick an executable, an AppImage or a .desktop file',
+          ),
+          focused: fileFocused,
+        ),
+      ),
     );
   }
 }
 
-String? _statusLabel(InstalledStatus status) => switch (status) {
-  InstalledStatus.available => null,
-  InstalledStatus.added => 'Already added',
-  InstalledStatus.automatic => 'Already on the home screen',
-};
+class _InstalledLine extends StatelessWidget {
+  const _InstalledLine({required this.application, required this.row});
 
-/// Library › Game folders: "Add a folder…", then the folders.
-class GameFoldersList extends StatelessWidget {
-  const GameFoldersList({super.key, this.fixedNav, required this.folders});
-
-  final SettingsNavState? fixedNav;
-  final List<String> folders;
+  final InstalledApplication application;
+  final int row;
 
   @override
   Widget build(BuildContext context) {
+    final style = context.style;
+    final colors = style.colors;
+    final settings = style.settings;
     final strings = context.launcher.strings;
-    final size = context.style.settings.thumbnailSize * .72;
-    return SettingsListPage(
-      fixedNav: fixedNav,
-      storageKey: 'settings-game-folders',
-      heading: ConsoleCategoryHeading(
-        icon: Icons.videogame_asset_outlined,
-        parent: strings.text('Library'),
-        title: strings.text('Game folders'),
-      ),
-      count: folders.length + 1,
-      empty: folders.isEmpty
-          ? EmptyState(
-              icon: Icons.folder_open,
-              title: strings.text('No folders'),
-              message: strings.text(
-                'Every game found in these folders gets a tile on the home '
-                'screen.',
+    final available = application.status == InstalledStatus.available;
+    return Row(
+      children: [
+        OutlinedCover(title: application.title, picture: application.artwork),
+        SizedBox(width: settings.coverGap),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ApplicationTitle(title: application.title),
+              DottedLine(
+                text: [
+                  strings.text(switch (application.kind) {
+                    CatalogSourceKind.desktop => 'Desktop',
+                    CatalogSourceKind.pcGame => 'Program',
+                    final kind => kind.label,
+                  }),
+                  // Two programs often share a name: their folder tells them
+                  // apart.
+                  if (application.kind == CatalogSourceKind.pcGame)
+                    p.dirname(application.application.sourceId),
+                ].join(' · '),
+                end: switch (application.status) {
+                  InstalledStatus.available => null,
+                  InstalledStatus.added => strings.text('Already added'),
+                  InstalledStatus.automatic => strings.text(
+                    'Already on the home screen',
+                  ),
+                },
+                endStyle: style.text.consoleRowDescription.copyWith(
+                  color: colors.accent,
+                ),
               ),
-            )
-          : null,
-      row: (index, {required selected, required showRule}) {
-        if (index == 0) {
-          return ConsoleListCardRow(
-            leading: _AccentIconBadge(
-              icon: Icons.add,
-              accent: true,
-              size: size,
+            ],
+          ),
+        ),
+        SizedBox(width: settings.coverGap),
+        Touchable(
+          target: TouchItem(
+            TouchArea.settingsRow,
+            SettingsRowTouch(row, NavKey.a),
+          ),
+          child: DecoratedBox(
+            decoration: settings.addButton(enabled: available),
+            child: Padding(
+              padding: settings.primaryButtonPadding,
+              child: Text(
+                strings.text(available ? 'Add' : 'Added'),
+                style: style.text.consoleSegmentLabel.copyWith(
+                  color: available ? colors.accent : colors.textSubtle,
+                ),
+              ),
             ),
-            title: strings.text('Add a folder…'),
-            selected: selected,
-          );
-        }
-        final folder = folders[index - 1];
-        final name = p.basename(folder);
-        return ConsoleListCardRow(
-          leading: _AccentIconBadge(icon: Icons.folder_outlined, size: size),
-          title: name.isEmpty ? folder : name,
-          subtitleMono: folder,
-          selected: selected,
-        );
-      },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Library › Game folders: "Add a folder…", then the folders.
+class GameFoldersList extends ConsumerWidget {
+  const GameFoldersList({
+    super.key,
+    this.fixedNav,
+    this.fixedSummary,
+    required this.folders,
+  });
+
+  final SettingsNavState? fixedNav;
+  final LibrarySummary? fixedSummary;
+  final List<String> folders;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = context.launcher.strings;
+    final style = context.style;
+    final fixed = fixedNav;
+    final LibrarySummary summary =
+        fixedSummary ??
+        (fixed != null
+            ? const LibrarySummary()
+            : ref.watch(librarySummaryProvider));
+    final addFocused = fixed != null
+        ? fixed.rowIndex == 0
+        : ref.watch(settingsNavProvider.select((n) => n.rowIndex == 0));
+    return GroupedListPage(
+      fixedNav: fixed,
+      storageKey: 'settings-game-folders',
+      rows: [for (var i = 1; i <= folders.length; i++) i],
+      extent: style.settings.folderRowExtent,
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ConsoleCategoryHeading(
+            icon: LucideIcons.gamepad2,
+            title: strings.text('Library'),
+            subtitle: settingsCategorySubtitle('Library'),
+          ),
+          SettingsBreadcrumb(
+            parent: strings.text('Library'),
+            title: strings.text('Game folders'),
+            trailing: strings.folderCount(folders.length),
+          ),
+          SizedBox(height: style.surfaces.consoleSectionGap),
+          Touchable(
+            target: const TouchItem(TouchArea.settingsRow, 0),
+            child: ConsoleActionRow(
+              icon: LucideIcons.folderPlus,
+              label: strings.text('Add a folder…'),
+              description: strings.text(
+                'Automatically scans Linux executables, AppImages and .exe files',
+              ),
+              focused: addFocused,
+            ),
+          ),
+          SizedBox(height: style.settings.rowBottomMargin),
+        ],
+      ),
+      empty: EmptyState(
+        icon: LucideIcons.folderOpen,
+        title: strings.text('No folders'),
+        message: strings.text(
+          'Every game found in these folders gets a tile on the home '
+          'screen.',
+        ),
+      ),
+      line: (index) => GameFolderLine(
+        folder: folders[index],
+        games: summary.folderGames[folders[index]],
+      ),
+    );
+  }
+}
+
+/// A game folder: its path, where it lies, how many games it holds.
+class GameFolderLine extends StatelessWidget {
+  const GameFolderLine({super.key, required this.folder, this.games});
+
+  final String folder;
+
+  /// Null while the scan runs.
+  final int? games;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style;
+    final settings = style.settings;
+    final strings = context.launcher.strings;
+    return Row(
+      children: [
+        Container(
+          width: settings.folderBadgeSize,
+          height: settings.folderBadgeSize,
+          decoration: style.surfaces.consoleHeadingBadge,
+          child: Icon(
+            LucideIcons.folderOpen,
+            size: style.surfaces.consoleIconSize,
+            color: style.colors.accent,
+          ),
+        ),
+        SizedBox(width: settings.coverGap),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                folder,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style.text.folderPath,
+              ),
+              DottedLine(
+                text: strings.text(FolderStorage.of(folder).label),
+                end: games == null ? null : strings.gameCount(games!),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(width: settings.coverGap),
+        LineButton(
+          icon: LucideIcons.trash2,
+          target: TouchItem(TouchArea.settingsRow, RemoveFolderTouch(folder)),
+        ),
+      ],
     );
   }
 }
@@ -751,7 +777,7 @@ class _SettingsListPageState extends ConsumerState<SettingsListPage> {
       children: [
         Padding(padding: metrics.listHeadingPadding, child: widget.heading),
         Expanded(
-          child: Scrollbar(
+          child: LauncherScrollbar(
             controller: _scroll,
             child: CustomScrollView(
               key: PageStorageKey(widget.storageKey),
@@ -903,46 +929,13 @@ class ConsoleListCardRow extends StatelessWidget {
             if (navigates) ...[
               SizedBox(width: surfaces.consoleSmallGap),
               Icon(
-                Icons.chevron_right_rounded,
+                LucideIcons.chevronRight,
                 size: surfaces.consoleChevronSize,
                 color: selected ? colors.onSurface : colors.muted,
               ),
             ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _AccentIconBadge extends StatelessWidget {
-  const _AccentIconBadge({required this.icon, this.accent = false, this.size});
-
-  final IconData icon;
-  final bool accent;
-  final double? size;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = context.style;
-    final colors = style.colors;
-    final surfaces = style.surfaces;
-    final dim = size ?? style.settings.thumbnailSize;
-    return Container(
-      width: dim,
-      height: dim,
-      decoration: accent
-          ? surfaces.consoleCardActive(
-              focused: false,
-              borderRadius: style.radii.borderSm,
-            )
-          : surfaces.consoleCoverFallback.copyWith(
-              borderRadius: style.radii.borderSm,
-            ),
-      child: Icon(
-        icon,
-        size: surfaces.consoleIconSize,
-        color: accent ? colors.accent : colors.muted,
       ),
     );
   }

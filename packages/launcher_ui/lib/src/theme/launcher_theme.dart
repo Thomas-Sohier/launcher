@@ -34,7 +34,10 @@ class LauncherTheme {
 
   /// Bundled with the application (pubspec `fonts:`), never left to
   /// fontconfig: the kiosk renders what the captures show.
-  static const fontFamily = 'Nunito';
+  static const fontFamily = 'Plus Jakarta Sans';
+
+  /// Figures, paths, identifiers and controller glyphs.
+  static const monoFamily = 'JetBrains Mono';
 
   /// This theme resolved at [unit] (1 = the 1080p reference).
   LauncherStyle at(double unit) => LauncherStyle(this, unit);
@@ -53,15 +56,15 @@ class LauncherTheme {
     ),
     fontFamily: fontFamily,
     textTheme: const TextTheme(
-      // Shared reference scale at 1080p, read from a couch: Nunito's small
-      // x-height and thin regular weight call for large, semi-bold text.
-      // LauncherText scales the resulting styles with the unit and names them
-      // by role.
-      displaySmall: TextStyle(fontSize: 40, fontWeight: FontWeight.w700),
-      headlineSmall: TextStyle(fontSize: 33, fontWeight: FontWeight.w700),
-      titleLarge: TextStyle(fontSize: 29, fontWeight: FontWeight.w600),
-      bodyLarge: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
-      bodyMedium: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+      // Reference scale at 1080p: the mock-ups' 20, 18, 13, 12 and 11 px (at
+      // 720p) times [mockupPixel]. LauncherText scales the resulting styles
+      // with the unit and names them by role.
+      displaySmall: TextStyle(fontSize: 30, fontWeight: FontWeight.w600),
+      headlineSmall: TextStyle(fontSize: 27, fontWeight: FontWeight.w600),
+      titleLarge: TextStyle(fontSize: 19.5, fontWeight: FontWeight.w500),
+      titleMedium: TextStyle(fontSize: 19.5, fontWeight: FontWeight.w500),
+      bodyLarge: TextStyle(fontSize: 18, fontWeight: FontWeight.w500),
+      bodyMedium: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w500),
     ),
     extensions: [colors],
   );

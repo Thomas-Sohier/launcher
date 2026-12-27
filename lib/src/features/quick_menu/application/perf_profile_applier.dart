@@ -133,6 +133,20 @@ class PerfProfileApplier {
   /// True while transient Home power-save is active.
   bool get isHomePowerSave => _context is _Home;
 
+  /// What the player set for the fields Home power-save lowers for now: the
+  /// default profile, or the state before it. Empty outside Home. The quick
+  /// menu shows and steps these values rather than the lowered ones.
+  Future<GamePerfProfile> settingsUnderHome() async {
+    if (_context is! _Home || _held.isEmpty) return GamePerfProfile.empty;
+    final saved = (await profiles()).activeGlobal.over(_baseline);
+    var result = GamePerfProfile.empty;
+    if (_context is! _Home) return result;
+    for (final MapEntry(key: field, value: held) in _held.entries) {
+      result = result.withField(field, saved.valueOf(field) ?? held.under);
+    }
+    return result;
+  }
+
   /// True while an automatic Battery Eco cap is registered.
   bool get isEcoCapActive => _eco != null;
 
@@ -623,6 +637,22 @@ class PerfProfileApplier {
       skipped,
     );
     _dirty.addAll(skipped);
+    if (skipped.isNotEmpty) {
+      // L'écran porte encore les valeurs du jeu : le plafond part de celles du
+      // lanceur, sinon une limite plus basse du jeu resterait à l'accueil.
+      final own = global.over(_baseline);
+      final d = await _writer.readDisplay();
+      for (final (field, current) in [
+        (PerfField.refreshRate, d.refreshRate),
+        (PerfField.fpsLimit, d.fpsLimit),
+      ]) {
+        final under = own.valueOf(field);
+        if (current == null || under == null || !skipped.contains(field)) {
+          continue;
+        }
+        _held[field] = (under: under, written: current);
+      }
+    }
     final failed = await _reconcile(cap: _homeCap);
     // Rien d'abaissé : on réessaiera au prochain retour.
     if (_dirty.isNotEmpty) {

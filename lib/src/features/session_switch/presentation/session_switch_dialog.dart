@@ -16,8 +16,8 @@ class SessionSwitchDialog extends ConsumerWidget {
   const SessionSwitchDialog({super.key});
 
   static const _icons = <SessionSwitchChoice, IconData>{
-    SessionSwitchChoice.cancel: Icons.undo_rounded,
-    SessionSwitchChoice.close: Icons.stop_circle_outlined,
+    SessionSwitchChoice.cancel: LucideIcons.rotateCcw,
+    SessionSwitchChoice.close: LucideIcons.circleStop,
   };
 
   static const _labels = <SessionSwitchChoice, String>{
@@ -52,7 +52,7 @@ class SessionSwitchDialog extends ConsumerWidget {
       title: strings.text('Close software?'),
       message: strings.closeToStart(running, target),
       choices: SessionSwitchChoice.values,
-      iconOf: (choice) => _icons[choice] ?? Icons.circle_outlined,
+      iconOf: (choice) => _icons[choice] ?? LucideIcons.circle,
       labelOf: (choice) => strings.text(_labels[choice] ?? ''),
       destructive: SessionSwitchChoice.close,
       cancelLabel: strings.text('Cancel'),

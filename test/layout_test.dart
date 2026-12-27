@@ -28,31 +28,57 @@ void main() {
       expect(huge.safeInset, lessThanOrEqualTo(96));
     });
 
-    test('layout regions fill the screen below the top safe area', () {
+    test('the bars and the stage fill the screen', () {
       final m = metricsFor(1920, 1080);
-      // The footer reaches the bottom edge, like the console HOME menu.
-      final usable = 1080 - m.safeInset;
       expect(
-        m.statusBarHeight + m.centerHeight + m.dockHeight + m.footerHeight,
-        closeTo(usable, 0.001),
+        m.statusBarHeight + m.centerHeight + m.footerHeight,
+        closeTo(1080, 0.001),
       );
       expect(
-        m.titleBandHeight + m.tileHeight,
+        m.titleBandHeight + m.tileHeight + m.dockTopGap + m.dockHeight,
         lessThanOrEqualTo(m.centerHeight),
       );
     });
 
-    test('the interface size scales everything and keeps the row off the '
-        'dock', () {
+    test('the mock-up dimensions at 1280x720, and the same proportions on the '
+        'other screens', () {
+      for (final size in const [
+        Size(1280, 720),
+        Size(1920, 1080),
+        Size(1280, 800),
+        Size(2560, 1600),
+      ]) {
+        final m = ResponsiveMetrics.of(size);
+        final px = size.width / 1280;
+        void at(double actual, double expected) =>
+            expect(actual, closeTo(expected * px, 1e-6), reason: '$size');
+        at(m.statusBarHeight, 56);
+        at(m.footerHeight, 40);
+        at(m.avatarSize, 36);
+        at(m.safeInset, 28);
+        at(m.rowStart, 32);
+        at(m.dockButtonSize, 44);
+        at(m.tileSize, 292);
+        at(m.tileHeight, 292);
+        at(m.tileGap, 16);
+        at(m.tileRadius, 12);
+      }
+    });
+
+    test('the interface size scales everything and keeps room around the '
+        'stage', () {
       for (final size in const [Size(1280, 720), Size(1920, 1080)]) {
         final normal = ResponsiveMetrics.of(size);
         for (final uiScale in const [.75, 1.0, 1.25, 1.5]) {
           final m = ResponsiveMetrics.of(size, uiScale: uiScale);
           expect(m.scale, closeTo(normal.scale * uiScale, 1e-9));
-          expect(styleFor(m).home.statusSize, greaterThanOrEqualTo(16));
-          // Room for the focus frame between the row and the dock.
+          // The name of the focused dock button hangs under it.
           expect(
-            m.titleBandHeight + m.tileHeight + 20 * m.scale,
+            m.titleBandHeight +
+                m.tileHeight +
+                m.dockTopGap +
+                m.dockHeight +
+                56 * m.scale,
             lessThanOrEqualTo(m.centerHeight),
             reason: '$size at $uiScale',
           );
@@ -60,28 +86,38 @@ void main() {
       }
     });
 
-    test('square tiles leave the next one bleeding off a 16:9 screen', () {
-      final m = metricsFor(1920, 1080);
-      expect(m.tileSize, m.tileHeight);
-      // Five between the margins (the first flush with the bars), a sixth cut.
-      expect(m.rowStart, m.safeInset);
-      expect(m.visibleTiles, 5);
-      final sixth = m.rowStart + 5 * (m.tileSize + m.tileGap);
-      expect(sixth, lessThan(1920));
-      expect(sixth + m.tileSize, greaterThan(1920));
+    test('grid_columns tiles, from 3 to 5, fill the row from margin to '
+        'margin', () {
+      for (final (columns, shown) in [(3, 3), (4, 4), (5, 5), (8, 5)]) {
+        final m = ResponsiveMetrics.of(
+          const Size(1920, 1080),
+          gridColumns: columns,
+        );
+        expect(m.rowColumns, shown);
+        expect(m.visibleTiles, shown);
+        expect(
+          shown * m.tileSize + (shown - 1) * m.tileGap,
+          closeTo(1920 - 2 * m.rowStart, 1e-6),
+        );
+      }
     });
 
     test('ultrawide fits more tiles than a narrow 16:9', () {
       final wide = metricsFor(3440, 1440);
       final normal = metricsFor(1920, 1080);
-      expect(wide.visibleTiles, greaterThanOrEqualTo(normal.visibleTiles));
+      expect(wide.visibleTiles, greaterThan(normal.visibleTiles));
+      // Still from margin to margin.
+      expect(
+        wide.rowColumns * wide.tileSize + (wide.rowColumns - 1) * wide.tileGap,
+        closeTo(3440 - 2 * wide.rowStart, 1e-6),
+      );
     });
 
-    test('typography respects the 10-foot legibility floor', () {
+    test('typography keeps a legibility floor under the mock-up size', () {
       final m = metricsFor(800, 480);
       final home = styleFor(m).home;
       expect(home.titleSize, greaterThanOrEqualTo(16));
-      expect(home.statusSize, greaterThanOrEqualTo(14));
+      expect(home.statusSize, greaterThanOrEqualTo(10));
     });
   });
 }

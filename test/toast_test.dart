@@ -87,8 +87,8 @@ void main() {
     testWidgets('says what kind of message it is', (tester) async {
       await pump(tester, const Toast('Saved /home/thomas'));
       expect(find.text('Saved /home/thomas'), findsOneWidget);
-      expect(find.byIcon(Icons.info_outline_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.error_outline_rounded), findsNothing);
+      expect(find.byIcon(LucideIcons.info), findsOneWidget);
+      expect(find.byIcon(LucideIcons.circleAlert), findsNothing);
     });
 
     testWidgets('a failure wears the danger colour', (tester) async {
@@ -96,10 +96,8 @@ void main() {
         tester,
         const Toast('Could not save', severity: ToastSeverity.error),
       );
-      expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
-      final icon = tester.widget<Icon>(
-        find.byIcon(Icons.error_outline_rounded),
-      );
+      expect(find.byIcon(LucideIcons.circleAlert), findsOneWidget);
+      final icon = tester.widget<Icon>(find.byIcon(LucideIcons.circleAlert));
       expect(icon.color, theme.colors.danger);
     });
   });

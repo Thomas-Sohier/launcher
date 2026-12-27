@@ -61,15 +61,8 @@ void main() {
       ) async {
         final entries = [for (var i = 0; i < 3; i++) _app('$i', 'Kodi')];
         final rect = await titleRect(tester, entries, 0);
-        final rowWidth = 3 * metrics.tileSize + 2 * metrics.tileGap;
-        final available = screen.width - 2 * metrics.safeInset;
-        final originX = metrics.safeInset + (available - rowWidth) / 2;
-        expect(rect.left, closeTo(originX, 1));
-        expect(rect.left, greaterThanOrEqualTo(metrics.safeInset - .5));
-        expect(
-          rect.right,
-          lessThanOrEqualTo(screen.width - metrics.safeInset + .5),
-        );
+        // The row starts at its margin, even when it does not fill the screen.
+        expect(rect.left, closeTo(metrics.rowStart, 1));
       });
 
       testWidgets('title of the last tile stays in the safe area', (
@@ -80,8 +73,8 @@ void main() {
           for (var i = 0; i < n; i++) _app('$i', 'Application $i'),
         ];
         final rect = await titleRect(tester, entries, n - 1);
-        expect(rect.left, closeTo(metrics.safeInset, 1));
-        expect(rect.right, closeTo(screen.width - metrics.safeInset, 1));
+        expect(rect.left, closeTo(metrics.rowStart, 1));
+        expect(rect.right, closeTo(screen.width - metrics.rowStart, 1));
       });
 
       testWidgets('very long title is ellipsised without overflow', (
@@ -95,12 +88,11 @@ void main() {
           for (var i = 0; i < n; i++) _app('$i', 'Very long title ' * 20),
         ];
         final rect = await titleRect(tester, entries, 0);
-        // Full-width band inside the safe area, left-aligned, two lines at most.
-        expect(rect.left, closeTo(metrics.safeInset, 1));
-        expect(rect.right, closeTo(screen.width - metrics.safeInset, 1));
-        expect(rect.width, closeTo(screen.width - 2 * metrics.safeInset, 1));
-        expect(rect.height, greaterThan(short.height));
-        expect(rect.height, lessThanOrEqualTo(2 * short.height + 1));
+        // Full-width band between the margins, left-aligned, on one line.
+        expect(rect.left, closeTo(metrics.rowStart, 1));
+        expect(rect.right, closeTo(screen.width - metrics.rowStart, 1));
+        expect(rect.width, closeTo(screen.width - 2 * metrics.rowStart, 1));
+        expect(rect.height, closeTo(short.height, 1));
         expect(
           rect.height,
           lessThanOrEqualTo(metrics.titleBandHeight - metrics.titleGap + .5),
@@ -111,12 +103,11 @@ void main() {
             matching: find.byType(Text),
           ),
         );
-        expect(text.textAlign, TextAlign.left);
-        expect(text.maxLines, 2);
+        expect(text.maxLines, 1);
         expect(text.overflow, TextOverflow.ellipsis);
       });
 
-      testWidgets('one line or two, the title ends the same gap above the '
+      testWidgets('short or long, the title ends the same gap above the '
           'tile', (tester) async {
         final short = await titleRect(tester, [_app('0', 'Kodi')], 0);
         final long = await titleRect(tester, [

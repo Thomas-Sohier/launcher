@@ -193,18 +193,21 @@ class WireGuardNotifier extends Notifier<WireGuardState> {
     // 0 is "off".
     final current = tunnels.indexWhere((tunnel) => tunnel.isUp) + 1;
     final next = (current + direction) % (tunnels.length + 1);
-    final target = next == 0 ? null : tunnels[next - 1].id;
+    return select(next == 0 ? null : tunnels[next - 1].id);
+  }
+
+  /// Leaves the tunnel [id] alone up, or none, shown at once: the active one is
+  /// cut before the next connects. Throws [NetworkException].
+  Future<void> select(String? id) {
     state = WireGuardReady([
-      for (final tunnel in tunnels)
-        WireGuardTunnel(
-          id: tunnel.id,
-          name: tunnel.name,
-          link: tunnel.id == target
+      for (final tunnel in state.tunnels)
+        tunnel.withLink(
+          tunnel.id == id
               ? ConnectionLink.connecting
               : ConnectionLink.disconnected,
         ),
     ]);
-    return _switches(target);
+    return _switches(id);
   }
 
   /// Leaves the tunnel [id] alone up, or none, from what the system says.

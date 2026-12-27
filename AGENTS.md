@@ -106,6 +106,8 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `quick_menu_2560x1600.png` | menu rapide en jeu, panneau à droite (français) : heure et batteries, jauges 1 ligne pleine hauteur (luminosité, volume, TDP), pilules radio 1 ligne, tunnel WireGuard, profil de Prey « Modifié » et sa consommation, *Limite d'images par seconde* sélectionnée |
 | `quick_menu_brightness_2560x1600.png` | même menu, *Luminosité* sélectionnée (marge haute dégagée sous l'en-tête) |
 | `quick_menu_graphics_mako_2560x1600.png`, `quick_menu_graphics_optiscaler_2560x1600.png` | onglet *Graphismes* : micro-barre pipeline actif (`OptiScaler → MAKO`), dépliants exclusifs pleine hauteur avec sous-titre de catégorie (MAKO ouvert / OptiScaler replié, puis inversement avec jauge *Netteté OptiScaler*) |
+| `quick_menu_perf_tab_2560x1600.png` | onglet *Performances* : relevés système en direct (CPU, GPU, RAM, température, puissance) |
+| `quick_menu_accent_violet_2560x1600.png` | menu rapide en jeu avec couleur d'accentuation *Violet* |
 | `quick_menu_advanced_2560x1600.png` | même menu, *Avancé* déplié (TDP sélectionné, pilules capteurs, GPU, Image, netteté), bloc du haut résumé en une pilule |
 | `quick_menu_home_1280x720.png` | menu rapide depuis l'accueil, petit écran : *Profil par défaut*, pilule Wi-Fi sélectionnée |
 | `quick_menu_enhancements_1920x1080.png` | menu rapide depuis l'accueil avec deux options ajoutées : *Génération d'images* (×2, sélectionnée) et *Mesures de MAKO* (interrupteur) |
@@ -121,9 +123,24 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `session_switch_1920x1080.png` | confirmation « Fermer le logiciel ? » (A sur une autre tuile pendant une session) |
 | `keyboard_letters_1920x1080.png`, `keyboard_symbols_1920x1080.png` | clavier virtuel AZERTY par-dessus les Paramètres : couche lettres (compteur « 20 / 40 ») et couche symboles avec une longue commande défilée jusqu'au curseur |
 | `keyboard_ui_scale_150_1280x720.png`, `keyboard_shift_2560x1600.png` | clavier virtuel à 150 % sur petit écran (vide, **OK** grisé) ; QWERTY, majuscules verrouillées, **OK** visé |
-| `settings_*.png`, `controllers_*.png` | Paramètres et Manettes (pastille de batterie par manette quand le pilote la rapporte) |
-| `settings_profile_1920x1080.png` | Paramètres › Profil : nom, image de profil (liste des couleurs prédéfinies), entrée « Choisir une image… » |
+| `controllers_empty_1920x1080.png`, `controllers_one_1920x1080.png`, `controllers_multiple_1920x1080.png` | page Manettes : aucune manette, une manette, plusieurs manettes avec pastilles de batterie |
+| `controllers_bluetooth_1920x1080.png`, `controllers_hub_1280x720.png`, `controllers_bluetooth_off_1280x720.png` | page Manettes avec appareils Bluetooth, vue compacte 720p et Bluetooth coupé |
+| `settings_1920x1080.png`, `settings_content_1920x1080.png`, `settings_learning_1920x1080.png` | Paramètres : focus sur la barre latérale, focus dans le panneau de droite, et superposition d'apprentissage du bouton Guide |
+| `settings_profile_1920x1080.png`, `settings_profile_1280x720.png`, `settings_profile_unavailable_1280x720.png` | Paramètres › Profil : carte profil, statistiques d'activité, identité et avatar (1080p, 720p, et état indisponible) |
 | `settings_profile_picture_1920x1080.png` | Paramètres › Profil › Choisir une image… : navigateur en mode image (images avant sous-dossiers, pas de « Utiliser ce dossier ») |
+| `settings_appearance_1280x720.png`, `settings_brightness_1280x720.png`, `settings_accent_custom_1280x720.png` | Paramètres › Apparence (720p) : palette d'accents, luminosité et mode nuit, puis accent personnalisé |
+| `settings_home_1280x720.png`, `settings_audio_1280x720.png`, `settings_audio_unavailable_1280x720.png` | Paramètres › Accueil (720p) et Audio (720p, sortie audio et volume principal, puis sorties indisponibles) |
+| `settings_controllers_1280x720.png`, `settings_controllers_bottom_1280x720.png`, `settings_controllers_none_1280x720.png` | Paramètres › Manettes (720p) : haut (manettes détectées, profil virtuel, capteurs), bas (vibration, LEDs RGB), et aucune manette |
+| `settings_power_display_1280x720.png`, `settings_power_battery_1280x720.png`, `settings_power_eco_1280x720.png` | Paramètres › Énergie & écran (720p) : écran/dock, batterie/profil secteur-batterie, et mode Éco automatique |
+| `game_config_global_1280x720.png`, `game_config_game_1280x720.png` | Paramètres › Perfs & profils jeux : vue globale et profil d'un jeu |
+| `game_config_page_global_1280x720.png`, `game_config_page_graphics_1280x720.png`, `game_config_page_controller_1280x720.png`, `game_config_page_summary_1280x720.png` | route dédiée `/game-config` : onglets Performances, Graphismes, Manette et Résumé |
+| `game_config_all_performance_1280x2600.png`, `game_config_all_graphics_1280x2600.png`, `game_config_all_graphics_game_1280x2600.png`, `game_config_all_controller_game_1280x2600.png` | captures longues (hauteur complète) de tous les réglages Performances, Graphismes (global et jeu) et Manette |
+| `mockup_01_home_1280x720.png`, `mockup_01_home_2560x1600.png`, `mockup_01_home_3440x1440.png` | comparaisons maquette 01 : accueil en 720p, 1600p (Legion Go) et ultrawide |
+| `mockup_02_options_1280x720.png`, `mockup_02_options_details_1280x720.png`, `mockup_03_power_1280x720.png`, `mockup_04_guide_1280x720.png` | comparaisons maquettes 02 à 04 : Options, Informations d'une tuile, Alimentation et menu Guide |
+| `mockup_05_quick_controls_1280x720.png`, `mockup_06_quick_graphics_1280x720.png`, `mockup_07_quick_performance_1280x720.png`, `mockup_30_quick_violet_1280x720.png` | comparaisons maquettes 05 à 07 et 30 : menu rapide (Contrôles, Graphismes, Performances, variante Violet) |
+| `mockup_17_library_1280x720.png`, `mockup_17_library_bottom_1280x720.png`, `mockup_18_applications_1280x720.png`, `mockup_19_application_1280x720.png`, `mockup_19_application_bottom_1280x720.png`, `mockup_20_add_application_1280x720.png` | comparaisons maquettes 17 à 20 : Bibliothèque, Applications, page d'une application (haut/bas) et ajout d'application |
+| `mockup_25_connections_1280x720.png`, `mockup_26_connections_devices_1280x720.png`, `mockup_27_wifi_network_1280x720.png`, `mockup_28_wifi_network_readings_1280x720.png` | comparaisons maquettes 25 à 28 : Connexions (haut et appareils), page d'un réseau Wi-Fi et ses relevés |
+| `mockup_29_system_1280x720.png`, `mockup_29_system_bottom_1280x720.png`, `mockup_29_system_health_1280x720.png` | comparaisons maquette 29 : Système & appareil (haut, bas et Santé des services) |
 | `settings_applications_1920x1080.png`, `settings_applications_empty_1920x1080.png` | Paramètres › Applications : la liste (avec et sans jaquette), puis vide |
 | `settings_add_application_1920x1080.png`, `settings_add_application_file_1920x1080.png`, `settings_add_application_empty_1920x1080.png` | Paramètres › Applications › Ajouter une application (français) : Flatpak, bureau et programmes dans une liste, « Déjà ajoutée » et « Déjà à l'accueil » ; ligne « Choisir un fichier… » ; rien d'installé |
 | `settings_application_page*.png` | Paramètres › Applications › une application : haut, « Bouton Guide » en cours de réglage, bas, et 150 % en 1280x720 |
@@ -289,7 +306,7 @@ aux `Platform.is…` dans tout le code.
 Launcher **controller-first** (style Nintendo Switch Home) pour **Linux (Sway / Gamescope / Bazzite sur Legion Go)** avec menu **Guide résident** (`ViewCollection` sur moteur partagé, Flutter 3.47+ / Dart 3.9+) isolant les entrées et mettant en pause les apps locales compatibles.
 
 **Workspace (`packages/`)** :
-- `launcher_ui` : thème, motion, police `Nunito` (400–800) et widgets présentationnels purs.
+- `launcher_ui` : thème, motion, polices `Plus Jakarta Sans` / `JetBrains Mono`, icônes `Lucide` et widgets présentationnels purs.
 - `launcher_input` : contrats abstraits d'entrées manette.
 - `launcher_input_linux` / `launcher_input_windows` / `launcher_input_inputplumber` : implémentations d'entrées par plateforme/backend.
 - `launcher_gamescope` : intégration Gamescope.
@@ -301,7 +318,7 @@ Launcher **controller-first** (style Nintendo Switch Home) pour **Linux (Sway / 
 ### Vérifier et réutiliser avant de coder
 
 Avant toute création (widget, provider, service, utilitaire, modèle) :
-1. Vérifier `packages/launcher_ui` et `material_ui` pour les widgets, tokens, animations et styles `Nunito`.
+1. Vérifier `packages/launcher_ui` et `material_ui` pour les widgets, tokens, animations et styles (`Plus Jakarta Sans`, `JetBrains Mono`, `LucideIcons`).
 2. Vérifier `lib/src/shared/` (dont `logging/`) et les services/caches existants (ex : cache d'artwork content-addressed via `crypto`).
 3. Vérifier si la responsabilité appartient à un package du workspace plutôt qu'à l'app racine.
 4. Si l'existant couvre le besoin à 80 %, le généraliser proprement au lieu de dupliquer.

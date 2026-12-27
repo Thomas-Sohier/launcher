@@ -49,45 +49,39 @@ void main() {
     addTearDown(container.dispose);
     final navigation = container.read(settingsNavProvider.notifier);
 
-    // Profile: heading (0) skipped; name, picture, choose a picture follow.
+    // Profile: headings (0, 2, 5) are skipped; the greyed row (4) is not, so
+    // the reason it gives can be read.
+    final labels = <String>[];
     expect(navigation.intoContent(), isTrue);
     expect(container.read(settingsNavProvider).rowIndex, 1);
-    expect(kSettingsSchema[0].rows[1].action, SettingsRowAction.editUserName);
-    expect(navigation.down(), isTrue);
-    expect(kSettingsSchema[0].rows[2].editor, isNotNull);
+    do {
+      labels.add(container.read(settingsNavProvider).row!.label);
+    } while (navigation.down());
+    expect(labels, [
+      'Activity statistics',
+      'Local playtime tracking',
+      'Automatic login at startup',
+      'Name',
+      'Picture',
+      'Choose a picture…',
+    ]);
+    expect(container.read(settingsNavProvider).rowIndex, 8);
 
-    expect(navigation.down(), isTrue);
-    expect(container.read(settingsNavProvider).rowIndex, 3);
-    expect(
-      kSettingsSchema[0].rows[3].action,
-      SettingsRowAction.pickAvatarPicture,
-    );
-
-    // Heading "Activity" (4) is skipped; Activity statistics (5) follows.
-    expect(navigation.down(), isTrue);
-    expect(container.read(settingsNavProvider).rowIndex, 5);
-    expect(
-      kSettingsSchema[0].rows[5].action,
-      SettingsRowAction.openActivityStats,
-    );
-
-    expect(navigation.down(), isFalse);
-    expect(container.read(settingsNavProvider).rowIndex, 5);
-
-    // Controllers: Devices heading (0), Connected controllers (1), Guide (2),
-    // Virtual controller (3), Feedback & lighting heading (4), Vibration (5),
-    // Joystick LEDs (6).
+    // Controllers: Devices heading (0), Connected controllers (1), Virtual
+    // profile heading (2), Virtual controller (3), Guide (4), Touchpad (5),
+    // Gyroscope (6), Feedback & lighting heading (7), Vibration (8), Joystick
+    // LEDs (9).
     final controllers = kSettingsSchema.firstWhere(
       (cat) => cat.title == 'Controllers',
     );
     expect(controllers.rows[1].action, SettingsRowAction.openControllers);
-    expect(controllers.selectableRowIndexesFor(const Settings()), [1, 2]);
+    expect(controllers.selectableRowIndexesFor(const Settings()), [1, 4, 5, 6]);
     expect(
       controllers.selectableRowIndexesFor(
         const Settings(),
         const MachineCapabilities(hasControllerProfile: true),
       ),
-      [1, 2, 3],
+      [1, 3, 4, 5, 6],
     );
     expect(
       controllers.selectableRowIndexesFor(
@@ -98,7 +92,7 @@ void main() {
           ledControl: true,
         ),
       ),
-      [1, 2, 3, 5, 6],
+      [1, 3, 4, 5, 6, 8, 9],
     );
   });
 
@@ -137,10 +131,16 @@ void main() {
     final power = kSettingsSchema.firstWhere(
       (cat) => cat.title == 'Power & display',
     );
-    final sleepHeading = power.rows.indexWhere((r) => r.label == 'Sleep');
+    final screenHeading = power.rows.indexWhere(
+      (r) => r.label == 'Legion Go display (8.8″) and dock',
+    );
     final batteryHeading = power.rows.indexWhere((r) => r.label == 'Battery');
     expect(
-      isRowVisibleInList(power.rows, sleepHeading, const MachineCapabilities()),
+      isRowVisibleInList(
+        power.rows,
+        screenHeading,
+        const MachineCapabilities(),
+      ),
       isFalse,
     );
     // Controller low battery warning has no host battery guard so desktop PCs
@@ -156,7 +156,7 @@ void main() {
     expect(
       isRowVisibleInList(
         power.rows,
-        sleepHeading,
+        screenHeading,
         const MachineCapabilities(screenBlanking: true),
       ),
       isTrue,
@@ -180,7 +180,7 @@ void main() {
     expect(
       isRowVisibleInList(
         power.rows,
-        sleepHeading,
+        screenHeading,
         const MachineCapabilities(hasBattery: true),
       ),
       isFalse,
@@ -255,7 +255,10 @@ void main() {
     expect(navigation.down(), isTrue);
     expect(container.read(settingsNavProvider).categoryIndex, powerIndex);
     expect(navigation.intoContent(), isTrue);
-    expect(container.read(settingsNavProvider).row!.label, 'Screen off');
+    expect(
+      container.read(settingsNavProvider).row!.label,
+      'Default resolution',
+    );
   });
 
   group('the cursor leaves a row that goes away', () {
@@ -315,14 +318,14 @@ void main() {
 
       expect(nav.category.title, 'Power & display');
       expect(nav.editValue, isNull);
-      expect(nav.row!.label, 'Smart dock mode');
+      expect(nav.row!.label, 'Screen off');
     });
 
     test('also while only browsing', () async {
       final nav = await loseBattery(machine(blanking: true), editing: false);
 
       expect(nav.category.title, 'Power & display');
-      expect(nav.row!.label, 'Smart dock mode');
+      expect(nav.row!.label, 'Screen off');
     });
 
     test('a read-only page stays open', () async {
@@ -393,7 +396,7 @@ void main() {
         const Settings(),
         const MachineCapabilities(canLearnGuide: false),
       ),
-      [1],
+      [1, 5, 6],
     );
     expect(
       controllers.selectableRowIndexesFor(
@@ -403,9 +406,9 @@ void main() {
           hasControllerProfile: true,
         ),
       ),
-      [1, 3],
+      [1, 3, 5, 6],
     );
-    expect(controllers.selectableRowIndexesFor(const Settings()), [1, 2]);
+    expect(controllers.selectableRowIndexesFor(const Settings()), [1, 4, 5, 6]);
 
     final container = ProviderContainer(
       overrides: [inputServiceProvider.overrideWithValue(_NoLearnInput())],
@@ -415,7 +418,9 @@ void main() {
     expect(navigation.selectCategory(controllersIndex), isTrue);
     expect(navigation.intoContent(), isTrue);
     expect(container.read(settingsNavProvider).rowIndex, 1);
-    expect(navigation.down(), isFalse);
+    // Straight to the sensors: the Guide row is skipped.
+    expect(navigation.down(), isTrue);
+    expect(container.read(settingsNavProvider).row!.label, 'Touchpad');
     expect(navigation.selectRow(guideIndex), isFalse);
   });
 
@@ -438,13 +443,13 @@ void main() {
     expect(navigation.intoContent(), isTrue);
     expect(container.read(settingsNavProvider).row!.label, 'Language');
     expect(navigation.down(), isTrue);
+    expect(container.read(settingsNavProvider).row!.label, 'Update channel');
+    expect(navigation.down(), isTrue);
     expect(container.read(settingsNavProvider).row!.label, 'Software update');
     expect(
       container.read(settingsNavProvider).row!.action,
       SettingsRowAction.checkOrInstallUpdate,
     );
-    expect(navigation.down(), isTrue);
-    expect(container.read(settingsNavProvider).row!.label, 'Update channel');
     expect(navigation.down(), isTrue);
     expect(container.read(settingsNavProvider).rowIndex, infoIndex);
     expect(
@@ -490,142 +495,75 @@ void main() {
     expect(container.read(settingsNavProvider).rowIndex, infoIndex);
   });
 
-  test('generic sub-menu supports A open, edit inside, and B return', () {
+  test('generic sub-menu supports A open, move inside, and B return', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final settingsRef = container.read(_testRefProvider);
     final input = SettingsInput(settingsRef, _NoopRoutes());
     final navigation = container.read(settingsNavProvider.notifier);
 
-    final homeIndex = kSettingsSchema.indexWhere((c) => c.title == 'Home');
-    final statusBarIndex = kSettingsSchema[homeIndex].rows.indexWhere(
-      (r) => r.label == 'Status bar',
+    final categoryIndex = kSettingsSchema.indexWhere(
+      (c) => c.rows.any((r) => r.label == 'System information'),
+    );
+    final menuIndex = kSettingsSchema[categoryIndex].rows.indexWhere(
+      (r) => r.label == 'System information',
     );
     navigation
-      ..selectCategory(homeIndex)
+      ..selectCategory(categoryIndex)
       ..intoContent()
-      ..selectRow(statusBarIndex);
+      ..selectRow(menuIndex);
 
     input.handle(NavKey.a);
     final inside = container.read(settingsNavProvider);
-    expect(inside.subPage, SubMenuSubPage(statusBarIndex));
-    expect(inside.row!.label, 'Clock');
+    expect(inside.subPage, SubMenuSubPage(menuIndex));
+    final first = inside.row!.label;
 
-    // Edit Clock inside the sub-menu.
+    expect(navigation.down(), isTrue);
+    expect(container.read(settingsNavProvider).row!.label, isNot(first));
+    input.handle(NavKey.b);
+    expect(container.read(settingsNavProvider).subPage, isNull);
+    expect(container.read(settingsNavProvider).rowIndex, menuIndex);
+  });
+
+  test('a choice of the status bar is edited in place, B cancels', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final input = SettingsInput(
+      container.read(_testRefProvider),
+      _NoopRoutes(),
+    );
+    final homeIndex = kSettingsSchema.indexWhere((c) => c.title == 'Home');
+    container.read(settingsNavProvider.notifier)
+      ..selectCategory(homeIndex)
+      ..intoContent()
+      ..selectRow(
+        kSettingsSchema[homeIndex].rows.indexWhere(
+          (r) => r.label == 'Clock in the status bar',
+        ),
+      );
     input.handle(NavKey.a);
     expect(container.read(settingsNavProvider).editValue, 0);
     input.handle(NavKey.right);
     expect(container.read(settingsNavProvider).editValue, 1);
     input.handle(NavKey.b);
     expect(container.read(settingsNavProvider).editValue, isNull);
-    expect(container.read(settingsNavProvider).subPage, isNotNull);
-
-    // Navigate down to Controller battery, then B returns to Status bar.
-    expect(navigation.down(), isTrue);
-    expect(container.read(settingsNavProvider).row!.label, 'Date');
-    input.handle(NavKey.b);
-    expect(container.read(settingsNavProvider).subPage, isNull);
-    expect(container.read(settingsNavProvider).rowIndex, statusBarIndex);
   });
 
-  test('sub-menu summaries format cleanly in EN and FR', () {
+  test('the Auto eco summary formats cleanly', () {
     final view = SettingsView(
       guideBinding: Binding.guideButton(),
       gamepadCount: 1,
     );
     const en = AppStrings('en');
-    const fr = AppStrings('fr');
 
-    expect(statusBarSummary(view, const Settings(), en), '24-hour · 3 items');
-    expect(statusBarSummary(view, const Settings(), fr), '24 h · 3 éléments');
-    expect(
-      statusBarSummary(
-        view,
-        const Settings(
-          statusBar: StatusBarSettings(showClock: false, showDate: true),
-        ),
-        en,
-      ),
-      'Hidden · 4 items',
-    );
-    expect(
-      statusBarSummary(
-        view,
-        const Settings(
-          statusBar: StatusBarSettings(showClock: false, showDate: true),
-        ),
-        fr,
-      ),
-      'Masquée · 4 éléments',
-    );
-    expect(
-      statusBarSummary(
-        view,
-        const Settings(
-          statusBar: StatusBarSettings(
-            showClock: false,
-            showDate: true,
-            showNetwork: false,
-            showBattery: false,
-            showControllerBattery: false,
-          ),
-        ),
-        fr,
-      ),
-      'Masquée · 1 élément',
-    );
-
-    expect(automaticSourcesSummary(view, const Settings(), en), '3 active');
-    expect(automaticSourcesSummary(view, const Settings(), fr), '3 actives');
-    expect(
-      automaticSourcesSummary(
-        view,
-        const Settings(sources: SourcesSettings(desktop: true)),
-        en,
-      ),
-      '4 active',
-    );
-    expect(
-      automaticSourcesSummary(
-        view,
-        const Settings(sources: SourcesSettings(desktop: true)),
-        fr,
-      ),
-      '4 actives',
-    );
-    expect(
-      automaticSourcesSummary(
-        view,
-        const Settings(
-          sources: SourcesSettings(
-            steam: false,
-            flatpak: false,
-            emulation: false,
-          ),
-        ),
-        en,
-      ),
-      'None',
-    );
-    expect(
-      automaticSourcesSummary(
-        view,
-        const Settings(
-          sources: SourcesSettings(flatpak: false, emulation: false),
-        ),
-        fr,
-      ),
-      '1 active',
-    );
-
-    expect(autoEcoSummary(view, const Settings(), en), 'Off');
+    expect(autoEcoSummary(view, const Settings(), en), 'Turned off');
     expect(
       autoEcoSummary(
         view,
         const Settings(eco: BatteryEcoSettings(enabled: true)),
         en,
       ),
-      '≤ 15 % · 10 W · 30 FPS',
+      '≤ 15 % → 10 W · 30 FPS',
     );
     expect(
       autoEcoSummary(
@@ -640,11 +578,11 @@ void main() {
         ),
         en,
       ),
-      '≤ 20 % · 12 W · 40 FPS',
+      '≤ 20 % → 12 W · 40 FPS',
     );
   });
 
-  test('appearance holds accent, size, animations and quick menu', () {
+  test('appearance holds accent, readability and screen', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final navigation = container.read(settingsNavProvider.notifier);
@@ -656,18 +594,22 @@ void main() {
     expect(
       [for (final row in rows) row.label],
       [
-        'Theme & readability',
+        'System accent colour',
         'Accent colour',
+        'Readability and behaviour',
         'Interface size',
-        'Animations',
-        'Complete quick menu',
+        'Interface animations',
+        'Complete quick menu by default',
+        'Screen',
+        'Brightness',
+        'Night light',
       ],
     );
     final shown = container
         .read(settingsNavProvider)
         .category
         .selectableRowIndexesFor(const Settings());
-    expect(shown, [1, 2, 3, 4]);
+    expect(shown, [1, 3, 4, 5, 7, 8]);
     for (var row = 1; row < shown.length; row++) {
       expect(navigation.down(), isTrue);
       expect(container.read(settingsNavProvider).rowIndex, shown[row]);
@@ -675,58 +617,82 @@ void main() {
     expect(navigation.down(), isFalse);
   });
 
-  test('power & display holds sleep and battery rows', () {
+  test('power & display holds screen, battery, profile and eco rows', () {
     final power = kSettingsSchema.firstWhere(
       (c) => c.title == 'Power & display',
     );
-    expect(
-      [for (final row in power.rows) row.label],
-      [
-        'Sleep',
-        'Screen off',
-        'Auto sleep',
-        'Smart dock mode',
-        'Battery',
-        'Charge limit',
-        'Low battery warning',
-        'Controller low battery warning',
-        'Auto eco mode',
-        'AC / Battery profile',
-      ],
+    List<String> selectable(
+      MachineCapabilities machine, [
+      Settings? settings,
+    ]) => [
+      for (final index in power.selectableRowIndexesFor(
+        settings ?? const Settings(),
+        machine,
+      ))
+        power.rows[index].label,
+    ];
+    const everywhere = [
+      'Controller low battery warning',
+      'Performance profiles',
+    ];
+    const console = MachineCapabilities(
+      screenBlanking: true,
+      chargeLimit: true,
+      hasBattery: true,
     );
-    expect(power.selectableRowIndexesFor(const Settings()), [7]);
+    const screen = [
+      'Default resolution',
+      'Native refresh rate',
+      'HDR',
+      'Smart dock mode',
+      'Screen off',
+    ];
+    const battery = [
+      'Auto sleep',
+      'Charge limit',
+      'Fan curve',
+      'Low battery warning',
+      'Controller low battery warning',
+      'AC / Battery profile',
+    ];
+    const sourceDetails = [
+      'AC TDP',
+      'AC refresh rate',
+      'Battery TDP',
+      'Battery refresh rate',
+    ];
+    expect(selectable(const MachineCapabilities()), everywhere);
     expect(
-      power.selectableRowIndexesFor(
-        const Settings(),
+      selectable(
         const MachineCapabilities(screenBlanking: true, chargeLimit: true),
       ),
-      [1, 3, 5, 7],
+      [...screen, 'Charge limit', ...everywhere],
     );
+    expect(selectable(console), [
+      ...screen,
+      ...battery,
+      ...sourceDetails,
+      'Auto eco mode',
+      'Performance profiles',
+    ]);
+    // The details of a switch come and go with it.
     expect(
-      power.selectableRowIndexesFor(
-        const Settings(),
-        const MachineCapabilities(
-          screenBlanking: true,
-          chargeLimit: true,
-          hasBattery: true,
+      selectable(
+        console,
+        const Settings(
+          eco: BatteryEcoSettings(enabled: true),
+          powerProfile: PowerProfileSettings(enabled: false),
         ),
       ),
-      [1, 2, 3, 5, 6, 7, 8, 9],
-    );
-    final ecoRow = power.rows.firstWhere((r) => r.label == 'Auto eco mode');
-    expect(
-      ecoRow.selectableSubRowIndexesFor(
-        const Settings(),
-        const MachineCapabilities(hasBattery: true),
-      ),
-      [0],
-    );
-    expect(
-      ecoRow.selectableSubRowIndexesFor(
-        const Settings(eco: BatteryEcoSettings(enabled: true)),
-        const MachineCapabilities(hasBattery: true),
-      ),
-      [0, 1, 2, 3],
+      [
+        ...screen,
+        ...battery,
+        'Auto eco mode',
+        'Eco threshold',
+        'Eco TDP',
+        'Eco FPS limit',
+        'Performance profiles',
+      ],
     );
   });
 
@@ -754,8 +720,12 @@ void main() {
       (4, 'Home filters'),
       (6, 'Tiles per row'),
       (7, 'Grid columns'),
-      (9, 'Status bar'),
-      (10, 'Desktop button'),
+      (9, 'Clock in the status bar'),
+      (10, 'Show date'),
+      (11, 'Show console battery'),
+      (12, 'Show TrueStrike controller battery'),
+      (13, 'Show the network'),
+      (14, 'Desktop mode button in the dock'),
     ]) {
       expect(navigation.down(), isTrue);
       expect(container.read(settingsNavProvider).rowIndex, row);
@@ -767,7 +737,7 @@ void main() {
   test('Desktop button row is hidden when desktop mode is unavailable', () {
     final home = kSettingsSchema.firstWhere((c) => c.title == 'Home');
     final desktopIndex = home.rows.indexWhere(
-      (r) => r.label == 'Desktop button',
+      (r) => r.label == 'Desktop mode button in the dock',
     );
     expect(home.rows[desktopIndex].isShown(), isFalse);
     expect(
@@ -798,26 +768,28 @@ void main() {
     );
     expect(navigation.selectCategory(libraryIndex), isTrue);
     expect(navigation.intoContent(), isTrue);
-    expect(container.read(settingsNavProvider).row!.label, 'Automatic sources');
+    expect(container.read(settingsNavProvider).row!.label, 'Steam library');
     final library = container.read(settingsNavProvider).category;
     final labels = <String>[];
     while (navigation.down()) {
       labels.add(container.read(settingsNavProvider).row!.label);
     }
     expect(labels, [
-      'Refresh applications',
+      'Flatpak applications',
+      'Emulation & ROMs',
+      'Desktop entries (.desktop)',
       'Game folders',
-      'Scan folders again',
-      'Game configuration',
+      'Add a game folder…',
+      'Windows executable runner (.exe)',
+      'Close Steam after exiting a game',
+      'Refresh the catalogue',
+      'Global game configuration',
     ]);
     final commands = {
       for (final row in library.rows)
         if (row.isCommand) row.action,
     };
-    expect(commands, {
-      SettingsRowAction.refreshAppSources,
-      SettingsRowAction.rescanGameFolders,
-    });
+    expect(commands, {SettingsRowAction.rescanLibrary});
   });
 
   test(
@@ -832,16 +804,18 @@ void main() {
         'Choose a picture…',
         'Connected controllers',
         'Game folders',
-        'Game configuration',
-        'Status bar',
-        'Automatic sources',
-        'Auto eco mode',
+        'Add a game folder…',
+        'Global game configuration',
+        'Performance profiles',
         'System information',
       ]) {
         expect(row(label).navigates, isTrue, reason: label);
       }
       const steamOff = Settings(sources: SourcesSettings(steam: false));
-      expect(row('Close Steam after the game').isEnabled(steamOff), isFalse);
+      expect(
+        row('Close Steam after exiting a game').isEnabled(steamOff),
+        isFalse,
+      );
       expect(row('Tile order').description, isNotNull);
     },
   );
@@ -852,7 +826,8 @@ void main() {
       for (final category in kSettingsSchema) ...[
         category.zone,
         for (final row in category.rows)
-          if (row.isSectionHeading) row.label,
+          if (row.isSectionHeading && row.displayLabel.isNotEmpty)
+            row.displayLabel,
       ],
     ];
     expect(headings, isNotEmpty);
@@ -894,7 +869,9 @@ void main() {
     );
     expect(navigation.selectCategory(audio), isTrue);
     expect(navigation.intoContent(), isTrue);
-    expect(navigation.down(), isFalse);
+    while (navigation.down()) {
+      expect(container.read(settingsNavProvider).rowIndex, isNot(volume));
+    }
     expect(navigation.selectRow(volume), isFalse);
   });
 
@@ -903,7 +880,8 @@ void main() {
     addTearDown(container.dispose);
     final navigation = container.read(settingsNavProvider.notifier);
 
-    // Home without desktop mode has 7 selectable rows: [1, 2, 3, 4, 6, 7, 9].
+    // Home without desktop mode has 11 selectable rows:
+    // [1, 2, 3, 4, 6, 7, 9, 10, 11, 12, 13].
     final home = kSettingsSchema.indexWhere((c) => c.title == 'Home');
     expect(navigation.selectCategory(home), isTrue);
 
@@ -919,14 +897,14 @@ void main() {
     expect(navigation.pageDown(), isTrue);
     expect(container.read(settingsNavProvider).rowIndex, 7);
 
-    // Another 5 clamps to last row (row 9).
-    expect(navigation.pageDown(), isTrue);
-    expect(container.read(settingsNavProvider).rowIndex, 9);
+    // Another 8 clamps to the last row (row 13).
+    expect(navigation.pageDown(8), isTrue);
+    expect(container.read(settingsNavProvider).rowIndex, 13);
     expect(navigation.pageDown(), isFalse);
 
-    // 5 selectable rows up from row 9 lands on row 2.
+    // 5 selectable rows up skips heading 8 -> row 7.
     expect(navigation.pageUp(), isTrue);
-    expect(container.read(settingsNavProvider).rowIndex, 2);
+    expect(container.read(settingsNavProvider).rowIndex, 7);
 
     // Clamps to first selectable row (row 1).
     expect(navigation.pageUp(10), isTrue);
@@ -1010,6 +988,8 @@ class _NoopRoutes implements ShellRoutes {
   @override
   void openGameConfig({required CatalogApplication game}) {}
 
+  @override
+  void expandGameConfig() {}
   @override
   void leaveGameConfig() {}
 }

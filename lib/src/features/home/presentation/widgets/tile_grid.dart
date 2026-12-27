@@ -2,8 +2,8 @@
 //
 // Entering a folder switches the home tiles from the console row to a grid of
 // smaller tiles: `grid_columns` columns between the row's margins, as many rows
-// as fit the height (the dock is hidden). The selected title stays in the band above,
-// centred on the selected column, and the grid scrolls by whole rows when the
+// as fit the height (the dock is hidden). The selected title stays in the band above
+// and the grid scrolls by whole rows when the
 // selection leaves the visible ones.
 
 import 'dart:math' as math;
@@ -25,6 +25,7 @@ class TileGrid extends StatefulWidget {
     this.favorites = const {},
     this.sessionId,
     this.emptyMessage,
+    this.played,
   });
 
   final List<CatalogNode> entries;
@@ -40,6 +41,9 @@ class TileGrid extends StatefulWidget {
 
   /// Shown when [entries] is empty (e.g. a search matching nothing).
   final String? emptyMessage;
+
+  /// Time played with the selected application (`42 h`).
+  final String? played;
 
   @override
   State<TileGrid> createState() => _TileGridState();
@@ -84,7 +88,6 @@ class _TileGridState extends State<TileGrid> {
     final tileWidth = m.gridTileWidth;
     final stepX = tileWidth + m.gridColumnGap;
     final stepY = m.gridTileHeight + m.gridGap;
-    final column = selected % columns;
     // Rows are laid out from a small inset so the focus frame of the first and
     // last visible rows is not sliced by the scrolling viewport.
     final top = m.gridRowInset - _firstRow * stepY;
@@ -95,15 +98,13 @@ class _TileGridState extends State<TileGrid> {
       children: [
         TileTitleBand(
           node: entries[selected],
-          anchorX: m.gridStart + column * stepX + tileWidth / 2,
-          tileWidth: tileWidth,
-          safeInset: m.safeInset,
           leftInset: m.gridStart,
           rightInset: m.gridStart,
           height: m.titleBandHeight,
           gap: m.titleGap,
           visible: widget.focused,
           isFavorite: widget.favorites.contains(entries[selected].id),
+          played: widget.played,
         ),
         Expanded(
           // Whole rows only: the viewport stops below the last visible one,

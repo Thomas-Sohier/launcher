@@ -7,6 +7,7 @@
 // no `fontSize`, `fontWeight` or `TextStyle(` outside the theme layer.
 
 import 'package:launcher_ui/src/theme/launcher_colors.dart';
+import 'package:launcher_ui/src/theme/launcher_radii.dart';
 import 'package:launcher_ui/src/theme/launcher_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -75,13 +76,6 @@ class LauncherText {
 
   // --- Rows and items ------------------------------------------------------
 
-  /// Item of a modal menu (Guide, Power, Options…).
-  late final TextStyle menuItem = role(
-    textTheme.titleLarge,
-    colors.onSurface,
-    weight: FontWeight.w700,
-  );
-
   /// Secondary line of a modal menu item.
   late final TextStyle itemDetail = role(textTheme.bodyMedium, colors.muted);
 
@@ -91,9 +85,6 @@ class LauncherText {
     colors.onSurface,
     weight: FontWeight.w600,
   );
-
-  /// [listItem] in the secondary colour.
-  late final TextStyle listItemMuted = listItem.copyWith(color: colors.muted);
 
   /// Value being edited with the arrows.
   late final TextStyle valueEdit = role(
@@ -107,14 +98,6 @@ class LauncherText {
     textTheme.titleMedium,
     colors.onSurface,
   );
-
-  /// Value at the end of a quick menu row, read at a glance.
-  late final TextStyle quickValue = role(
-    textTheme.titleLarge,
-    colors.onSurface,
-    weight: FontWeight.w600,
-    scale: .84,
-  ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 
   /// Label of a compact 1-line quick menu row or filled level bar.
   late final TextStyle quickRowLabel = role(
@@ -164,12 +147,19 @@ class LauncherText {
     letterSpacing: 1.2 * unit,
   );
 
-  /// Zone heading of the Settings sidebar (upper-case).
-  late final TextStyle sidebarSectionLabel = role(
-    textTheme.bodyMedium,
-    colors.muted,
-    weight: FontWeight.w700,
-    letterSpacing: 1.2 * unit,
+  /// Group label of the Settings sidebar (`11 px`).
+  late final TextStyle sidebarSectionLabel = _console(
+    11,
+    colors.textSubtle,
+    FontWeight.w600,
+    tracking: .02,
+  );
+
+  /// Entry of the Settings sidebar (`13 px`).
+  late final TextStyle sidebarItem = _console(
+    13,
+    colors.sidebarText,
+    FontWeight.w500,
   );
 
   // --- Captions and chips --------------------------------------------------
@@ -178,20 +168,15 @@ class LauncherText {
   late final TextStyle caption = role(textTheme.bodyMedium, colors.muted);
 
   /// [caption] in a fixed-width face (paths, identifiers).
-  late final TextStyle captionMono = caption.copyWith(fontFamily: 'monospace');
+  late final TextStyle captionMono = caption.copyWith(
+    fontFamily: LauncherTheme.monoFamily,
+  );
 
   /// Label of a status chip; the tone is set by the caller's colour.
   late final TextStyle chipLabel = role(
     textTheme.bodyMedium,
     colors.onSurface,
     weight: FontWeight.w700,
-  );
-
-  /// Label of a key or button indicator.
-  late final TextStyle keyLabel = role(
-    textTheme.bodyMedium,
-    colors.onSurface,
-    weight: FontWeight.w800,
   );
 
   /// Charge percentage of a controller battery badge.
@@ -236,20 +221,7 @@ class LauncherText {
     color: colors.muted,
   );
 
-  // --- Controller hints ----------------------------------------------------
-
-  /// Letter inside a round controller glyph (`A`, `B`, …).
-  late final TextStyle hintGlyph = role(
-    textTheme.bodyMedium,
-    colors.background,
-    weight: FontWeight.w800,
-    scale: .92,
-  ).copyWith(height: 1);
-
-  /// Letters inside a shoulder-button glyph (`ZL`, `R`, …).
-  late final TextStyle hintGlyphWide = hintGlyph.copyWith(
-    fontSize: (textTheme.bodyMedium!.fontSize ?? 16) * unit * .78,
-  );
+  // --- Toast ---------------------------------------------------------------
 
   /// The toast message: no underline without a Scaffold above it.
   late final TextStyle toast = bodyStrong.copyWith(
@@ -257,97 +229,354 @@ class LauncherText {
     decoration: TextDecoration.none,
   );
 
-  // --- Console design-system roles (aligned to 1080p reference scale) -------
+  // --- Console roles (sizes in pixels of the 720p mock-ups) -----------------
 
-  /// Screen title (`33 px` at 1080p, w700, tight tracking).
-  late final TextStyle consoleScreenTitle = role(
-    textTheme.headlineSmall,
-    colors.onSurface,
-    weight: FontWeight.w700,
-    letterSpacing: -0.3 * unit,
+  TextStyle _console(
+    double size,
+    Color color,
+    FontWeight weight, {
+    double tracking = 0,
+    double height = 1.5,
+    bool mono = false,
+  }) => TextStyle(
+    color: color,
+    fontFamily: mono ? LauncherTheme.monoFamily : LauncherTheme.fontFamily,
+    fontSize: size * mockupPixel * unit,
+    fontWeight: weight,
+    letterSpacing: tracking * size * mockupPixel * unit,
+    height: height,
+    leadingDistribution: TextLeadingDistribution.even,
+    fontFeatures: mono ? const [FontFeature.tabularFigures()] : null,
   );
 
-  /// Top bar title (`25 px` at 1080p, w700).
-  late final TextStyle consoleTopBarTitle = role(
-    textTheme.bodyLarge,
+  /// Title of a page or of the quick menu (`18 px`, tight tracking).
+  late final TextStyle consoleScreenTitle = _console(
+    18,
     colors.onSurface,
-    weight: FontWeight.w700,
-    scale: 1.14,
+    FontWeight.w600,
+    tracking: -.025,
+    height: 28 / 18,
   );
 
-  /// Interactive row label (`22 px` at 1080p, w600 — matches `listItem`).
-  late final TextStyle consoleRowLabel = role(
-    textTheme.bodyLarge,
+  /// Title of a quick menu tab (`16 px`).
+  late final TextStyle quickMenuTitle = _console(
+    16,
+    colors.onSurface,
+    FontWeight.w600,
+    tracking: -.01,
+  );
+
+  /// Line under [quickMenuTitle] (`12 px`).
+  late final TextStyle quickMenuSubtitle = _console(
+    12,
+    colors.muted,
+    FontWeight.w400,
+  );
+
+  /// L / R at the ends of the quick menu's rail (`10 px`, fixed width).
+  late final TextStyle quickRailKey = _console(
+    10,
+    colors.muted,
+    FontWeight.w600,
+    mono: true,
+  );
+
+  /// Live reading next to a title (`11 px`, fixed width).
+  late final TextStyle quickReading = _console(
+    11,
+    colors.muted,
+    FontWeight.w400,
+    mono: true,
+  );
+
+  /// Second line of a live reading (`10 px`, fixed width).
+  late final TextStyle quickReadingSmall = _console(
+    10,
+    colors.muted,
+    FontWeight.w400,
+    mono: true,
+  );
+
+  /// Name of a telemetry card (`11 px`).
+  late final TextStyle quickCardTitle = _console(
+    11,
+    colors.textSecondary,
+    FontWeight.w600,
+  );
+
+  /// Line under [consoleScreenTitle] (`12 px`).
+  late final TextStyle consoleScreenSubtitle = _console(
+    12,
+    colors.muted,
+    FontWeight.w400,
+    height: 16 / 12,
+  );
+
+  /// Title of a top bar (`15 px`).
+  late final TextStyle consoleTopBarTitle = _console(
+    15,
+    colors.onSurface,
+    FontWeight.w600,
+    tracking: -.025,
+  );
+
+  /// Label of a row (`13 px`).
+  late final TextStyle consoleRowLabel = _console(
+    13,
     colors.rowLabel,
-    weight: FontWeight.w600,
+    FontWeight.w500,
   );
 
-  /// Interactive row description (`17 px` at 1080p, w500).
-  late final TextStyle consoleRowDescription = role(
-    textTheme.bodyMedium,
+  /// [consoleRowLabel], heavier (WireGuard row, card titles).
+  late final TextStyle consoleRowLabelStrong = consoleRowLabel.copyWith(
+    fontWeight: FontWeight.w600,
+  );
+
+  /// Description under a row label (`11 px`).
+  late final TextStyle consoleRowDescription = _console(
+    11,
+    colors.rowDescription,
+    FontWeight.w400,
+  );
+
+  /// Sentence-case section header (`11 px`).
+  late final TextStyle consoleSectionLabel = _console(
+    11,
     colors.muted,
-    weight: FontWeight.w500,
-    scale: 0.85,
+    FontWeight.w600,
+    tracking: .02,
   );
 
-  /// Sentence-case muted section header (`17.5 px` at 1080p, w700).
-  late final TextStyle consoleSectionLabel = role(
-    textTheme.bodyMedium,
-    colors.muted,
-    weight: FontWeight.w700,
-    letterSpacing: 0.3 * unit,
-    scale: 0.88,
-  );
-
-  /// Numeric or active status value (`20 px` at 1080p, w700, tabular).
-  late final TextStyle consoleValue = role(
-    textTheme.bodyMedium,
+  /// Figure or value that can be changed (`12 px`, fixed width).
+  late final TextStyle consoleValue = _console(
+    12,
     colors.accent,
-    weight: FontWeight.w700,
-  ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    FontWeight.w600,
+    height: 16 / 12,
+    mono: true,
+  );
 
-  /// Quick tile label (`19 px` at 1080p, w600).
-  late final TextStyle consoleTileLabel = role(
-    textTheme.bodyMedium,
+  /// Small figure (`11 px`, fixed width).
+  late final TextStyle consoleValueSmall = _console(
+    11,
+    colors.accent,
+    FontWeight.w600,
+    mono: true,
+  );
+
+  /// Current choice, above a segmented control (`11 px`).
+  late final TextStyle consoleSegmentValue = _console(
+    11,
+    colors.accent,
+    FontWeight.w500,
+  );
+
+  /// Label of a quick tile (`12 px`).
+  late final TextStyle consoleTileLabel = _console(
+    12,
     colors.rowLabel,
-    weight: FontWeight.w600,
-    scale: 0.95,
+    FontWeight.w600,
+    tracking: .005,
   );
 
-  /// Quick tile status (`15 px` at 1080p, w600).
-  late final TextStyle consoleTileStatus = role(
-    textTheme.bodyMedium,
-    colors.textSubtle,
-    weight: FontWeight.w600,
-    scale: 0.75,
+  /// Status in the corner of a quick tile (`10 px`).
+  late final TextStyle consoleTileStatus = _console(
+    10,
+    colors.tileStatus,
+    FontWeight.w600,
   );
 
-  /// Segmented control option label (`17.5 px` at 1080p, w600).
-  late final TextStyle consoleSegmentLabel = role(
-    textTheme.bodyMedium,
+  /// Option of a segmented control (`11 px`).
+  late final TextStyle consoleSegmentLabel = _console(
+    11,
     colors.segmentInactiveText,
-    weight: FontWeight.w600,
-    scale: 0.88,
+    FontWeight.w600,
   );
 
-  /// Secondary mono-style subtitle (tabular, e.g. WireGuard `tunnel · ip`).
-  late final TextStyle consoleSubtitleMono = role(
-    textTheme.bodyMedium,
-    colors.muted,
-    weight: FontWeight.w500,
-    scale: 0.8,
-  ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+  /// Fixed-width second line (`tunnel · address`, `11 px`).
+  late final TextStyle consoleSubtitleMono = _console(
+    11,
+    colors.rowIcon,
+    FontWeight.w400,
+    mono: true,
+  );
 
-  /// Controller glyph label (`16 px` at 1080p, w800).
-  late final TextStyle consoleGlyphLabel = role(
-    textTheme.bodyMedium,
+  /// Letter of a controller glyph (`10 px`), and of a shoulder one (`9 px`).
+  late final TextStyle consoleGlyphLabel = _console(
+    10,
     colors.onSurface,
-    weight: FontWeight.w800,
-    scale: 0.8,
-  ).copyWith(height: 1);
+    FontWeight.w700,
+    height: 1,
+    mono: true,
+  );
+  late final TextStyle consoleGlyphWideLabel = _console(
+    9,
+    colors.onSurface,
+    FontWeight.w700,
+    height: 1,
+    mono: true,
+  );
 
-  /// Compact shoulder glyph label (`13.5 px` at 1080p, w800).
-  late final TextStyle consoleGlyphWideLabel = consoleGlyphLabel.copyWith(
-    fontSize: (textTheme.bodyMedium!.fontSize ?? 20) * unit * 0.68,
+  /// Reading of a top bar (`11 px`, fixed width).
+  late final TextStyle consoleBarFigure = _console(
+    11,
+    colors.textSecondary,
+    FontWeight.w400,
+    mono: true,
+  );
+
+  /// Remark at the left of a footer (`11 px`).
+  late final TextStyle consoleFooterNote = activitySource;
+
+  /// Total of the profile card (`14 px`, fixed width) and the line under it.
+  late final TextStyle profileTotal = _console(
+    14,
+    colors.onSurface,
+    FontWeight.w600,
+    mono: true,
+  );
+  late final TextStyle profileCount = _console(
+    11,
+    colors.rowDescription,
+    FontWeight.w400,
+    mono: true,
+  );
+
+  /// Line of the activity card: title (`12 px`), source and time.
+  late final TextStyle activityTitle = _console(
+    12,
+    colors.onSurface,
+    FontWeight.w500,
+  );
+  late final TextStyle activitySource = _console(
+    11,
+    colors.tileStatus,
+    FontWeight.w400,
+  );
+  late final TextStyle activityTime = _console(
+    11.5,
+    colors.textSecondary,
+    FontWeight.w500,
+    mono: true,
+  );
+
+  /// Lines of the Library and Applications pages: name of an application
+  /// (`13.5 px`), its command (`10.5 px`) and figures (`11 px`), the path of a
+  /// folder and the total of the catalogue (`12 px`), the way back.
+  late final TextStyle applicationTitle = _console(
+    13.5,
+    colors.onSurface,
+    FontWeight.w600,
+  );
+  late final TextStyle applicationCommand = _console(
+    10.5,
+    colors.textSubtle,
+    FontWeight.w400,
+    mono: true,
+  );
+  late final TextStyle applicationFigure = profileCount;
+  late final TextStyle listCount = _console(
+    11,
+    colors.tileStatus,
+    FontWeight.w400,
+    mono: true,
+  );
+  late final TextStyle folderPath = _console(
+    12,
+    colors.rowLabel,
+    FontWeight.w500,
+    mono: true,
+  );
+  late final TextStyle catalogTotal = _console(
+    12,
+    colors.rowLabel,
+    FontWeight.w600,
+    mono: true,
+  );
+  late final TextStyle breadcrumbParent = _console(
+    12,
+    colors.textSecondary,
+    FontWeight.w500,
+  );
+  late final TextStyle breadcrumbCurrent = _console(
+    12,
+    colors.onSurface,
+    FontWeight.w600,
+  );
+
+  /// Message of a dialog (`12 px`).
+  late final TextStyle consoleMessage = consoleScreenSubtitle.copyWith(
+    height: 1.5,
+  );
+
+  /// Title of a dialog (`15 px`).
+  late final TextStyle consoleHeaderTitle = _console(
+    15,
+    colors.onSurface,
+    FontWeight.w600,
+  );
+
+  /// Name of the application a dialog is about (`16 px`), and of the paused one
+  /// in the Guide (`17 px`).
+  late final TextStyle consoleDialogTitle = _console(
+    16,
+    colors.onSurface,
+    FontWeight.w600,
+  );
+  late final TextStyle consoleGuideTitle = _console(
+    17,
+    colors.onSurface,
+    FontWeight.w600,
+    tracking: -.01,
+  );
+
+  /// "Label: value" line of a dialog (`12 px`), and a command line.
+  late final TextStyle consoleDetailLabel = consoleMessage;
+  late final TextStyle consoleDetailValue = _console(
+    12,
+    colors.rowLabel,
+    FontWeight.w500,
+  );
+  late final TextStyle consoleCode = _console(
+    11,
+    colors.rowLabel,
+    FontWeight.w400,
+    mono: true,
+  );
+
+  /// Words beside a controller glyph, in every footer (`11 px`).
+  late final TextStyle consoleHint = _console(
+    11,
+    colors.rowIcon,
+    FontWeight.w400,
+  );
+
+  /// Controllers: name of one (`14 px`), of a Bluetooth device (`13 px`),
+  /// charge (`12 px`) and the words of a small button (`11 px`).
+  late final TextStyle controllerName = _console(
+    14,
+    colors.onSurface,
+    FontWeight.w600,
+  );
+  late final TextStyle bluetoothName = _console(
+    13,
+    colors.onSurface,
+    FontWeight.w600,
+  );
+  late final TextStyle controllerCharge = _console(
+    12,
+    colors.rowLabel,
+    FontWeight.w600,
+    mono: true,
+  );
+  late final TextStyle compactButton = _console(
+    11,
+    colors.rowLabel,
+    FontWeight.w500,
+  );
+  late final TextStyle compactButtonStrong = _console(
+    11,
+    colors.rowLabel,
+    FontWeight.w600,
   );
 }

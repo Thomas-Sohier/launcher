@@ -42,6 +42,7 @@ import 'package:switch_launcher/src/features/screenshot/application/screenshot_p
 import 'package:switch_launcher/src/features/system/application/linux_mount_watcher.dart';
 import 'package:switch_launcher/src/features/system/application/mount_watcher_port.dart';
 import 'package:switch_launcher/src/features/system/application/system_info_port.dart';
+import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_port.dart';
 import 'package:switch_launcher/src/features/update/application/app_update_port.dart';
 import 'package:switch_launcher/src/features/update/application/update_check_store.dart';
 import 'package:switch_launcher/src/providers/app_source_providers.dart';
@@ -65,6 +66,7 @@ import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/providers/screenshot_providers.dart';
 import 'package:switch_launcher/src/providers/system_monitor_providers.dart';
 import 'package:switch_launcher/src/providers/system_providers.dart';
+import 'package:switch_launcher/src/providers/system_toggles_providers.dart';
 import 'package:switch_launcher/src/providers/update_providers.dart';
 
 import 'support/no_unix_sockets.dart';
@@ -133,6 +135,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   createEppPort = () => const UnsupportedEpp();
   // ...nor invokes wpctl to list/switch audio outputs.
   createAudioRoutePort = () => const UnsupportedAudioRoute();
+  // ...nor mutes the microphone or writes gamescope's colour atoms.
+  createSystemTogglesPort = (_) => const UnsupportedSystemToggles();
   // ...nor captures screenshots with grim.
   createScreenshotPort = () => const UnsupportedScreenshot();
   // ...nor probes the developer's install dir or contacts GitHub.

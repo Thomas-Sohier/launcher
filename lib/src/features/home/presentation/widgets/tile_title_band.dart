@@ -1,42 +1,34 @@
 // Layer 5 — the selected tile's title & quiet metadata band, shared by the
 // row and the folder grid.
 //
-// Google AI Studio layout: full-width band anchored inside [safeInset],
-// bottom-aligned [gap] above the tile row. Left: crisp white title + muted
-// metadata (`source · detail`). Right: accent favorite star + label when the
-// selected entry is pinned.
-
-import 'dart:math' as math;
+// Band from [leftInset] to [rightInset], its line ending [gap] above the tiles.
+// Left: the title, then muted metadata (`source · category · play time`). Right:
+// accent favorite star + label when the selected entry is pinned.
 
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
+import 'package:switch_launcher/src/features/catalog/presentation/application_meta.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 class TileTitleBand extends StatelessWidget {
   const TileTitleBand({
     super.key,
     required this.node,
-    required this.anchorX,
-    required this.tileWidth,
-    required this.safeInset,
-    this.leftInset,
-    this.rightInset,
+    required this.leftInset,
+    required this.rightInset,
     required this.height,
     required this.gap,
     required this.visible,
     this.isFavorite = false,
+    this.played,
   });
 
   final CatalogNode node;
 
-  /// Centre X of the selected tile, kept for API compatibility.
-  final double anchorX;
-  final double tileWidth;
-  final double safeInset;
-  final double? leftInset;
-  final double? rightInset;
+  final double leftInset;
+  final double rightInset;
   final double height;
 
   /// Space between the title's last line and the tile.
@@ -46,11 +38,14 @@ class TileTitleBand extends StatelessWidget {
   /// Shows the right-aligned accent favorite indicator when true.
   final bool isFavorite;
 
+  /// Time played (`42 h`); null when there is none to tell.
+  final String? played;
+
   @override
   Widget build(BuildContext context) {
     final style = context.style;
     final colors = style.colors;
-    final surfaces = style.surfaces;
+    final home = style.home;
     final strings = context.launcher.strings;
     return SizedBox(
       height: height,
@@ -59,37 +54,35 @@ class TileTitleBand extends StatelessWidget {
         duration: context.motion.fast,
         child: Padding(
           padding: EdgeInsets.only(
-            left: leftInset ?? safeInset,
-            right: rightInset ?? safeInset,
-            bottom: math.max(0.0, gap),
+            left: leftInset,
+            right: rightInset,
+            bottom: gap,
           ),
           child: Align(
             alignment: Alignment.bottomLeft,
             child: ContentSwitcher(
               value: node.id,
               direction: 0,
-              from: .2,
+              from: context.motion.switchFromSubtle,
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
                 children: [
-                  Expanded(child: SelectedTitle(node: node)),
+                  Expanded(
+                    child: SelectedTitle(node: node, played: played),
+                  ),
                   if (isFavorite) ...[
-                    SizedBox(width: surfaces.consoleSectionGap),
+                    SizedBox(width: home.titleMetaGap),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
                           Icons.star_rounded,
-                          size: surfaces.consoleIconSize,
+                          size: home.favoriteIconSize,
                           color: colors.accent,
                         ),
-                        SizedBox(width: surfaces.consoleSmallGap),
+                        SizedBox(width: home.favoriteGap),
                         Text(
                           strings.text('Favorite'),
-                          style: style.text.consoleSegmentLabel.copyWith(
-                            color: colors.accent,
-                          ),
+                          style: home.favoriteLabel,
                         ),
                       ],
                     ),
@@ -105,51 +98,40 @@ class TileTitleBand extends StatelessWidget {
 }
 
 class SelectedTitle extends StatelessWidget {
-  const SelectedTitle({super.key, required this.node});
+  const SelectedTitle({super.key, required this.node, this.played});
 
   final CatalogNode node;
 
+  /// Time played (`42 h`); null when there is none to tell.
+  final String? played;
+
   @override
   Widget build(BuildContext context) {
-    final style = context.style;
-    final colors = style.colors;
-    final home = style.home;
+    final home = context.style.home;
     final strings = context.launcher.strings;
     final node = this.node;
-    final detail = node is CatalogFolder
-        ? strings.applicationCount(node.children.length)
-        : node.subtitle;
-    final badge = node is CatalogFolder ? null : node.badge;
-    final metaParts = [
-      if (badge != null && badge.isNotEmpty) badge,
-      if (detail != null && detail.isNotEmpty) detail,
-    ];
+    final spans = applicationMetaSpans(
+      home,
+      source: switch (node) {
+        CatalogFolder() => strings.applicationCount(node.children.length),
+        CatalogApplication() => applicationSource(node, strings),
+        _ => node.subtitle ?? '',
+      },
+      played: played,
+    );
     return Text.rich(
       TextSpan(
         text: node.title,
         children: [
-          if (metaParts.isNotEmpty) ...[
-            TextSpan(text: '   ', style: home.selectedSubtitle),
-            for (final (i, part) in metaParts.indexed) ...[
-              if (i > 0)
-                TextSpan(
-                  text: ' · ',
-                  style: home.selectedSubtitle.copyWith(
-                    color: colors.textSubtle,
-                  ),
-                ),
-              TextSpan(
-                text: part,
-                style: home.selectedSubtitle.copyWith(color: colors.muted),
-              ),
-            ],
+          if (spans.isNotEmpty) ...[
+            WidgetSpan(child: SizedBox(width: home.titleMetaGap)),
+            ...spans,
           ],
         ],
       ),
-      maxLines: 2,
+      maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      textAlign: TextAlign.left,
-      style: home.selectedTitle.copyWith(color: colors.onSurface),
+      style: home.selectedTitle,
     );
   }
 }

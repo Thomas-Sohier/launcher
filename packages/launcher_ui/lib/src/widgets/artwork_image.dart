@@ -12,6 +12,7 @@ class ArtworkImage extends StatelessWidget {
     this.width,
     this.height,
     this.borderRadius,
+    this.overlay,
     this.fit = BoxFit.cover,
   });
 
@@ -23,6 +24,9 @@ class ArtworkImage extends StatelessWidget {
   final double? height;
   final BorderRadius? borderRadius;
   final Widget fallback;
+
+  /// Drawn over the picture, never over [fallback].
+  final Widget? overlay;
   final BoxFit fit;
 
   @override
@@ -41,6 +45,16 @@ class ArtworkImage extends StatelessWidget {
         fit: fit,
         width: height == null ? null : width,
         height: height,
+        frameBuilder: switch (overlay) {
+          null => null,
+          final overlay => (_, child, _, _) => Stack(
+            fit: StackFit.passthrough,
+            children: [
+              child,
+              Positioned.fill(child: overlay),
+            ],
+          ),
+        },
         errorBuilder: (_, __, ___) => fallback,
       ),
     );

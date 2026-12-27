@@ -6,6 +6,7 @@
 
 import 'package:launcher_ui/src/theme/launcher_motion.dart';
 import 'package:launcher_ui/src/theme/launcher_style.dart';
+import 'package:launcher_ui/src/theme/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Sentence-case muted section header (`11 px`, w600, subtle tracking).
@@ -53,12 +54,12 @@ class ConsoleGlyph extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            Icons.chevron_left_rounded,
+            LucideIcons.chevronLeft,
             size: iconSize,
             color: style.colors.onSurface,
           ),
           Icon(
-            Icons.chevron_right_rounded,
+            LucideIcons.chevronRight,
             size: iconSize,
             color: style.colors.onSurface,
           ),
@@ -66,7 +67,7 @@ class ConsoleGlyph extends StatelessWidget {
       );
     } else if (isUpDown) {
       child = Icon(
-        Icons.unfold_more_rounded,
+        LucideIcons.chevronsUpDown,
         size: height * .68,
         color: style.colors.onSurface,
       );
@@ -102,6 +103,7 @@ class ConsoleCard extends StatelessWidget {
     this.focused = false,
     this.active = false,
     this.danger = false,
+    this.dimmed = false,
     this.padding,
     this.borderRadius,
     this.height,
@@ -112,6 +114,9 @@ class ConsoleCard extends StatelessWidget {
   final bool focused;
   final bool active;
   final bool danger;
+
+  /// Fades the content (not the focus ring) of a control that does nothing.
+  final bool dimmed;
   final EdgeInsetsGeometry? padding;
   final BorderRadius? borderRadius;
   final double? height;
@@ -137,9 +142,15 @@ class ConsoleCard extends StatelessWidget {
       duration: context.motion.fast,
       curve: context.motion.standard,
       height: height,
-      padding: padding ?? surfaces.consoleCardPadding,
+      // The border is drawn inside the card, as on the mock-ups: it takes no
+      // room of its own.
+      padding: (padding ?? surfaces.consoleCardPadding)
+          .subtract(decoration.padding)
+          .clamp(EdgeInsets.zero, EdgeInsetsGeometry.infinity),
       decoration: decoration,
-      child: child,
+      child: dimmed
+          ? Opacity(opacity: surfaces.consoleDisabledOpacity, child: child)
+          : child,
     );
 
     if (onTap == null) return content;
@@ -163,6 +174,7 @@ class ConsoleSliderCard extends StatelessWidget {
     this.min = 0,
     this.max = 100,
     this.focused = false,
+    this.disabledReason,
     this.onTap,
     this.onChanged,
   });
@@ -174,6 +186,10 @@ class ConsoleSliderCard extends StatelessWidget {
   final double min;
   final double max;
   final bool focused;
+
+  /// Why the system cannot drive this control: it is dimmed, ignores presses
+  /// and shows the reason. Null: the control works.
+  final String? disabledReason;
   final VoidCallback? onTap;
   final ValueChanged<double>? onChanged;
 
@@ -181,6 +197,7 @@ class ConsoleSliderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = context.style;
     final surfaces = style.surfaces;
+    final enabled = disabledReason == null;
     final span = (max - min).abs();
     final fraction = span <= 0 ? 0.0 : ((value - min) / span).clamp(0.0, 1.0);
     final trackHeight = surfaces.consoleSliderTrackHeight;
@@ -188,7 +205,8 @@ class ConsoleSliderCard extends StatelessWidget {
 
     return ConsoleCard(
       focused: focused,
-      onTap: onTap,
+      dimmed: !enabled,
+      onTap: enabled ? onTap : null,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -199,7 +217,7 @@ class ConsoleSliderCard extends StatelessWidget {
                 Icon(
                   icon,
                   size: surfaces.consoleIconSize,
-                  color: style.colors.muted,
+                  color: style.colors.rowIcon,
                 ),
                 SizedBox(width: surfaces.consoleInlineGap),
               ],
@@ -215,6 +233,13 @@ class ConsoleSliderCard extends StatelessWidget {
               Text(displayValue, style: style.text.consoleValue),
             ],
           ),
+          if (disabledReason case final reason?)
+            Text(
+              reason,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style.text.consoleRowDescription,
+            ),
           SizedBox(height: surfaces.consoleRowGap),
           LayoutBuilder(
             builder: (context, constraints) {
@@ -255,7 +280,7 @@ class ConsoleSliderCard extends StatelessWidget {
                 ),
               );
 
-              if (onChanged == null || width <= 0) return bar;
+              if (!enabled || onChanged == null || width <= 0) return bar;
               void handle(Offset local) {
                 final nextFraction = (local.dx / width).clamp(0.0, 1.0);
                 onChanged!(min + span * nextFraction);
@@ -294,6 +319,7 @@ class ConsoleSegmentedControl<T> extends StatelessWidget {
     this.label,
     this.valueLabel,
     this.focused = false,
+    this.disabledReason,
     this.onTap,
     this.onChanged,
   });
@@ -303,6 +329,10 @@ class ConsoleSegmentedControl<T> extends StatelessWidget {
   final String? label;
   final String? valueLabel;
   final bool focused;
+
+  /// Why the system cannot drive this control: it is dimmed, ignores presses
+  /// and shows the reason. Null: the control works.
+  final String? disabledReason;
   final VoidCallback? onTap;
   final ValueChanged<T>? onChanged;
 
@@ -310,6 +340,7 @@ class ConsoleSegmentedControl<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = context.style;
     final surfaces = style.surfaces;
+    final enabled = disabledReason == null;
     String? resolvedValueLabel = valueLabel;
     if (resolvedValueLabel == null && label != null) {
       for (final opt in options) {
@@ -322,7 +353,8 @@ class ConsoleSegmentedControl<T> extends StatelessWidget {
 
     return ConsoleCard(
       focused: focused,
-      onTap: onTap,
+      dimmed: !enabled,
+      onTap: enabled ? onTap : null,
       padding: label != null
           ? surfaces.consoleCardPadding
           : surfaces.consoleTrackPadding,
@@ -343,10 +375,20 @@ class ConsoleSegmentedControl<T> extends StatelessWidget {
                 ),
                 if (resolvedValueLabel != null) ...[
                   SizedBox(width: surfaces.consoleInlineGap),
-                  Text(resolvedValueLabel, style: style.text.consoleValue),
+                  Text(
+                    resolvedValueLabel,
+                    style: style.text.consoleSegmentValue,
+                  ),
                 ],
               ],
             ),
+            if (disabledReason case final reason?)
+              Text(
+                reason,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style.text.consoleRowDescription,
+              ),
             SizedBox(height: surfaces.consoleRowGap),
           ],
           Container(
@@ -362,7 +404,7 @@ class ConsoleSegmentedControl<T> extends StatelessWidget {
                     child: _ConsoleSegmentPill(
                       label: opt.label,
                       selected: opt.value == value,
-                      onTap: onChanged == null
+                      onTap: !enabled || onChanged == null
                           ? null
                           : () => onChanged!(opt.value),
                     ),
@@ -433,6 +475,7 @@ class ConsoleQuickTile extends StatelessWidget {
     this.active = false,
     this.danger = false,
     this.focused = false,
+    this.disabledReason,
     this.onTap,
   });
 
@@ -442,6 +485,10 @@ class ConsoleQuickTile extends StatelessWidget {
   final bool active;
   final bool danger;
   final bool focused;
+
+  /// Why the system cannot drive this control: it is dimmed, ignores presses
+  /// and shows the reason. Null: the control works.
+  final String? disabledReason;
   final VoidCallback? onTap;
 
   @override
@@ -449,30 +496,28 @@ class ConsoleQuickTile extends StatelessWidget {
     final style = context.style;
     final colors = style.colors;
     final surfaces = style.surfaces;
+    final enabled = disabledReason == null;
     final tint = danger
         ? colors.danger
         : active
         ? colors.accent
-        : colors.textSubtle;
+        : colors.tileStatus;
     final iconColor = danger
         ? colors.danger
         : active
         ? colors.accent
-        : colors.muted;
-    final labelColor = active || danger
-        ? colors.onSurface
-        : colors.textSecondary;
+        : colors.rowIcon;
 
     return ConsoleCard(
-      height: surfaces.consoleTileHeight,
       padding: surfaces.consoleTilePadding,
-      active: active && !danger,
+      active: active && !danger && enabled,
       danger: danger,
       focused: focused,
-      onTap: onTap,
+      dimmed: !enabled,
+      onTap: enabled ? onTap : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -480,7 +525,7 @@ class ConsoleQuickTile extends StatelessWidget {
               Icon(icon, size: surfaces.consoleIconSize, color: iconColor),
               Flexible(
                 child: Text(
-                  statusLabel,
+                  disabledReason ?? statusLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: style.text.consoleTileStatus.copyWith(color: tint),
@@ -488,11 +533,12 @@ class ConsoleQuickTile extends StatelessWidget {
               ),
             ],
           ),
+          SizedBox(height: surfaces.consoleTileLabelGap),
           Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: style.text.consoleTileLabel.copyWith(color: labelColor),
+            style: style.text.consoleTileLabel,
           ),
         ],
       ),
@@ -536,10 +582,9 @@ class ConsoleWireGuardRow extends StatelessWidget {
     final style = context.style;
     final colors = style.colors;
     final surfaces = style.surfaces;
-    final statusColor = active ? colors.accent : colors.textSubtle;
+    final statusColor = active && !disabled ? colors.accent : colors.tileStatus;
 
     return ConsoleCard(
-      height: surfaces.consoleWireGuardHeight,
       active: active && !disabled,
       focused: focused,
       onTap: onTap,
@@ -548,29 +593,31 @@ class ConsoleWireGuardRow extends StatelessWidget {
           Icon(
             icon,
             size: surfaces.consoleIconSize,
-            color: active && !disabled ? colors.accent : colors.muted,
+            color: active && !disabled ? colors.accent : colors.rowIcon,
           ),
-          SizedBox(width: surfaces.consoleInlineGap),
+          SizedBox(width: surfaces.consoleIconGap),
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Text(title, style: style.text.consoleRowLabel),
-                    SizedBox(width: surfaces.consoleInlineGap),
-                    Flexible(
-                      child: Text(
+                // Shrinks together in a narrow drawer (large interface).
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(title, style: style.text.consoleRowLabelStrong),
+                      SizedBox(width: surfaces.consoleInlineGap),
+                      Text(
                         statusLabel,
                         maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: style.text.consoleTileStatus.copyWith(
                           color: statusColor,
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 Text(
                   subtitle,
@@ -583,43 +630,35 @@ class ConsoleWireGuardRow extends StatelessWidget {
           ),
           SizedBox(width: surfaces.consoleInlineGap),
           Opacity(
-            opacity: disabled ? 0.35 : 1.0,
+            opacity: disabled ? surfaces.consoleDisabledOpacity : 1.0,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                _ConsoleChevron(
+                  icon: LucideIcons.chevronLeft,
+                  small: true,
                   onTap: disabled ? null : onPrev,
-                  child: Icon(
-                    Icons.chevron_left_rounded,
-                    size: surfaces.consoleChevronSize,
-                    color: colors.muted,
-                  ),
                 ),
                 ConstrainedBox(
                   constraints: BoxConstraints(
-                    minWidth: surfaces.consoleStepperValueMinWidth,
+                    minWidth: surfaces.consoleTunnelMinWidth,
                   ),
                   child: Text(
                     tunnelLabel,
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: style.text.consoleValue.copyWith(
+                    style: style.text.consoleValueSmall.copyWith(
                       color: active && !disabled
                           ? colors.accent
                           : colors.textSecondary,
                     ),
                   ),
                 ),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                _ConsoleChevron(
+                  icon: LucideIcons.chevronRight,
+                  small: true,
                   onTap: disabled ? null : onNext,
-                  child: Icon(
-                    Icons.chevron_right_rounded,
-                    size: surfaces.consoleChevronSize,
-                    color: colors.muted,
-                  ),
                 ),
               ],
             ),
@@ -639,6 +678,7 @@ class ConsoleStepperRow extends StatelessWidget {
     this.description,
     this.leading,
     this.focused = false,
+    this.disabledReason,
     this.onTap,
     this.onPrev,
     this.onNext,
@@ -649,6 +689,10 @@ class ConsoleStepperRow extends StatelessWidget {
   final String? description;
   final Widget? leading;
   final bool focused;
+
+  /// Why the system cannot drive this control: it is dimmed, ignores presses
+  /// and shows the reason. Null: the control works.
+  final String? disabledReason;
   final VoidCallback? onTap;
   final VoidCallback? onPrev;
   final VoidCallback? onNext;
@@ -656,12 +700,13 @@ class ConsoleStepperRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = context.style;
-    final colors = style.colors;
     final surfaces = style.surfaces;
+    final enabled = disabledReason == null;
 
     return ConsoleCard(
       focused: focused,
-      onTap: onTap,
+      dimmed: !enabled,
+      onTap: enabled ? onTap : null,
       child: Row(
         children: [
           Expanded(
@@ -675,9 +720,9 @@ class ConsoleStepperRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: style.text.consoleRowLabel,
                 ),
-                if (description != null)
+                if (disabledReason ?? description case final description?)
                   Text(
-                    description!,
+                    description,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: style.text.consoleRowDescription,
@@ -690,15 +735,11 @@ class ConsoleStepperRow extends StatelessWidget {
             leading!,
             SizedBox(width: surfaces.consoleInlineGap),
           ],
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onPrev,
-            child: Icon(
-              Icons.chevron_left_rounded,
-              size: surfaces.consoleChevronSize,
-              color: colors.muted,
-            ),
+          _ConsoleChevron(
+            icon: LucideIcons.chevronLeft,
+            onTap: enabled ? onPrev : null,
           ),
+          SizedBox(width: surfaces.consoleStepperGap),
           ConstrainedBox(
             constraints: BoxConstraints(
               minWidth: surfaces.consoleStepperValueMinWidth,
@@ -711,14 +752,10 @@ class ConsoleStepperRow extends StatelessWidget {
               style: style.text.consoleValue,
             ),
           ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onNext,
-            child: Icon(
-              Icons.chevron_right_rounded,
-              size: surfaces.consoleChevronSize,
-              color: colors.muted,
-            ),
+          SizedBox(width: surfaces.consoleStepperGap),
+          _ConsoleChevron(
+            icon: LucideIcons.chevronRight,
+            onTap: enabled ? onNext : null,
           ),
         ],
       ),
@@ -735,6 +772,7 @@ class ConsoleToggleRow extends StatelessWidget {
     required this.checked,
     this.description,
     this.focused = false,
+    this.disabledReason,
     this.onTap,
   });
 
@@ -742,16 +780,22 @@ class ConsoleToggleRow extends StatelessWidget {
   final bool checked;
   final String? description;
   final bool focused;
+
+  /// Why the system cannot drive this control: it is dimmed, ignores presses
+  /// and shows the reason. Null: the control works.
+  final String? disabledReason;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final style = context.style;
     final surfaces = style.surfaces;
+    final enabled = disabledReason == null;
 
     return ConsoleCard(
       focused: focused,
-      onTap: onTap,
+      dimmed: !enabled,
+      onTap: enabled ? onTap : null,
       child: Row(
         children: [
           Expanded(
@@ -765,9 +809,9 @@ class ConsoleToggleRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: style.text.consoleRowLabel,
                 ),
-                if (description != null)
+                if (disabledReason ?? description case final description?)
                   Text(
-                    description!,
+                    description,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: style.text.consoleRowDescription,
@@ -811,6 +855,7 @@ class ConsoleActionRow extends StatelessWidget {
     this.trailingText,
     this.destructive = false,
     this.focused = false,
+    this.disabledReason,
     this.onTap,
   });
 
@@ -820,6 +865,10 @@ class ConsoleActionRow extends StatelessWidget {
   final String? trailingText;
   final bool destructive;
   final bool focused;
+
+  /// Why the system cannot drive this control: it is dimmed, ignores presses
+  /// and shows the reason. Null: the control works.
+  final String? disabledReason;
   final VoidCallback? onTap;
 
   @override
@@ -827,20 +876,21 @@ class ConsoleActionRow extends StatelessWidget {
     final style = context.style;
     final colors = style.colors;
     final surfaces = style.surfaces;
+    final enabled = disabledReason == null;
 
     return ConsoleCard(
-      danger: destructive,
       focused: focused,
-      onTap: onTap,
+      dimmed: !enabled,
+      onTap: enabled ? onTap : null,
       child: Row(
         children: [
           if (icon != null) ...[
             Icon(
               icon,
               size: surfaces.consoleIconSize,
-              color: destructive ? colors.danger : colors.muted,
+              color: destructive ? colors.danger : colors.rowIcon,
             ),
-            SizedBox(width: surfaces.consoleInlineGap),
+            SizedBox(width: surfaces.consoleIconGap),
           ],
           Expanded(
             child: Column(
@@ -855,9 +905,9 @@ class ConsoleActionRow extends StatelessWidget {
                     color: destructive ? colors.dangerText : colors.rowLabel,
                   ),
                 ),
-                if (description != null)
+                if (disabledReason ?? description case final description?)
                   Text(
-                    description!,
+                    description,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: style.text.consoleRowDescription,
@@ -867,15 +917,57 @@ class ConsoleActionRow extends StatelessWidget {
           ),
           if (trailingText != null) ...[
             SizedBox(width: surfaces.consoleInlineGap),
-            Text(trailingText!, style: style.text.consoleRowDescription),
+            // The label keeps most of the row beside a long path or command.
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: surfaces.consoleTrailingMaxWidth,
+              ),
+              child: Text(
+                trailingText!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style.text.consoleRowDescription,
+              ),
+            ),
           ],
           SizedBox(width: surfaces.consoleSmallGap),
           Icon(
-            Icons.chevron_right_rounded,
-            size: surfaces.consoleChevronSize,
-            color: colors.textSubtle,
+            LucideIcons.chevronRight,
+            size: surfaces.consoleChevronSmallSize,
+            color: colors.rowChevron,
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Chevron pressed to step a value, in a square large enough for a finger.
+class _ConsoleChevron extends StatelessWidget {
+  const _ConsoleChevron({required this.icon, this.small = false, this.onTap});
+
+  final IconData icon;
+  final bool small;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style;
+    final surfaces = style.surfaces;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox.square(
+        dimension: small
+            ? surfaces.consoleChevronSmallBox
+            : surfaces.consoleChevronBox,
+        child: Icon(
+          icon,
+          size: small
+              ? surfaces.consoleChevronSmallSize
+              : surfaces.consoleChevronSize,
+          color: style.colors.rowIcon,
+        ),
       ),
     );
   }

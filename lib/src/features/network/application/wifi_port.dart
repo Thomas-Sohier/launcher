@@ -38,6 +38,13 @@ abstract interface class WifiPort {
   /// fails, the previous choice is put back.
   Future<void> setStays(String ssid, {required bool stays});
 
+  /// Whether the machine joins the saved network [ssid] by itself. The current
+  /// connection is left alone.
+  Future<void> setAutoConnect(String ssid, {required bool on});
+
+  /// Joins the network [ssid], in use, once more.
+  Future<void> reconnect(String ssid);
+
   Future<void> dispose();
 }
 
@@ -75,6 +82,13 @@ class UnsupportedWifi implements WifiPort {
   @override
   Future<void> setStays(String ssid, {required bool stays}) async =>
       throw _unavailable;
+
+  @override
+  Future<void> setAutoConnect(String ssid, {required bool on}) async =>
+      throw _unavailable;
+
+  @override
+  Future<void> reconnect(String ssid) async => throw _unavailable;
 
   @override
   Future<void> dispose() async {}

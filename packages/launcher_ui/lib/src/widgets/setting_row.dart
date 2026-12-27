@@ -2,6 +2,7 @@
 
 import 'package:launcher_ui/src/theme/launcher_motion.dart';
 import 'package:launcher_ui/src/theme/launcher_style.dart';
+import 'package:launcher_ui/src/theme/lucide_icons.dart';
 import 'package:launcher_ui/src/widgets/focus_frame.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -114,7 +115,7 @@ class SettingRow extends StatelessWidget {
                   value,
                 if (navigates)
                   Icon(
-                    Icons.chevron_right_rounded,
+                    LucideIcons.chevronRight,
                     size: metrics.navigateChevronSize,
                     color: style.colors.muted,
                   ),

@@ -25,6 +25,10 @@ final _fields =
         set: (s) => s.copyWith(updateChannel: UpdateChannel.beta),
         get: (s) => s.updateChannel,
       ),
+      'trackPlayTime': (
+        set: (s) => s.copyWith(trackPlayTime: false),
+        get: (s) => s.trackPlayTime,
+      ),
       'user.name': (
         set: (s) => s.copyWith(user: s.user.copyWith(name: 'bob')),
         get: (s) => s.user.name,

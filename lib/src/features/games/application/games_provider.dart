@@ -28,7 +28,9 @@ final gameExecutablesProvider = FutureProvider<List<GameExecutable>>((
     '(${scanning.elapsedMilliseconds} ms)',
   );
   return games;
-});
+  // A folder that cannot be read says so at once: a new scan is asked for, or
+  // follows a drive being plugged in.
+}, retry: (_, _) => null);
 
 final gameArtworkCacheRootProvider = Provider<String>(
   (_) => p.join(launcherCacheRoot(), 'games', 'artwork'),

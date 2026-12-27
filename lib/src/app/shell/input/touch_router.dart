@@ -2,14 +2,14 @@
 
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/launcher_ui.dart';
+import 'package:switch_launcher/src/app/shell/input/game_config_input.dart';
 import 'package:switch_launcher/src/app/shell/input/quick_menu_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/app/shell/input/text_entry_input.dart';
 import 'package:switch_launcher/src/app/shell/input_surface.dart';
 import 'package:switch_launcher/src/app/shell/shell_mode.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
-import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
-import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
+import 'package:switch_launcher/src/features/game_config/models/game_config_touch.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
@@ -23,10 +23,14 @@ import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.
 import 'package:switch_launcher/src/features/session_switch/models/session_exit_confirm_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/settings/models/application_filter.dart';
+import 'package:switch_launcher/src/features/settings/models/application_schema.dart';
 import 'package:switch_launcher/src/features/settings/models/phone_import_state.dart';
 import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_nav_state.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_row_touch.dart';
 import 'package:switch_launcher/src/features/settings/models/wifi_band_state.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
@@ -37,7 +41,7 @@ class TouchRouter extends ShellInput {
     required this.surface,
     required this.quickMenu,
     required this.textEntry,
-    this.onSelectGameConfigMode,
+    required this.gameConfig,
   });
 
   /// The shell's key entry point: a tap on a drawn button is that key.
@@ -47,7 +51,7 @@ class TouchRouter extends ShellInput {
   final ActiveInputSurface Function() surface;
   final QuickMenuInput quickMenu;
   final TextEntryInput textEntry;
-  final void Function(String profileId)? onSelectGameConfigMode;
+  final GameConfigInput gameConfig;
 
   /// Touch screen and pointer (`launcher_ui`). A drawn button is its key; an
   /// item is selected by a first tap, and a tap on the selection is A, as on
@@ -95,8 +99,8 @@ class TouchRouter extends ShellInput {
   _TouchAction _selectModal(LauncherModal modal, TouchItem item) {
     final value = item.value;
     if (item.area != TouchArea.choice) return _TouchAction.ignore;
-    if (value is QuickSegment) {
-      quickMenu.selectProfile(value.profile);
+    if (value is QuickTouch) {
+      quickMenu.touch(value);
       return _TouchAction.ignore;
     }
     if (modal is QuickMenuState && value is QuickMenuTab) {
@@ -131,8 +135,8 @@ class TouchRouter extends ShellInput {
     if (next == null) return _TouchAction.ignore;
     final isInstantQuickRow =
         modal is QuickMenuState &&
-        ((value is QuickRow && (value.isTile || value == QuickRow.advanced)) ||
-            value is QuickSectionToggle);
+        value is QuickItem &&
+        isQuickInstantItem(value);
     if (next == modal) return _TouchAction.activate;
     ref.read(modalProvider.notifier).show(next);
     return isInstantQuickRow
@@ -149,11 +153,36 @@ class TouchRouter extends ShellInput {
 
   _TouchAction _selectRoute(ShellMode mode, TouchItem item) {
     final value = item.value;
-    if (mode == ShellMode.gameConfig &&
-        item.area == TouchArea.choice &&
-        value is GameConfigSegmentTarget) {
-      onSelectGameConfigMode?.call(value.profileId);
+    if (value is GameConfigTouch) {
+      if (mode == ShellMode.settings &&
+          !ref.read(settingsNavProvider.notifier).focusGameConfig()) {
+        return _TouchAction.ignore;
+      }
+      gameConfig.touch(value);
       return _TouchAction.ignore;
+    }
+    if (mode == ShellMode.settings && item.area == TouchArea.settingsRow) {
+      final nav = ref.read(settingsNavProvider);
+      if (value is ApplicationFilter) {
+        if (nav.activity is! Browsing) return _TouchAction.ignore;
+        sfx(SoundEffect.section);
+        ref.read(applicationFilterProvider.notifier).show(value);
+        return _TouchAction.ignore;
+      }
+      if (value case RemoveFolderTouch(:final folder)) {
+        if (nav.activity is! Browsing) return _TouchAction.ignore;
+        sfx(SoundEffect.select);
+        ref.read(settingsActionsProvider).askRemoveGameFolder(folder);
+        return _TouchAction.ignore;
+      }
+      if (value case SettingsRowTouch(:final row, :final key)) {
+        if (nav.activity is Browsing &&
+            (nav.rowIndex == row ||
+                ref.read(settingsNavProvider.notifier).selectRow(row))) {
+          navigate(key);
+        }
+        return _TouchAction.ignore;
+      }
     }
     if (value is! int) return _TouchAction.ignore;
     switch ((mode, item.area)) {
@@ -173,6 +202,12 @@ class TouchRouter extends ShellInput {
         return ref.read(focusProvider.notifier).selectDock(value)
             ? _TouchAction.selected
             : _TouchAction.ignore;
+      case (ShellMode.home, TouchArea.section):
+        // One tap shows the section, as L and R do.
+        if (ref.read(focusProvider.notifier).selectSection(value)) {
+          sfx(SoundEffect.section);
+        }
+        return _TouchAction.ignore;
       case (ShellMode.settings, TouchArea.settingsCategory):
         final nav = ref.read(settingsNavProvider);
         if (nav.activity is! Browsing) return _TouchAction.ignore;
@@ -190,27 +225,16 @@ class TouchRouter extends ShellInput {
       case (ShellMode.settings, TouchArea.settingsRow):
         final nav = ref.read(settingsNavProvider);
         if (nav.rowIndex == value) return _TouchAction.activate;
-        return ref.read(settingsNavProvider.notifier).selectRow(value)
-            ? _TouchAction.selected
-            : _TouchAction.ignore;
-      case (ShellMode.gameConfig, TouchArea.settingsCategory):
-        final nav = ref.read(gameConfigNavProvider);
-        if (nav.onContent && nav.categoryIndex == value) {
+        if (!ref.read(settingsNavProvider.notifier).selectRow(value)) {
           return _TouchAction.ignore;
         }
-        return ref
-                .read(gameConfigNavProvider.notifier)
-                .selectCategory(value, enter: true)
-            ? _TouchAction.selected
-            : _TouchAction.ignore;
-      case (ShellMode.gameConfig, TouchArea.settingsRow):
-        final nav = ref.read(gameConfigNavProvider);
-        if (nav.onContent && nav.rowIndex == value) {
-          return _TouchAction.activate;
-        }
-        return ref.read(gameConfigNavProvider.notifier).selectRow(value)
-            ? _TouchAction.selected
-            : _TouchAction.ignore;
+        // A switch is flipped by the tap that reaches it.
+        final isSwitch = nav.subPage is ApplicationSubPage
+            ? kApplicationRows[value].kind == ApplicationRowKind.toggle
+            : ref.read(settingsNavProvider).row?.isSwitch ?? false;
+        return isSwitch
+            ? _TouchAction.selectAndActivate
+            : _TouchAction.selected;
       default:
         return _TouchAction.ignore;
     }

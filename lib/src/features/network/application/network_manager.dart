@@ -77,6 +77,9 @@ abstract interface class NetworkManagerSource {
   /// Writes where a Wi-Fi profile is kept. Its password stays.
   Future<void> setWifiPlace(String profile, NmWifiPlace place);
 
+  /// Writes whether a profile connects by itself. Its password stays.
+  Future<void> setAutoConnect(String profile, {required bool on});
+
   Future<void> deactivate(String active);
   Future<void> delete(String profile);
   Future<void> requestScan(String device);
@@ -187,7 +190,17 @@ class DBusNetworkManagerSource implements NetworkManagerSource {
   }
 
   @override
-  Future<void> setWifiPlace(String profile, NmWifiPlace place) async {
+  Future<void> setWifiPlace(String profile, NmWifiPlace place) =>
+      _update(profile, (settings) => withWifiPlace(settings, place));
+
+  @override
+  Future<void> setAutoConnect(String profile, {required bool on}) =>
+      _update(profile, (settings) => withAutoConnect(settings, on: on));
+
+  Future<void> _update(
+    String profile,
+    DBusDict Function(DBusValue settings) change,
+  ) async {
     final current = await _call(
       profile,
       nmProfile,
@@ -196,9 +209,7 @@ class DBusNetworkManagerSource implements NetworkManagerSource {
       'a{sa{sv}}',
     );
     // Sent back without its secrets, which NetworkManager then keeps.
-    await _call(profile, nmProfile, 'Update', [
-      withWifiPlace(current.first, place),
-    ]);
+    await _call(profile, nmProfile, 'Update', [change(current.first)]);
   }
 
   @override
@@ -246,6 +257,26 @@ DBusDict withWifiPlace(DBusValue settings, NmWifiPlace place) =>
             : value,
     });
 
+/// The profile [settings] (`a{sa{sv}}`) connecting by itself or not, everything
+/// else as it was.
+DBusDict withAutoConnect(DBusValue settings, {required bool on}) =>
+    DBusDict(DBusSignature('s'), DBusSignature('a{sv}'), {
+      for (final MapEntry(:key, :value) in settings.asDict().entries)
+        key: key.asString() == 'connection'
+            ? DBusDict.stringVariant({
+                ...value.asStringVariantDict(),
+                'autoconnect': DBusBoolean(on),
+              })
+            : value,
+    });
+
+/// The `address` of each entry of an `aa{sv}`.
+List<String> nmAddresses(Object? entries) => List.unmodifiable([
+  if (entries is List)
+    for (final entry in entries)
+      if (entry case {'address': final String address}) address,
+]);
+
 /// A saved connection and, when it is in use, its activation.
 @immutable
 class NmProfile {
@@ -264,6 +295,9 @@ class NmProfile {
   String get type => settings['connection']?['type'] as String? ?? '';
   String get id => settings['connection']?['id'] as String? ?? '';
   String get uuid => settings['connection']?['uuid'] as String? ?? '';
+
+  /// NetworkManager leaves the property out when it is on, the default.
+  bool get autoConnects => settings['connection']?['autoconnect'] != false;
 }
 
 // NMActiveConnectionState.

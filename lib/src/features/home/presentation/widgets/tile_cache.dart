@@ -67,19 +67,31 @@ class TileCache {
       width: width,
       height: height,
       child: Builder(
-        builder: (context) => FocusFrame(
-          active: focused,
-          radius: radius,
-          lift: context.style.focus.tileLift,
-          child: tile(
-            entry: entry,
-            width: width,
-            height: height,
+        builder: (context) {
+          final home = context.style.home;
+          return FocusFrame(
+            active: focused,
             radius: radius,
-            favorite: favorite,
-            session: session,
-          ),
-        ),
+            raise: context.style.focus.tileRaise,
+            child: DecoratedBox(
+              decoration: home.tileShadow(radius, selected: focused),
+              // The other tiles step back behind a veil of the background: the
+              // same look as a lower opacity, without a layer per tile.
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: home.tileVeil(radius, selected: focused),
+                child: tile(
+                  entry: entry,
+                  width: width,
+                  height: height,
+                  radius: radius,
+                  favorite: favorite,
+                  session: session,
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
     _placed[entry.id] = _Cached(entry, key, widget);
@@ -99,12 +111,22 @@ class NoAppsMessage extends StatelessWidget {
   final String? message;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Text(
-      message ?? context.launcher.strings.text('No apps configured'),
-      style: context.style.home.emptyRow,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final home = context.style.home;
+    return Center(
+      child: Container(
+        width: double.infinity,
+        height: home.emptyCardHeight,
+        margin: home.emptyCardMargin,
+        alignment: Alignment.center,
+        decoration: home.emptyCard,
+        child: Text(
+          message ?? context.launcher.strings.text('No apps configured'),
+          style: home.emptyRow,
+        ),
+      ),
+    );
+  }
 }
 
 class _Cached {

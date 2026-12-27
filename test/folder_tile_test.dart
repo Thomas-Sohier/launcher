@@ -89,12 +89,8 @@ void main() {
       findsNWidgets(3),
     );
     expect(find.descendant(of: tile, matching: find.text('4')), findsOneWidget);
-    // Application tiles keep their corner badge.
-    expect(find.text('STREAM'), findsOneWidget);
-    expect(
-      find.descendant(of: tile, matching: find.text('STREAM')),
-      findsNothing,
-    );
+    // No pill on an application's cover: the title band tells its source.
+    expect(find.text('STREAM'), findsNothing);
   });
 
   testWidgets('a folder without artwork shows the glyph and its count', (
@@ -111,11 +107,13 @@ void main() {
       ]),
     );
 
-    expect(find.byIcon(Icons.folder_rounded), findsOneWidget);
+    expect(find.byIcon(LucideIcons.folder), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
   });
 
-  testWidgets('a placeholder caption rises above the badge', (tester) async {
+  testWidgets('the badge is told in the band, not over the cover', (
+    tester,
+  ) async {
     sizeScreen(tester);
     await tester.pumpWidget(
       _row([
@@ -123,14 +121,21 @@ void main() {
       ]),
     );
 
-    final caption = find.descendant(
-      of: find.byType(CatalogTile),
-      matching: find.text('App with a long streamed title'),
-    );
-    expect(caption, findsOneWidget);
+    // The generated cover keeps its caption.
     expect(
-      tester.getBottomLeft(caption).dy,
-      lessThanOrEqualTo(tester.getTopLeft(find.text('STREAM')).dy),
+      find.descendant(
+        of: find.byType(CatalogTile),
+        matching: find.text('App with a long streamed title'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('STREAM', findRichText: true), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(CatalogTile),
+        matching: find.textContaining('STREAM'),
+      ),
+      findsNothing,
     );
   });
 }

@@ -212,6 +212,7 @@ void main() {
     expect(container.read(focusProvider).region, FocusRegion.dock);
     shell.navigate(NavKey.right);
     shell.navigate(NavKey.right);
+    shell.navigate(NavKey.right);
     shell.navigate(NavKey.right); // Power
     shell.navigate(NavKey.a);
     expect(container.read(powerMenuProvider), PowerAction.sleep);

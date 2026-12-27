@@ -7,24 +7,32 @@ class WireGuardTunnel {
   const WireGuardTunnel({
     required this.id,
     required this.name,
+    this.address,
     this.link = ConnectionLink.disconnected,
   });
 
   final String id;
   final String name;
+
+  /// Of this machine in the tunnel; null when not known.
+  final String? address;
   final ConnectionLink link;
 
   bool get isUp => link != ConnectionLink.disconnected;
+
+  WireGuardTunnel withLink(ConnectionLink link) =>
+      WireGuardTunnel(id: id, name: name, address: address, link: link);
 
   @override
   bool operator ==(Object other) =>
       other is WireGuardTunnel &&
       other.id == id &&
       other.name == name &&
+      other.address == address &&
       other.link == link;
 
   @override
-  int get hashCode => Object.hash(id, name, link);
+  int get hashCode => Object.hash(id, name, address, link);
 }
 
 @immutable

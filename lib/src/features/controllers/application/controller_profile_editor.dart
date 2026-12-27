@@ -16,14 +16,15 @@ class ControllerProfileEditor {
   ControllerProfilesNotifier get _profiles =>
       _ref.read(controllerProfilesProvider.notifier);
 
-  Future<void> setTarget(String? appId, GamepadTarget? target) => _thenApply(
+  /// False when the controller refused it, which has already been said.
+  Future<bool> setTarget(String? appId, GamepadTarget? target) => _thenApply(
     appId,
     appId == null
         ? _profiles.setGlobalTarget(target)
         : _profiles.setAppTarget(appId, target),
   );
 
-  Future<void> setPaddle(String? appId, String paddle, String? target) =>
+  Future<bool> setPaddle(String? appId, String paddle, String? target) =>
       _thenApply(
         appId,
         appId == null
@@ -31,7 +32,7 @@ class ControllerProfileEditor {
             : _profiles.setAppPaddle(appId, paddle, target),
       );
 
-  Future<void> setGyro(String? appId, GyroConfig? config) => _thenApply(
+  Future<bool> setGyro(String? appId, GyroConfig? config) => _thenApply(
     appId,
     appId == null
         ? _profiles.setGlobalGyro(config)
@@ -47,18 +48,23 @@ class ControllerProfileEditor {
   }
 
   /// Pushes the profile in force: the running game's if [appId] is it, the
-  /// default one when no game holds the controller.
-  Future<void> apply(String? appId) async {
+  /// default one when no game holds the controller. False when the controller
+  /// refused it.
+  Future<bool> apply(String? appId) async {
     final applier = _ref.read(controllerProfileApplierProvider);
     if (appId != null && applier.activeAppId == appId) {
       await applier.apply(appId);
-    } else if (applier.activeAppId == null) {
-      await applier.restoreHome();
+      return !applier.lastWriteFailed;
     }
+    if (applier.activeAppId == null) {
+      await applier.restoreHome();
+      return !applier.lastWriteFailed;
+    }
+    return true;
   }
 
-  Future<void> _thenApply(String? appId, Future<void> saved) async {
+  Future<bool> _thenApply(String? appId, Future<void> saved) async {
     await saved;
-    if (_ref.mounted) await apply(appId);
+    return !_ref.mounted || await apply(appId);
   }
 }

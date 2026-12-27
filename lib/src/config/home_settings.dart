@@ -63,7 +63,7 @@ class HomeSettings extends ConfigValue {
   /// Columns of the open-folder grid (and of "All software"), between
   /// [minGridColumns] and [maxGridColumns]. Set in Settings with the arrows.
   final int gridColumns;
-  static const defaultGridColumns = 5;
+  static const defaultGridColumns = 4;
   static const minGridColumns = 3;
   static const maxGridColumns = 10;
 

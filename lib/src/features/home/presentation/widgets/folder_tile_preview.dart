@@ -42,8 +42,8 @@ class FolderTilePreview extends StatelessWidget {
         children: [
           Icon(
             folder is AllSoftwareFolder
-                ? Icons.apps_rounded
-                : Icons.folder_rounded,
+                ? LucideIcons.layoutGrid
+                : LucideIcons.folder,
             size: home.folderIconSize(height),
             color: colors.muted,
           ),
@@ -61,7 +61,7 @@ class FolderTilePreview extends StatelessWidget {
       borderRadius: home.folderCellBorder(height),
       fallback: ColoredBox(
         color: colors.surface,
-        child: Icon(Icons.image_not_supported_outlined, color: colors.muted),
+        child: Icon(LucideIcons.imageOff, color: colors.muted),
       ),
     );
 

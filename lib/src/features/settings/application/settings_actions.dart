@@ -10,24 +10,34 @@ import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/battery/application/charge_limit_port.dart';
-import 'package:switch_launcher/src/features/catalog/application/app_sources_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/installed_applications.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
+import 'package:switch_launcher/src/features/controllers/application/controller_profile_editor.dart';
 import 'package:switch_launcher/src/features/diagnostics/application/rescue_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
+import 'package:switch_launcher/src/features/game_config/application/game_config_actions.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
-import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/settings/application/connection_actions.dart';
+import 'package:switch_launcher/src/features/settings/application/library_summary_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_port.dart';
+import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_provider.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/features/update/models/app_update.dart';
 import 'package:switch_launcher/src/features/update/models/release_notes_state.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/app_source_providers.dart';
+import 'package:switch_launcher/src/providers/audio_route_providers.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
@@ -82,6 +92,24 @@ class SettingsActions {
         await _connections.switchRadio(QuickRow.wifi);
       case SettingsRowAction.toggleBluetooth:
         await _connections.switchRadio(QuickRow.bluetooth);
+      case SettingsRowAction.toggleAirplane:
+        await _connections.switchRadio(QuickRow.airplane);
+      case SettingsRowAction.scanWifi:
+        await _connections.searchNetworks();
+      case SettingsRowAction.importTunnel:
+        await _connections.pickTunnelFile();
+      case SettingsRowAction.importTunnelFromPhone:
+        _connections.showPhoneCode();
+      case SettingsRowAction.toggleNightMode:
+        await _flip(SystemToggle.nightMode);
+      case SettingsRowAction.toggleMicrophoneMute:
+        await _flip(SystemToggle.microphone);
+      case SettingsRowAction.toggleHdr:
+        await _flip(SystemToggle.hdr);
+      case SettingsRowAction.toggleTouchpad:
+        await _flipSensor(PadSensor.touchpad);
+      case SettingsRowAction.toggleGyroscope:
+        await _flipSensor(PadSensor.gyroscope);
       case SettingsRowAction.openWifiNetworks:
         _nav.openConnections(ConnectionList.wifi);
         await _connections.refreshNetworks();
@@ -97,10 +125,12 @@ class SettingsActions {
         _nav.openActivityStats();
       case SettingsRowAction.manageGameFolders:
         ref.read(settingsNavProvider.notifier).openGameFolders();
-      case SettingsRowAction.rescanGameFolders:
-        await _rescanGameFolders();
-      case SettingsRowAction.refreshAppSources:
-        _refreshAppSources();
+      case SettingsRowAction.addGameFolder:
+        unawaited(
+          ref.read(filePanelProvider.notifier).open(FolderPicker.gameFolder),
+        );
+      case SettingsRowAction.rescanLibrary:
+        await _rescanLibrary();
       case SettingsRowAction.checkOrInstallUpdate:
         await _checkOrInstallUpdate();
       case SettingsRowAction.openLogs:
@@ -115,6 +145,16 @@ class SettingsActions {
         await _forceStopSteam();
       case SettingsRowAction.exportConfigBackup:
         await _exportConfigBackup();
+      case SettingsRowAction.resetInterface:
+        ref
+            .read(modalProvider.notifier)
+            .show(
+              const RemoveConfirmState(
+                RemoveTarget.interfaceSettings,
+                '',
+                name: '',
+              ),
+            );
     }
   }
 
@@ -199,7 +239,7 @@ class SettingsActions {
     final on = !toggle.read(settings);
     await _save(
       toggle.apply(settings, on: on),
-      _strings.labelled(row.label, _strings.text(on ? 'On' : 'Off')),
+      _strings.labelled(row.displayLabel, _strings.text(on ? 'On' : 'Off')),
     );
   }
 
@@ -213,6 +253,104 @@ class SettingsActions {
     } on ChargeLimitException catch (error) {
       if (ref.mounted) _fail(strings.text(error.message));
     }
+  }
+
+  /// Night mode, microphone: shared with the quick menu, kept by the machine.
+  Future<void> _flip(SystemToggle toggle) async {
+    try {
+      await ref.read(systemTogglesProvider.notifier).flip(toggle);
+    } on SystemToggleException catch (error) {
+      if (ref.mounted) {
+        _fail(
+          _strings.labelled(
+            'Could not change the setting',
+            _strings.text(error.message),
+          ),
+        );
+      }
+    }
+  }
+
+  /// Touchpad, gyroscope: shared with the quick menu, remembered by the store.
+  Future<void> _flipSensor(PadSensor sensor) async {
+    try {
+      await ref.read(padSensorsProvider.notifier).toggle(sensor);
+    } on PadSensorsException catch (error) {
+      if (ref.mounted) _fail(_strings.text(error.message));
+    }
+  }
+
+  /// Sets a value the machine keeps, at [position] of the row's editor. The
+  /// row itself shows it: only a failure is announced.
+  Future<void> _saveMachine(MachineSetting setting, int position) async {
+    try {
+      switch (setting) {
+        case MachineSetting.brightness:
+          await ref
+              .read(quickSettingsProvider.notifier)
+              .setLevel(QuickRow.brightness, position / 100);
+        case MachineSetting.volume:
+          await ref
+              .read(quickSettingsProvider.notifier)
+              .setLevel(QuickRow.volume, position / 100);
+        case MachineSetting.tunnel:
+          await _connections.selectTunnel(position);
+        case MachineSetting.audioOutput:
+          final route = ref.read(audioRoutesProvider).elementAtOrNull(position);
+          if (route == null || route.isDefault) return;
+          final set = await ref
+              .read(audioRoutesProvider.notifier)
+              .setRoute(route.id);
+          if (!set && ref.mounted) {
+            _fail(_strings.text('Could not switch the audio output'));
+          }
+        case MachineSetting.refreshRate:
+          final machine = ref.read(settingsViewProvider).machine;
+          final rate = machine.screenRates.elementAtOrNull(position);
+          if (rate == null || rate == machine.refreshRate) return;
+          // Rolls back and announces a refusal itself.
+          await ref
+              .read(gameConfigActionsProvider)
+              .setGlobalField(PerfField.refreshRate, rate);
+          if (ref.mounted) {
+            await ref.read(perfMenuProvider.notifier).refreshLive();
+          }
+      }
+    } on QuickSettingsException catch (error) {
+      if (ref.mounted) {
+        _fail(
+          _strings.labelled(
+            'Could not change the setting',
+            _strings.text(error.message),
+          ),
+        );
+      }
+    }
+  }
+
+  /// Settings › System › Reset: the look of the launcher goes back to its
+  /// defaults. Games, sources, favourites, hidden tiles, profile, buttons,
+  /// power and language are kept, as the confirmation says.
+  Future<void> resetInterface() => _save(
+    interfaceDefaults(ref.read(settingsProvider)),
+    _strings.text('Launcher settings reset'),
+  );
+
+  static Settings interfaceDefaults(Settings current) {
+    const defaults = Settings();
+    return current.copyWith(
+      home: defaults.home.copyWith(
+        hiddenEntryIds: current.home.hiddenEntryIds,
+        favoriteEntries: current.home.favoriteEntries,
+      ),
+      statusBar: defaults.statusBar,
+      sound: defaults.sound.copyWith(device: current.sound.device),
+      accent: defaults.accent,
+      uiScale: defaults.uiScale,
+      animations: defaults.animations,
+      quickPins: defaults.quickPins,
+      quickMenuComplete: defaults.quickMenuComplete,
+    );
   }
 
   /// Adds [option] at the end of the quick menu's own list, or takes it out.
@@ -289,6 +427,21 @@ class SettingsActions {
     );
   }
 
+  /// Hides the tile [nodeId], or puts it back on the home screen.
+  Future<void> toggleHidden(String nodeId) async {
+    final settings = ref.read(settingsProvider);
+    final hidden = settings.home.hiddenEntryIds;
+    if (!hidden.contains(nodeId)) return removeFromList(nodeId);
+    await _save(
+      settings.copyWith(
+        home: settings.home.copyWith(
+          hiddenEntryIds: hidden.difference({nodeId}),
+        ),
+      ),
+      _strings.text('Back on the home screen'),
+    );
+  }
+
   /// Pins a tile into the favourites row, or unpins it. The favourites row is
   /// built by the catalogue from `favorite_entries`; the tile itself never
   /// leaves its own section.
@@ -308,6 +461,7 @@ class SettingsActions {
   /// Saves the value set on [row], at [position] of its editor; an unchanged
   /// value writes nothing.
   Future<void> saveEdit(RowDef row, int position) async {
+    if (row.machine case final setting?) return _saveMachine(setting, position);
     final editor = row.editor;
     final settings = ref.read(settingsProvider);
     final isVirtualController = row.label == 'Virtual controller';
@@ -322,16 +476,33 @@ class SettingsActions {
     final strings = next.language == settings.language
         ? _strings
         : AppStrings(next.language);
-    if (isVirtualController) {
-      final saved = await ref
-          .read(controllerProfilesProvider.notifier)
-          .setGlobalTarget(next.targetGamepad);
-      if (!saved || !ref.mounted) return;
-    }
-    await _save(
-      next,
-      strings.labelled(row.label, editor.label(current, position, strings)),
+    final confirmation = strings.labelled(
+      row.displayLabel,
+      editor.label(current, position, strings),
     );
+    if (isVirtualController) {
+      return _saveVirtualController(next, confirmation);
+    }
+    await _save(next, confirmation);
+  }
+
+  /// The controller takes the new target before the choice is kept: refused by
+  /// it or by a file, both go back. Each failure has announced itself.
+  Future<void> _saveVirtualController(
+    Settings next,
+    String confirmation,
+  ) async {
+    final profiles = ref.read(controllerProfilesProvider.notifier);
+    final before = ref.read(controllerProfilesProvider).global.targetGamepad;
+    if (!await profiles.setGlobalTarget(next.targetGamepad)) return;
+    if (!ref.mounted) return;
+    final editor = ref.read(controllerProfileEditorProvider);
+    final applied = await editor.apply(null);
+    if (!ref.mounted) return;
+    if (applied && await _save(next, confirmation)) return;
+    if (!ref.mounted) return;
+    await profiles.setGlobalTarget(before);
+    if (applied && ref.mounted) await editor.apply(null);
   }
 
   /// Adds a folder picked in the browser; its games appear once it is scanned.
@@ -350,6 +521,11 @@ class SettingsActions {
       _strings.labelled('Folder added', folder),
     );
   }
+
+  /// Asks before forgetting a game folder: A on its row, or its button.
+  void askRemoveGameFolder(String folder) => ref
+      .read(modalProvider.notifier)
+      .show(RemoveConfirmState(RemoveTarget.gameFolder, folder, name: folder));
 
   /// Forgets a game folder; the files themselves are left alone.
   Future<void> removeGameFolder(String folder) async {
@@ -483,9 +659,17 @@ class SettingsActions {
     );
   }
 
-  /// Flips the full-screen switch of the application [id].
-  Future<void> toggleApplicationFullscreen(String id) =>
-      changeApplication(id, (e) => e.copyWith(fullscreen: !e.fullscreen));
+  /// Flips the switch [field] of the application [id].
+  Future<void> toggleApplication(String id, ApplicationField field) =>
+      switch (field) {
+        ApplicationField.favorite => toggleFavorite(manualCatalogId(id)),
+        ApplicationField.hidden => toggleHidden(manualCatalogId(id)),
+        ApplicationField.fullscreen => changeApplication(
+          id,
+          (e) => e.copyWith(fullscreen: !e.fullscreen),
+        ),
+        _ => Future.value(),
+      };
 
   /// Saves the value set on [row] of the application [id]; an unchanged value
   /// writes nothing.
@@ -650,33 +834,30 @@ class SettingsActions {
     );
   }
 
-  void _refreshAppSources() {
-    for (final kind in installedSourceKinds) {
-      ref.invalidate(appSourceTilesProvider(kind));
-    }
-    _toast(_strings.text('Applications refreshed'));
-  }
-
-  Future<void> _rescanGameFolders() async {
-    if (ref.read(settingsProvider).sources.gameFolders.isEmpty) {
-      _say('Add a game folder first');
-      return;
-    }
-    _say('Scanning game folders…');
+  /// Steam, Flatpak, `.desktop`, emulation and the game folders, at once.
+  Future<void> _rescanLibrary() async {
     try {
-      final games = await ref.refresh(gameExecutablesProvider.future);
-      _toast(_strings.gameCount(games.length));
+      final found = await ref.read(libraryScanProvider.notifier).run();
+      if (found == null || !ref.mounted) return;
+      _toast(_strings.catalogueRefreshed(found));
     } catch (error) {
-      _fail(_strings.labelled('Could not scan the game folders', error));
+      if (ref.mounted) {
+        _fail(
+          _strings.labelled('Could not scan the game folders', _detail(error)),
+        );
+      }
     }
   }
 
-  Future<void> _save(Settings settings, String confirmation) async {
+  /// False when it could not be written, which has been said.
+  Future<bool> _save(Settings settings, String confirmation) async {
     try {
       await ref.read(configProvider.notifier).saveSettings(settings);
       _toast(confirmation);
+      return true;
     } catch (error) {
       _fail(_strings.labelled('Could not save setting', error));
+      return false;
     }
   }
 

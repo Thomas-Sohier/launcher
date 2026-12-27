@@ -785,6 +785,7 @@ class _BluezDeviceRecord {
       connected: connected,
       trusted: trusted,
       isGamepad: _isGamepad,
+      isAudio: icon?.startsWith('audio-') ?? false,
       batteryPercent: batteryPercent,
     );
   }

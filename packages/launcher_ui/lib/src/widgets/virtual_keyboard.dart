@@ -9,6 +9,7 @@ import 'package:launcher_ui/src/theme/keyboard_style.dart';
 import 'package:launcher_ui/src/theme/launcher_motion.dart';
 import 'package:launcher_ui/src/theme/launcher_style.dart';
 import 'package:launcher_ui/src/theme/launcher_surfaces.dart';
+import 'package:launcher_ui/src/theme/lucide_icons.dart';
 import 'package:launcher_ui/src/touch/touch_input.dart';
 import 'package:launcher_ui/src/widgets/controller_hints.dart';
 import 'package:launcher_ui/src/widgets/focus_frame.dart';
@@ -275,26 +276,23 @@ class _Key extends StatelessWidget {
         labels.shift,
         icon(
           model.shift == ShiftState.locked
-              ? Icons.keyboard_capslock_rounded
-              : Icons.arrow_upward_rounded,
+              ? LucideIcons.arrowBigUpDash
+              : LucideIcons.arrowUp,
         ),
       ),
       VirtualKeyKind.layer =>
         model.layer == KeyboardLayer.letters
             ? (labels.symbols, word('?#&'))
             : (labels.letters, word('ABC')),
-      VirtualKeyKind.space => (labels.space, icon(Icons.space_bar_rounded)),
-      VirtualKeyKind.backspace => (
-        labels.delete,
-        icon(Icons.backspace_outlined),
-      ),
+      VirtualKeyKind.space => (labels.space, icon(LucideIcons.space)),
+      VirtualKeyKind.backspace => (labels.delete, icon(LucideIcons.delete)),
       VirtualKeyKind.caretLeft => (
         labels.caretLeft,
-        icon(Icons.chevron_left_rounded),
+        icon(LucideIcons.chevronLeft),
       ),
       VirtualKeyKind.caretRight => (
         labels.caretRight,
-        icon(Icons.chevron_right_rounded),
+        icon(LucideIcons.chevronRight),
       ),
       VirtualKeyKind.ok => (
         labels.ok,

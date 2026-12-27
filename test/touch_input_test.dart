@@ -11,6 +11,7 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
+import 'package:switch_launcher/src/features/home/models/dock_action.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/close_game_state.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
@@ -83,7 +84,7 @@ class _FakeConnectivity implements ConnectivityPort {
 class _AdvancedSettings extends QuickSettingsNotifier {
   @override
   QuickSettings build() => const QuickSettings(
-    gpuClock: GpuClockRange(min: 800, max: 2700, current: 800, manual: false),
+    cpuCores: CpuCoresRange(min: 2, max: 16, current: 16),
   );
 }
 
@@ -220,18 +221,27 @@ void main() {
     test('quick menu advanced row opens and closes in a single tap', () async {
       final container = await _shell(advancedSettings: true);
       final shell = container.read(shellControllerProvider.notifier);
-      container.read(modalProvider.notifier).show(const QuickMenuState());
+      container
+          .read(modalProvider.notifier)
+          .show(const QuickMenuState(tab: QuickMenuTab.performance));
 
       shell.touch(const TouchItem(TouchArea.choice, QuickRow.advanced));
       expect(
         container.read(modalProvider),
-        const QuickMenuState(selected: QuickRow.advanced, advancedOpen: true),
+        const QuickMenuState(
+          tab: QuickMenuTab.performance,
+          selected: QuickRow.advanced,
+          advancedOpen: true,
+        ),
       );
 
       shell.touch(const TouchItem(TouchArea.choice, QuickRow.advanced));
       expect(
         container.read(modalProvider),
-        const QuickMenuState(selected: QuickRow.advanced),
+        const QuickMenuState(
+          tab: QuickMenuTab.performance,
+          selected: QuickRow.advanced,
+        ),
       );
     });
 
@@ -244,6 +254,55 @@ void main() {
       final nav = container.read(settingsNavProvider);
       expect(nav.categoryIndex, 4);
       expect(nav.onContent, isTrue);
+    });
+
+    test('a section of the top bar opens in a single tap', () async {
+      final container = await _shell(
+        sections: [
+          ..._apps,
+          CatalogApplicationSection(
+            name: 'Games',
+            entries: [
+              const MenuEntry(
+                id: 'c',
+                title: 'C',
+                exec: 'c',
+              ).toCatalogApplication(),
+            ],
+          ),
+        ],
+      );
+      final shell = container.read(shellControllerProvider.notifier);
+
+      shell.touch(const TouchItem(TouchArea.section, 1));
+      expect(container.read(focusProvider).sectionIndex, 1);
+      shell.touch(const TouchItem(TouchArea.section, 0));
+      expect(container.read(focusProvider).sectionIndex, 0);
+      // Not a section any more.
+      shell.touch(const TouchItem(TouchArea.section, 7));
+      expect(container.read(focusProvider).sectionIndex, 0);
+    });
+
+    test('the status capsule and the dock both open the quick menu', () async {
+      final container = await _shell(sections: _apps);
+      final shell = container.read(shellControllerProvider.notifier);
+
+      shell.touch(const TouchKey(NavKey.quickMenu));
+      await pumpEventQueue();
+      expect(container.read(quickMenuProvider), isNotNull);
+      shell.touch(const TouchKey(NavKey.b));
+      await pumpEventQueue();
+      expect(container.read(quickMenuProvider), isNull);
+
+      final dock = container.read(focusProvider).dock;
+      final button = TouchItem(
+        TouchArea.dock,
+        dock.indexOf(DockAction.quickMenu),
+      );
+      shell.touch(button);
+      if (container.read(quickMenuProvider) == null) shell.touch(button);
+      await pumpEventQueue();
+      expect(container.read(quickMenuProvider), isNotNull);
     });
 
     test('home tiles stay two-tap', () async {

@@ -9,6 +9,7 @@ class QuickReveal extends StatefulWidget {
     super.key,
     required this.active,
     required this.layout,
+    this.first = false,
     required this.child,
   });
 
@@ -16,6 +17,9 @@ class QuickReveal extends StatefulWidget {
 
   /// Compared by value.
   final Object layout;
+
+  /// First line of the tab: brings its header back with it.
+  final bool first;
   final Widget child;
 
   @override
@@ -40,6 +44,11 @@ class _QuickRevealState extends State<QuickReveal> {
   void _reveal() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      if (widget.first) {
+        final position = Scrollable.maybeOf(context)?.position;
+        position?.jumpTo(position.minScrollExtent);
+        return;
+      }
       for (final policy in const [
         ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
         ScrollPositionAlignmentPolicy.keepVisibleAtStart,

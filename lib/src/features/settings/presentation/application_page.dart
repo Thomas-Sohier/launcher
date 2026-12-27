@@ -1,22 +1,37 @@
 // The sub-page of an added application: its cover, name and command, then its
 // whole configuration as rounded console cards matching the rest of Settings.
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/settings/presentation/grouped_list.dart';
+import 'package:switch_launcher/src/features/settings/presentation/library_pages.dart';
+import 'package:switch_launcher/src/features/settings/presentation/settings_frame.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_sections.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/widgets/application_cover.dart';
 
 class ApplicationPage extends ConsumerStatefulWidget {
-  const ApplicationPage({super.key, this.fixedNav, required this.entry});
+  const ApplicationPage({
+    super.key,
+    this.fixedNav,
+    this.fixedPlayTimes,
+    required this.entry,
+    required this.settings,
+  });
 
-  /// Navigation frozen for previews.
+  /// Navigation and play times frozen for previews.
   final SettingsNavState? fixedNav;
+  final Map<String, Duration>? fixedPlayTimes;
   final MenuEntry entry;
+  final Settings settings;
 
   @override
   ConsumerState<ApplicationPage> createState() => _ApplicationPageState();
@@ -74,110 +89,111 @@ class _ApplicationPageState extends ConsumerState<ApplicationPage> {
   @override
   Widget build(BuildContext context) {
     final style = context.style;
-    final colors = style.colors;
     final surfaces = style.surfaces;
     final strings = context.launcher.strings;
     final entry = widget.entry;
-    final coverSize = style.settings.thumbnailSize;
-    return Scrollbar(
+    final tile = manualCatalogId(entry.id);
+    final Duration? played = widget.fixedNav == null
+        ? ref.watch(playTimeProvider.select((t) => (t.value ?? const {})[tile]))
+        : (widget.fixedPlayTimes ?? const {})[tile];
+    final sectionGap = SizedBox(height: surfaces.consoleSectionGap);
+    return LauncherScrollbar(
       controller: _scroll,
       child: SingleChildScrollView(
         controller: _scroll,
         padding: style.settings.contentPadding,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ConsoleCategoryHeading(
-              icon: Icons.apps_rounded,
-              parent: strings.text('Applications'),
-              title: entry.title,
-            ),
-            ConsoleCard(
-              padding: EdgeInsets.all(surfaces.consoleSectionGap * .85),
-              child: Row(
-                children: [
-                  ApplicationCover(
-                    title: entry.title,
-                    picture: entry.icon,
-                    size: coverSize,
+        child: SettingsColumn(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ConsoleCategoryHeading(
+                icon: LucideIcons.appWindow,
+                title: strings.text('Applications'),
+                subtitle: settingsCategorySubtitle('Applications'),
+              ),
+              SettingsBreadcrumb(
+                parent: strings.text('Applications'),
+                title: entry.title,
+                trailing: played == null ? null : strings.playedFor(played),
+              ),
+              sectionGap,
+              _Header(entry: entry),
+              for (final (index, def) in kApplicationRows.indexed) ...[
+                if (def.section case final section?) ...[
+                  sectionGap,
+                  if (index > 0) ...[const Rule(), sectionGap],
+                  ConsoleSectionLabel(strings.text(section)),
+                ],
+                SizedBox(height: surfaces.consoleRowGap),
+                KeyedSubtree(
+                  key: _keys[index],
+                  child: _ApplicationRowHost(
+                    fixedNav: widget.fixedNav,
+                    entry: entry,
+                    settings: widget.settings,
+                    index: index,
                   ),
-                  SizedBox(width: surfaces.consoleInlineGap * 1.5),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                entry.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: style.text.consoleTopBarTitle,
-                              ),
-                            ),
-                            if (entry.badge case final badge?
-                                when badge.isNotEmpty) ...[
-                              SizedBox(width: surfaces.consoleInlineGap),
-                              Text(
-                                badge,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: style.text.consoleTileStatus.copyWith(
-                                  color: colors.textSubtle,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        if (entry.subtitle case final sub?
-                            when sub.isNotEmpty) ...[
-                          SizedBox(height: surfaces.consoleSmallGap * .35),
-                          Text(
-                            sub,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: style.text.consoleRowDescription,
-                          ),
-                        ],
-                        SizedBox(height: surfaces.consoleSmallGap * .8),
-                        Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: surfaces.consoleInlineGap,
-                            vertical: surfaces.consoleSmallGap * .6,
-                          ),
-                          decoration: surfaces.consoleSegmentedTrack,
-                          child: Text(
-                            commandLine(entry),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: style.text.consoleSubtitleMono.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Cover, name, source and full command.
+class _Header extends StatelessWidget {
+  const _Header({required this.entry});
+
+  final MenuEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style;
+    final settings = style.settings;
+    return DecoratedBox(
+      decoration: style.surfaces.consoleGroupCard(focused: false),
+      child: Padding(
+        padding: settings.profileCardPadding,
+        child: Row(
+          children: [
+            OutlinedCover(title: entry.title, picture: entry.icon, large: true),
+            SizedBox(width: style.surfaces.consoleSectionGap),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ApplicationTitle(
+                    title: entry.title,
+                    badge: entry.badge,
+                    large: true,
+                  ),
+                  SizedBox(height: settings.headerLineGap),
+                  Text(
+                    applicationSource(entry, context.launcher.strings),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: style.text.consoleScreenSubtitle,
+                  ),
+                  SizedBox(height: settings.codeGap),
+                  DecoratedBox(
+                    decoration: style.surfaces.codeBlock,
+                    child: Padding(
+                      padding: settings.codePadding,
+                      child: Text(
+                        commandLine(entry),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: style.text.consoleBarFigure,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-            for (var i = 0; i < kApplicationRows.length; i++) ...[
-              if (kApplicationRows[i].section case final section?) ...[
-                SizedBox(height: surfaces.consoleSectionGap * .8),
-                ConsoleSectionLabel(strings.text(section)),
-                SizedBox(height: surfaces.consoleRowGap),
-              ],
-              KeyedSubtree(
-                key: _keys[i],
-                child: _ApplicationRowHost(
-                  fixedNav: widget.fixedNav,
-                  entry: entry,
-                  index: i,
-                ),
-              ),
-            ],
           ],
         ),
       ),
@@ -191,176 +207,132 @@ class _ApplicationRowHost extends ConsumerWidget {
   const _ApplicationRowHost({
     required this.fixedNav,
     required this.entry,
+    required this.settings,
     required this.index,
   });
 
   final SettingsNavState? fixedNav;
   final MenuEntry entry;
+  final Settings settings;
   final int index;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    (bool, int?) cursor(SettingsNavState nav) {
+      final selected = nav.rowIndex == index;
+      return (selected, selected ? nav.editValue : null);
+    }
+
     final fixed = fixedNav;
     final (selected, editValue) = fixed != null
-        ? (fixed.rowIndex == index, fixed.editValue)
-        : ref.watch(
-            settingsNavProvider.select((n) {
-              final selected = n.rowIndex == index;
-              return (selected, selected ? n.editValue : null);
-            }),
-          );
+        ? cursor(fixed)
+        : ref.watch(settingsNavProvider.select(cursor));
     final def = kApplicationRows[index];
-    final enabled = def.isEnabled(entry);
-    final next = kApplicationRows.elementAtOrNull(index + 1);
+
+    void step(int direction) {
+      final editor = def.editor!;
+      final nav = ref.read(settingsNavProvider);
+      final notifier = ref.read(settingsNavProvider.notifier);
+      switch (nav.activity) {
+        case Browsing():
+          notifier.selectRow(index);
+        case EditingValue() when nav.rowIndex == index:
+          notifier.stopEditing();
+        case EditingValue() || LearningButton():
+          return;
+      }
+      final position = (editValue ?? editor.position(entry)) + direction;
+      unawaited(
+        ref
+            .read(settingsActionsProvider)
+            .saveApplicationEdit(
+              entry.id,
+              def,
+              position.clamp(editor.min(entry), editor.max(entry)),
+            ),
+      );
+    }
+
     final tile = ApplicationRowTile(
       def: def,
       entry: entry,
+      settings: settings,
       selected: selected,
-      editValue: selected ? editValue : null,
-      showRule: next != null && next.section == null,
+      editValue: editValue,
+      onStep: fixed == null ? step : null,
     );
-    return enabled
-        ? Touchable(
-            target: TouchItem(TouchArea.settingsRow, index),
-            child: tile,
-          )
-        : tile;
+    if (!def.isEnabled(entry, settings)) {
+      return Opacity(
+        opacity: context.style.settings.disabledRowOpacity,
+        child: tile,
+      );
+    }
+    return Touchable(
+      target: TouchItem(TouchArea.settingsRow, index),
+      child: tile,
+    );
   }
 }
 
-/// Adapts a row of the application schema to rounded console cards.
+/// A row of the application schema, by its kind.
 class ApplicationRowTile extends StatelessWidget {
   const ApplicationRowTile({
     super.key,
     required this.def,
     required this.entry,
+    required this.settings,
     required this.selected,
-    required this.showRule,
     this.editValue,
+    this.onStep,
   });
 
   final ApplicationRowDef def;
   final MenuEntry entry;
+  final Settings settings;
   final bool selected;
-  final bool showRule;
 
-  /// Editor position being set; null when the row does not hold the focus.
+  /// Editor position being set; null when the row is not being edited.
   final int? editValue;
+
+  /// One value down or up with the finger.
+  final ValueChanged<int>? onStep;
 
   @override
   Widget build(BuildContext context) {
-    final style = context.style;
-    final colors = style.colors;
-    final surfaces = style.surfaces;
     final strings = context.launcher.strings;
-    final description = def.description;
-    final enabled = def.isEnabled(entry);
-    final browses = def.kind == ApplicationRowKind.browse;
-
-    if (def.field == ApplicationField.remove) {
-      return Padding(
-        padding: EdgeInsets.only(bottom: surfaces.consoleRowGap),
-        child: ConsoleActionRow(
-          icon: Icons.delete_outline_rounded,
-          label: strings.text(def.label),
-          description: description == null ? null : strings.text(description),
-          destructive: true,
-          focused: selected,
-        ),
-      );
-    }
-
-    if (def.kind == ApplicationRowKind.toggle) {
-      return Padding(
-        padding: EdgeInsets.only(bottom: surfaces.consoleRowGap),
-        child: Opacity(
-          opacity: enabled ? 1 : style.settings.disabledRowOpacity,
-          child: ConsoleToggleRow(
-            label: strings.text(def.label),
-            description: description == null ? null : strings.text(description),
-            checked: entry.fullscreen,
-            focused: selected,
-          ),
-        ),
-      );
-    }
-
+    final label = def.labelFor(entry, strings);
+    final description = def.descriptionFor(entry, strings);
+    final onStep = def.isEnabled(entry, settings) ? this.onStep : null;
     if (def.editor case final editor?) {
-      final pos = editValue ?? editor.position(entry);
-      return Padding(
-        padding: EdgeInsets.only(bottom: surfaces.consoleRowGap),
-        child: Opacity(
-          opacity: enabled ? 1 : style.settings.disabledRowOpacity,
-          child: ConsoleStepperRow(
-            label: strings.text(def.label),
-            description: selected && description != null
-                ? strings.text(description)
-                : null,
-            valueText: editor.label(entry, pos, strings),
-            focused: selected,
-          ),
-        ),
+      final position = editValue ?? editor.position(entry);
+      return ConsoleStepperRow(
+        label: label,
+        description: description,
+        valueText: editor.label(entry, position, strings),
+        focused: selected,
+        onPrev: onStep == null || position <= editor.min(entry)
+            ? null
+            : () => onStep(-1),
+        onNext: onStep == null || position >= editor.max(entry)
+            ? null
+            : () => onStep(1),
       );
     }
-
-    final valueText = def.value?.call(entry, strings) ?? '';
-    return Padding(
-      padding: EdgeInsets.only(bottom: surfaces.consoleRowGap),
-      child: Opacity(
-        opacity: enabled ? 1 : style.settings.disabledRowOpacity,
-        child: ConsoleCard(
-          focused: selected,
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      strings.text(def.label),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: style.text.consoleRowLabel,
-                    ),
-                    if (selected && description != null) ...[
-                      SizedBox(height: surfaces.consoleSmallGap * .4),
-                      Text(
-                        strings.text(description),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: style.text.consoleRowDescription,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              SizedBox(width: surfaces.consoleInlineGap),
-              Flexible(
-                child: Text(
-                  valueText,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.right,
-                  style: style.text.consoleValue.copyWith(
-                    color: selected || valueText.isNotEmpty
-                        ? colors.accent
-                        : colors.muted,
-                  ),
-                ),
-              ),
-              if (browses) ...[
-                SizedBox(width: surfaces.consoleSmallGap),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: surfaces.consoleChevronSize,
-                  color: selected ? colors.onSurface : colors.muted,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
+    if (def.on case final on?) {
+      return ConsoleToggleRow(
+        label: label,
+        description: description,
+        checked: on(entry, settings),
+        focused: selected,
+      );
+    }
+    return ConsoleActionRow(
+      icon: def.icon,
+      label: label,
+      description: description,
+      trailingText: def.value?.call(entry, strings),
+      destructive: def.kind == ApplicationRowKind.remove,
+      focused: selected,
     );
   }
 }

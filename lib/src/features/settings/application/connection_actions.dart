@@ -61,19 +61,21 @@ class ConnectionActions {
 
   Future<void> _command(ConnectionCommand command) => switch (command) {
     ConnectionCommand.turnOnWifi => switchRadio(QuickRow.wifi, on: true),
-    ConnectionCommand.scanWifi => _searchNetworks(),
+    ConnectionCommand.scanWifi => searchNetworks(),
     ConnectionCommand.turnOnBluetooth => _bluetooth.powerOn(),
     ConnectionCommand.scanBluetooth ||
     ConnectionCommand.stopBluetoothScan => _bluetooth.toggleScan(),
-    ConnectionCommand.importTunnel =>
-      _ref.read(filePanelProvider.notifier).open(FolderPicker.wireGuardConfig),
-    ConnectionCommand.importFromPhone => _showPhoneCode(),
+    ConnectionCommand.importTunnel => pickTunnelFile(),
+    ConnectionCommand.importFromPhone => Future.sync(showPhoneCode),
   };
 
-  Future<void> _showPhoneCode() async =>
+  Future<void> pickTunnelFile() =>
+      _ref.read(filePanelProvider.notifier).open(FolderPicker.wireGuardConfig);
+
+  void showPhoneCode() =>
       _ref.read(modalProvider.notifier).show(const PhoneImportState());
 
-  Future<void> _searchNetworks() {
+  Future<void> searchNetworks() {
     _toasts.show(_strings.text('Searching for networks…'));
     return _run(_wifi.scan);
   }
@@ -113,12 +115,31 @@ class ConnectionActions {
     );
   }
 
+  /// The tunnel in use is cut before another one connects, as in the quick
+  /// menu.
   Future<void> _toggleTunnel(WireGuardTunnel tunnel) => tunnel.isUp
-      ? _run(() => _wireGuard.disconnect(tunnel.id))
+      ? _run(() => _selectTunnel(null))
       : _run(
-          () => _wireGuard.connect(tunnel.id),
+          () => _selectTunnel(tunnel.id),
           done: _strings.connectedTo(tunnel.name),
         );
+
+  Future<void> _selectTunnel(String? id) =>
+      _ref.read(wireGuardProvider.notifier).select(id);
+
+  /// Leaves the tunnel at [position] alone up; 0 cuts them all.
+  Future<void> selectTunnel(int position) async {
+    final tunnels = _ref.read(wireGuardProvider).tunnels;
+    final chosen = position == 0 ? null : tunnels.elementAtOrNull(position - 1);
+    if (position != 0 && chosen == null) return;
+    if (tunnels.indexWhere((tunnel) => tunnel.isUp) + 1 == position) return;
+    await _run(
+      () => _selectTunnel(chosen?.id),
+      done: chosen == null
+          ? _strings.text('Tunnel turned off')
+          : _strings.connectedTo(chosen.name),
+    );
+  }
 
   /// Adds the tunnel of the file picked in the browser.
   Future<void> importTunnel(String path) => _run(
@@ -150,6 +171,21 @@ class ConnectionActions {
           ? 'Free to change access point'
           : 'Staying on this access point',
     ),
+  );
+
+  Future<void> toggleWifiAutoConnect(WifiNetwork network) => _run(
+    () => _wifi.setAutoConnect(network.ssid, on: !network.autoConnect),
+    done: _strings.text(
+      network.autoConnect
+          ? 'This network is no longer joined by itself'
+          : 'This network is joined by itself',
+    ),
+  );
+
+  /// Joins the network in use once more, without cutting it first.
+  Future<void> reconnectWifi(WifiNetwork network) => _run(
+    () => _wifi.reconnect(network.ssid),
+    done: _strings.connectedTo(network.ssid),
   );
 
   /// Settings › System › Diagnostics & rescue.

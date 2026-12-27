@@ -6,6 +6,32 @@ qui est fait est dans git ; les décisions à retenir sont dans
 [`docs/archive/todo-termine.md`](docs/archive/todo-termine.md). Les bugs
 constatés sont dans [`BUGS.md`](BUGS.md).
 
+## Refonte 1:1 des maquettes — reprise (26/12/2026, travail non commité)
+
+Fait : polices et icônes des maquettes, échelle `screenUnit`, menu rapide,
+accueil / modales / Guide, cadre des Paramètres, Profil, Apparence, Accueil,
+Audio, Perfs & profils jeux.
+
+- [ ] Terminer et relire Bibliothèque / Applications (maquettes 17 à 20),
+  Manettes / Énergie (21 à 24), Connexions / Système (25 à 29) : migration sur
+  `SettingsRows` (mode d'emploi en tête de `settings_rows.dart`). Vérifier sur
+  la cible les correctifs Wi-Fi (`A` sur le réseau actif ouvre sa page sans
+  couper le Wi-Fi, « Réassocier » rappelle `LinuxWifi.reconnect` /
+  `ActivateConnection` sans déconnecter).
+- [x] Supprimer `quick_ui_prefs_provider.dart` dès que plus rien ne l'importe.
+- [x] Capsule d'état de l'accueil dessinée vide quand il n'y a rien à montrer
+  (`_StatusCapsule` dans `status_bar.dart` se replie à `Size.zero` sans
+  redessiner ni casser l'isolation des slots).
+- [x] `motion_test.dart` (`settings and back` avec `animations: false`) :
+  `LauncherScrollbar` (`RawScrollbar` branché sur `context.motion.slow`)
+  remplace `Scrollbar` (qui ignorait `disableAnimations`). Reste à passer un
+  `tool/check.dart` complet hors charge.
+- [x] Documentation : README (en et fr), AGENTS.md (police Nunito remplacée +
+  table des captures complétée), `docs/ui-architecture.md`, `docs/SPEC.md`.
+- [ ] À valider sur la console : mode nuit (teinte), HDR, micro, luminosité et
+  volume depuis les Paramètres, palettes L4/L5/R4/R5, coût du flou derrière les
+  modales, enchaînement Guide → profil du jeu → retour, épaisseur du texte.
+
 ## Refonte UI iso-maquette Bazzite (options sans backend à brancher)
 
 Options ajoutées dans l'interface pour être iso à la maquette (`bazzite-ui-handoff.zip`). La majorité est désormais branchée sur les vrais stores/ports ; il ne reste que ce qui dépend d'un port OS/matériel absent :

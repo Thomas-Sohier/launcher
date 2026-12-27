@@ -33,6 +33,7 @@ class RemoveConfirmDialog extends ConsumerWidget {
         RemoveTarget.wifiNetwork => 'Forget this network?',
         RemoveTarget.bluetoothDevice => 'Forget this device?',
         RemoveTarget.wireGuardTunnel => 'Remove this tunnel?',
+        RemoveTarget.interfaceSettings => 'Confirm settings reset?',
       }),
       titleColor: context.style.colors.danger,
       message: switch (target) {
@@ -41,13 +42,20 @@ class RemoveConfirmDialog extends ConsumerWidget {
         RemoveTarget.wifiNetwork => strings.forgottenNetworkNote(name),
         RemoveTarget.bluetoothDevice => strings.forgottenDeviceNote(name),
         RemoveTarget.wireGuardTunnel => strings.removedTunnelNote(name),
+        RemoveTarget.interfaceSettings => strings.text(
+          'Appearance, home, status bar, sounds and quick menu go back to their defaults. Your games, folders, favourites, profile and language are kept.',
+        ),
       },
       choices: RemoveChoice.values,
       iconOf: (choice) => choice == RemoveChoice.cancel
-          ? Icons.undo_rounded
-          : Icons.delete_outline,
+          ? LucideIcons.rotateCcw
+          : LucideIcons.trash2,
       labelOf: (choice) => strings.text(
-        choice == RemoveChoice.cancel ? 'Cancel' : 'Yes, remove',
+        choice == RemoveChoice.cancel
+            ? 'Cancel'
+            : target == RemoveTarget.interfaceSettings
+            ? 'Yes, reset'
+            : 'Yes, remove',
       ),
       destructive: RemoveChoice.remove,
       cancelLabel: strings.text('Cancel'),

@@ -34,8 +34,9 @@ class HomeFooter extends StatelessWidget {
   /// selected.
   final bool showTileActions;
 
-  /// The emptiest controller battery, next to the gamepad glyph: the player
-  /// sees it without opening Settings. Null when no controller reports one.
+  /// The controller battery about to run out, next to the gamepad glyph: a
+  /// reminder within sight of the hints. Null while they are all fine; the
+  /// status capsule gives every charge.
   final ControllerBattery? battery;
 
   /// Current filter of the "All software" grid, changed with L/R; null
@@ -54,8 +55,9 @@ class HomeFooter extends StatelessWidget {
     final style = context.style;
     final strings = scope.strings;
     final m = metrics;
-    final statusSize = style.home.statusSize;
-    final gap = m.safeInset * .5;
+    final home = style.home;
+    final hintGap = SizedBox(width: home.footerHintGap);
+    final gap = SizedBox(width: home.footerGap);
     final section = sectionName;
     final filter = filterLabel;
     return SizedBox(
@@ -63,7 +65,7 @@ class HomeFooter extends StatelessWidget {
       child: DecoratedBox(
         decoration: style.surfaces.footerBar,
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: m.safeInset),
+          padding: EdgeInsets.symmetric(horizontal: m.footerInset),
           child: LayoutBuilder(
             builder: (context, constraints) => Row(
               children: [
@@ -71,12 +73,12 @@ class HomeFooter extends StatelessWidget {
                   child: Row(
                     children: [
                       Icon(
-                        Icons.sports_esports_rounded,
-                        color: style.colors.muted,
-                        size: statusSize * 1.05,
+                        LucideIcons.gamepad2,
+                        color: style.colors.tileStatus,
+                        size: home.footerIconSize,
                       ),
                       if (battery case final reading?) ...[
-                        SizedBox(width: gap * .4),
+                        SizedBox(width: home.footerGap / 2),
                         Semantics(
                           label: strings.labelled(
                             'Controller battery',
@@ -86,32 +88,34 @@ class HomeFooter extends StatelessWidget {
                           ),
                           child: ControllerBatteryGlyph(
                             battery: reading,
-                            size: statusSize,
+                            size: home.footerIconSize,
                           ),
                         ),
                       ],
                       if (section != null) ...[
-                        SizedBox(width: gap),
-                        if (canSwitchSection)
+                        gap,
+                        if (canSwitchSection) ...[
                           const Touchable(
                             target: TouchKey(NavKey.l),
                             child: ConsoleGlyph(label: 'L'),
                           ),
-                        SizedBox(width: gap * .4),
+                          gap,
+                        ],
                         Flexible(
                           child: Text(
                             section,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: style.text.bodyMuted,
+                            style: home.footerSection,
                           ),
                         ),
-                        SizedBox(width: gap * .4),
-                        if (canSwitchSection)
+                        if (canSwitchSection) ...[
+                          gap,
                           const Touchable(
                             target: TouchKey(NavKey.r),
                             child: ConsoleGlyph(label: 'R'),
                           ),
+                        ],
                       ],
                     ],
                   ),
@@ -127,41 +131,47 @@ class HomeFooter extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (showLibraryHints) ...[
-                          _FooterHint(
+                          ControllerHint(
                             button: '−',
                             label: strings.text('Search'),
                           ),
-                          SizedBox(width: gap * 1.1),
-                          _FooterHint(button: '+', label: strings.text('Sort')),
-                          SizedBox(width: gap * 1.1),
+                          hintGap,
+                          ControllerHint(
+                            button: '+',
+                            label: strings.text('Sort'),
+                          ),
+                          hintGap,
                         ] else if (showQuickSearch) ...[
-                          _FooterHint(
+                          ControllerHint(
                             button: '−',
                             label: strings.text('Search'),
                           ),
-                          SizedBox(width: gap * 1.1),
+                          hintGap,
                         ],
                         if (filter != null) ...[
-                          _FooterHint(button: 'R', label: filter),
-                          SizedBox(width: gap * 1.1),
+                          ControllerHint(button: 'R', label: filter),
+                          hintGap,
                         ],
                         if (showTileActions) ...[
-                          _FooterHint(
+                          ControllerHint(
                             button: 'Y',
                             label: strings.text('Favorite'),
                           ),
-                          SizedBox(width: gap * 1.1),
-                          _FooterHint(
+                          hintGap,
+                          ControllerHint(
                             button: 'X',
                             label: strings.text('Options'),
                           ),
-                          SizedBox(width: gap * 1.1),
+                          hintGap,
                         ],
                         if (canGoBack) ...[
-                          _FooterHint(button: 'B', label: strings.text('Back')),
-                          SizedBox(width: gap * 1.1),
+                          ControllerHint(
+                            button: 'B',
+                            label: strings.text('Back'),
+                          ),
+                          hintGap,
                         ],
-                        _FooterHint(button: 'A', label: confirmLabel),
+                        ControllerHint(button: 'A', label: confirmLabel),
                       ],
                     ),
                   ),
@@ -171,26 +181,6 @@ class HomeFooter extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _FooterHint extends StatelessWidget {
-  const _FooterHint({required this.button, required this.label});
-
-  final String button;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = context.style;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ConsoleGlyph(label: button),
-        SizedBox(width: style.surfaces.consoleSmallGap * 1.5),
-        Text(label, style: style.text.consoleRowDescription),
-      ],
     );
   }
 }

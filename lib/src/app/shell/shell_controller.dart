@@ -100,6 +100,9 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   late PowerButton _powerButton;
   late TouchRouter _touch;
 
+  /// The full-screen game configuration was opened from Settings.
+  bool _gameConfigInSettings = false;
+
   ScreenBlanker get _blanker => ref.read(screenBlankerProvider);
 
   @override
@@ -107,18 +110,18 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     // Null au premier build ; ensuite la page affichée, que le routeur garde.
     final previous = stateOrNull;
     _feedback = ShellInput(ref);
-    _home = HomeInput(ref, this);
+    _home = HomeInput(ref, this, toggleQuickMenu: () => _quickMenu.toggle());
     _settings = SettingsInput(ref, this);
     _controllers = ControllersInput(ref, this);
     _gameConfig = GameConfigInput(ref, this);
     _power = PowerMenuInput(ref);
-    _options = OptionsMenuInput(ref, this);
+    _options = OptionsMenuInput(ref, this, launch: _home.launch);
     _sessionSwitch = SessionSwitchInput(ref);
     _sessionExitConfirm = SessionExitConfirmInput(ref);
     _releaseNotes = ReleaseNotesInput(ref);
     _phoneImport = PhoneImportInput(ref);
     _quickMenu = QuickMenuInput(ref);
-    _overlay = OverlayInput(ref, _quickMenu);
+    _overlay = OverlayInput(ref, this);
     _switchGame = SwitchGameInput(ref);
     _closeGame = CloseGameInput(ref);
     _removeConfirm = RemoveConfirmInput(ref);
@@ -130,7 +133,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       surface: _activeSurface,
       quickMenu: _quickMenu,
       textEntry: _textEntry,
-      onSelectGameConfigMode: _gameConfig.selectPerformanceMode,
+      gameConfig: _gameConfig,
     );
     _repeater = KeyRepeater(
       onRepeat: navigate,
@@ -587,7 +590,20 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _home.resetConfirm();
     ref.read(overlayProvider.notifier).hide();
     ref.read(gameConfigNavProvider.notifier).openForGame(game);
+    _gameConfigInSettings = false;
     Log.app.info('route: game-config (${game.id})');
+    state = ShellMode.gameConfig;
+    _router.go('/game-config');
+  }
+
+  @override
+  void expandGameConfig() {
+    _closeTextEntry();
+    ref
+        .read(gameConfigNavProvider.notifier)
+        .focusArea(GameConfigArea.categories);
+    _gameConfigInSettings = true;
+    Log.app.info('route: game-config (from settings)');
     state = ShellMode.gameConfig;
     _router.go('/game-config');
   }
@@ -595,6 +611,15 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   @override
   void leaveGameConfig() {
     _closeTextEntry();
+    if (_gameConfigInSettings) {
+      // Settings is where it was left: no `enter()`.
+      _gameConfigInSettings = false;
+      state = ShellMode.settings;
+      _router.go('/settings');
+      return;
+    }
+    // The next page opened from Settings starts from the global profile.
+    ref.read(gameConfigNavProvider.notifier).openGlobal();
     state = ShellMode.home;
     _router.go('/');
   }
@@ -645,7 +670,9 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       case ShellMode.controllers:
         leaveControllers();
       case ShellMode.gameConfig:
+        final overSettings = _gameConfigInSettings;
         leaveGameConfig();
+        if (overSettings) leaveSettings();
       case ShellMode.home:
         break;
     }

@@ -1,5 +1,5 @@
-// The controller focus frame: a crisp white outline drawn just outside the
-// focused element with a subtle accent halo and a short "pop" when focus
+// The controller focus frame: a crisp white outline on the edge of the
+// focused element with a soft accent ring and a short "pop" when focus
 // arrives. Strictly distinct from active accent states.
 // The frame and its child can also lift while focused, go down when
 // activated and nudge against an edge ([FocusFeedback]); those are paint
@@ -25,12 +25,16 @@ class FocusFrame extends StatefulWidget {
     required this.child,
     this.radius = 0,
     this.circle = false,
-    this.lift = 1,
+    this.raise = 0,
+    this.outline = true,
   });
 
-  /// Scale of the frame and child while focused; 1 leaves them flat. Kept for
-  /// elements with room around them (tiles, dock): a list row must not grow.
-  final double lift;
+  /// False on a child that draws its own focus ring: only the motions stay.
+  final bool outline;
+
+  /// How far the frame and child move up while focused. Kept for elements with
+  /// room around them (tiles): a list row stays where it is.
+  final double raise;
 
   final bool active;
 
@@ -125,11 +129,13 @@ class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
 
   /// The transform of frame and child at [size]; null at rest and flat.
   Matrix4? _transform(Size size) {
-    var scale = 1 + (widget.lift - 1) * _lift.value;
-    var offset = Offset.zero;
+    var scale = 1.0;
+    var offset = Offset(0, -widget.raise * _lift.value);
     if (_impulse.value < 1) {
       final focus = context.style.focus;
-      final wave = math.sin(math.pi * Curves.easeOut.transform(_impulse.value));
+      final wave = math.sin(
+        math.pi * context.motion.decelerate.transform(_impulse.value),
+      );
       switch (_impulseKind) {
         case FocusImpulse.press:
           // The same few units on every element, whatever its size.
@@ -145,7 +151,7 @@ class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
             NavKey.down => const Offset(0, 1),
             _ => const Offset(1, 0),
           };
-          offset = towards * (focus.nudge * wave);
+          offset += towards * (focus.nudge * wave);
       }
     }
     if (scale == 1 && offset == Offset.zero) return null;
@@ -209,8 +215,9 @@ class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
         transform: _transform,
         child: CustomPaint(
           foregroundPainter: _FramePainter(
-            active: widget.active,
+            active: widget.active && widget.outline,
             focus: context.style.focus,
+            motion: context.motion,
             radius: widget.radius,
             circle: widget.circle,
             pulse: _pulse,
@@ -227,6 +234,7 @@ class _FramePainter extends CustomPainter {
   _FramePainter({
     required this.active,
     required this.focus,
+    required this.motion,
     required this.radius,
     required this.circle,
     required this.pulse,
@@ -235,6 +243,7 @@ class _FramePainter extends CustomPainter {
 
   final bool active;
   final LauncherFocusStyle focus;
+  final LauncherMotion motion;
   final double radius;
   final bool circle;
   final Animation<double> pulse;
@@ -243,23 +252,27 @@ class _FramePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (!active) return;
-    final t = Curves.easeInOut.transform(pulse.value);
-    final popped = Curves.easeOutBack.transform(pop.value);
-    final outset =
-        focus.gap + focus.thickness / 2 + focus.popOutset * (1 - popped);
-    final rect = (Offset.zero & size).inflate(outset);
-    final rrect = circle
-        ? RRect.fromRectAndRadius(rect, Radius.circular(rect.shortestSide / 2))
-        : RRect.fromRectAndRadius(rect, Radius.circular(radius + outset));
-    final opacity = pop.value.clamp(0.0, 1.0);
-
-    final paint = Paint()..style = PaintingStyle.stroke;
-    for (final pass in focus.glowPasses) {
-      paint
-        ..strokeWidth = pass.width
-        ..color = focus.glowPass(t, opacity, pass.weight);
-      canvas.drawRRect(rrect, paint);
+    final t = motion.smooth.transform(pulse.value);
+    final popped = motion.emphasised.transform(pop.value);
+    // The outline sits astride the edge, the ring just outside it.
+    final outset = focus.popOutset * (1 - popped);
+    RRect at(double distance) {
+      final rect = (Offset.zero & size).inflate(outset + distance);
+      return RRect.fromRectAndRadius(
+        rect,
+        Radius.circular(
+          circle ? rect.shortestSide / 2 : radius + outset + distance,
+        ),
+      );
     }
+
+    final opacity = pop.value.clamp(0.0, 1.0);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = focus.ring
+      ..color = focus.glow(t, opacity);
+    canvas.drawRRect(at(focus.ring / 2), paint);
+    final rrect = at(0);
     paint
       ..strokeWidth = focus.thickness
       ..color = focus.line(t, opacity);
@@ -276,6 +289,7 @@ class _FramePainter extends CustomPainter {
   bool shouldRepaint(_FramePainter old) =>
       old.active != active ||
       old.focus != focus ||
+      old.motion != motion ||
       old.radius != radius ||
       old.circle != circle;
 }

@@ -1,4 +1,4 @@
-// Layer 5 — the quiet line the home puts in the empty band under its row.
+// Layer 5 — the quiet line at the bottom of the home stage.
 //
 // A 1080p or ultrawide home leaves a lot of graphite between the tiles and the
 // dock: the console fills it with information, so does this — what was played
@@ -25,7 +25,7 @@ class LastLaunchLine extends ConsumerWidget {
     final name = last.title ?? last.id;
     // An entry written before the history kept its time only has a name.
     final at = last.at;
-    final size = style.home.statusSize;
+    final size = style.home.statusIconSize;
     // The label, not the duration: a checkpoint that leaves it unchanged
     // rebuilds nothing.
     final played = ref.watch(
@@ -36,21 +36,14 @@ class LastLaunchLine extends ConsumerWidget {
     Widget line(String? when) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
-          Icons.history_rounded,
-          color: style.colors.muted,
-          size: size * 1.1,
-        ),
+        Icon(LucideIcons.history, color: style.colors.textSubtle, size: size),
         SizedBox(width: size * .45),
         Flexible(
           child: Text(
-            strings.labelled(
-              'Last launched',
-              [name, ?when, ?played].join(' · '),
-            ),
+            strings.lastLaunch([name, ?when, ?played].join(' · ')),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: style.text.listItemMuted,
+            style: style.home.lastLaunch,
           ),
         ),
       ],

@@ -18,6 +18,14 @@ String quickMemory(int bytes, AppStrings strings) {
       '${strings.text('GB')}';
 }
 
+/// "2.1 / 6.0 GB"; both units when they differ.
+String quickMemoryOf(int used, int total, AppStrings strings) {
+  final all = quickMemory(total, strings);
+  final part = quickMemory(used, strings);
+  final unit = all.substring(all.lastIndexOf(' '));
+  return '${part.endsWith(unit) ? part.substring(0, part.length - unit.length) : part} / $all';
+}
+
 /// "CPU 23 % of total · Memory 4.2 GB".
 class QuickGameUsage extends ConsumerWidget {
   const QuickGameUsage({super.key});

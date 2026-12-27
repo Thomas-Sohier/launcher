@@ -21,9 +21,12 @@ import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
 class HomeInput extends ShellInput {
-  HomeInput(super.ref, this._routes);
+  HomeInput(super.ref, this._routes, {required this.toggleQuickMenu});
 
   final ShellRoutes _routes;
+
+  /// The dock's Quick menu button does what the console's button does.
+  final void Function() toggleQuickMenu;
 
   // Horodatage pour éviter les doubles déclenchements involontaires (debounce bouton A)
   /// On the monotonic clock; null = the next press always counts.
@@ -117,7 +120,11 @@ class HomeInput extends ShellInput {
       return;
     }
     final entry = focus.selectedEntry;
-    if (entry == null) return;
+    if (entry != null) launch(entry);
+  }
+
+  /// Starts [entry] or resumes it, from its tile or its Options menu.
+  void launch(CatalogApplication entry) {
     final ctrl = lifecycle;
     if (ctrl == null) {
       sfx(SoundEffect.boundary);
@@ -186,6 +193,8 @@ class HomeInput extends ShellInput {
         _routes.openControllers();
       case DockAction.settings:
         _routes.openSettings();
+      case DockAction.quickMenu:
+        toggleQuickMenu();
       case DockAction.desktop:
         final ctrl = lifecycle;
         if (ctrl != null && ctrl.hasActive) {

@@ -1,8 +1,11 @@
 // The rows of an application's sub-page: the same rows as the rest of
 // Settings, on a [MenuEntry] instead of the settings.
 
+import 'package:flutter/widgets.dart' show IconData;
+import 'package:launcher_ui/launcher_ui.dart' show LucideIcons;
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/settings/models/arguments_text.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
@@ -10,18 +13,21 @@ import 'package:switch_launcher/src/shared/editing/row_editor.dart';
 
 /// The rows of the sub-page, in order.
 enum ApplicationField {
+  image,
+  favorite,
+  hidden,
+  fullscreen,
+  guideButton,
+  pause,
+  performance,
+  remove,
   name,
   subtitle,
   badge,
-  image,
   file,
   command,
   arguments,
   workingFolder,
-  fullscreen,
-  guideButton,
-  pause,
-  remove,
 }
 
 /// What A does on a row.
@@ -38,6 +44,9 @@ enum ApplicationRowKind {
   /// Flips an on/off setting at once.
   toggle,
 
+  /// Opens the performance and controller profile of the application.
+  profile,
+
   /// Removes the application, after a confirmation.
   remove,
 }
@@ -49,6 +58,10 @@ class ApplicationRowDef {
     this.label, {
     this.section,
     this.description,
+    this.describe,
+    this.icon,
+    this.nameOf,
+    this.on,
     this.editor,
     this.value,
     this.canClear,
@@ -62,8 +75,18 @@ class ApplicationRowDef {
   /// Heading shown above this row, opening a group.
   final String? section;
 
-  /// Short help shown under the label while the row is selected.
+  /// Short help shown under the label (an AppStrings key); [describe] when it
+  /// depends on the application.
   final String? description;
+  final String Function(MenuEntry entry)? describe;
+
+  final IconData? icon;
+
+  /// Label holding the name of the application, instead of [label].
+  final String Function(MenuEntry entry, AppStrings strings)? nameOf;
+
+  /// State of the switch of a [ApplicationRowKind.toggle] row.
+  final bool Function(MenuEntry entry, Settings settings)? on;
   final RowEditor<MenuEntry>? editor;
 
   /// The value at rest, for the rows without an [editor] or a switch.
@@ -73,9 +96,19 @@ class ApplicationRowDef {
   final bool Function(MenuEntry entry)? canClear;
 
   /// The row has no effect otherwise: dimmed and skipped by the cursor.
-  final bool Function(MenuEntry entry)? enabledWhen;
+  final bool Function(MenuEntry entry, Settings settings)? enabledWhen;
 
-  bool isEnabled(MenuEntry entry) => enabledWhen?.call(entry) ?? true;
+  bool isEnabled(MenuEntry entry, Settings settings) =>
+      enabledWhen?.call(entry, settings) ?? true;
+
+  String labelFor(MenuEntry entry, AppStrings strings) =>
+      nameOf?.call(entry, strings) ?? strings.text(label);
+
+  String? descriptionFor(MenuEntry entry, AppStrings strings) =>
+      switch (describe?.call(entry) ?? description) {
+        final text? => strings.text(text),
+        null => null,
+      };
 }
 
 /// Guide actions that behave alike share one choice: `open_menu` is
@@ -95,9 +128,9 @@ final _guideEditor = ChoiceEditor<MenuEntry, GuideAction>(
   isCurrent: (entry, action) => guideChoice(entry.guideAction) == action,
   apply: (entry, action) => entry.copyWith(guideAction: action),
   optionLabel: (action, strings) => strings.text(switch (action) {
-    GuideAction.background => 'Goes to the home screen',
-    GuideAction.close || GuideAction.disconnect => 'Closes it',
-    _ => 'Opens the Guide menu',
+    GuideAction.background => 'Back to home',
+    GuideAction.close || GuideAction.disconnect => 'Close the app',
+    _ => 'Pause menu',
   }),
 );
 
@@ -106,9 +139,9 @@ final _pauseEditor = ChoiceEditor<MenuEntry, AppProfile>(
   isCurrent: (entry, profile) => entry.profile == profile,
   apply: (entry, profile) => entry.copyWith(profile: profile),
   optionLabel: (profile, strings) => strings.text(switch (profile) {
-    AppProfile.pausable => 'Pauses it',
-    AppProfile.realtime => 'Keeps it on screen',
-    AppProfile.background => 'Lets it play behind',
+    AppProfile.pausable => 'Yes',
+    AppProfile.realtime => 'No, stays on screen',
+    AppProfile.background => 'No, keeps playing',
   }),
 );
 
@@ -123,12 +156,82 @@ String commandLine(MenuEntry entry) =>
 String _orNone(String? value, AppStrings strings) =>
     value == null || value.isEmpty ? strings.text('None') : value;
 
+bool _hidden(MenuEntry entry, Settings settings) =>
+    settings.home.hiddenEntryIds.contains(manualCatalogId(entry.id));
+
 final List<ApplicationRowDef> kApplicationRows = List.unmodifiable([
+  ApplicationRowDef(
+    ApplicationField.image,
+    ApplicationRowKind.browse,
+    'Cover image',
+    section: 'Presentation',
+    icon: LucideIcons.image,
+    describe: (e) => e.icon == null
+        ? 'Neutral monogram · press to choose an image'
+        : 'Custom cover active · press to replace it',
+    canClear: (e) => e.icon != null,
+  ),
+  ApplicationRowDef(
+    ApplicationField.favorite,
+    ApplicationRowKind.toggle,
+    'Pin as a favourite on the home screen',
+    description: 'Shows the application in the favourites row',
+    on: (e, s) => s.home.favoriteEntries.contains(manualCatalogId(e.id)),
+    // Hiding a tile also takes it out of the favourites.
+    enabledWhen: (e, s) => !_hidden(e, s),
+  ),
+  const ApplicationRowDef(
+    ApplicationField.hidden,
+    ApplicationRowKind.toggle,
+    'Hide from the home screen',
+    description: 'Keeps the application here, without its tile',
+    on: _hidden,
+  ),
+  ApplicationRowDef(
+    ApplicationField.fullscreen,
+    ApplicationRowKind.toggle,
+    'Launch in full screen',
+    section: 'Launch and session',
+    description: 'Sway only: the game session is always full screen',
+    on: (e, s) => e.fullscreen,
+  ),
+  ApplicationRowDef(
+    ApplicationField.guideButton,
+    ApplicationRowKind.choice,
+    'Guide button action',
+    description: 'What a short press does during the session',
+    editor: _guideEditor,
+  ),
+  ApplicationRowDef(
+    ApplicationField.pause,
+    ApplicationRowKind.choice,
+    'Pause in the background',
+    description: 'Suspends the process under the Guide menu and on the home',
+    editor: _pauseEditor,
+    enabledWhen: (e, s) => guideChoice(e.guideAction) == GuideAction.pauseMenu,
+  ),
+  ApplicationRowDef(
+    ApplicationField.performance,
+    ApplicationRowKind.profile,
+    'Performance profile',
+    section: 'Profile and management',
+    icon: LucideIcons.gauge,
+    nameOf: (e, strings) => strings.performanceProfileOf(e.title),
+    description:
+        'TDP, frame rate limit, OptiScaler, MAKO and controller for this title',
+  ),
+  const ApplicationRowDef(
+    ApplicationField.remove,
+    ApplicationRowKind.remove,
+    'Remove from the list of applications',
+    icon: LucideIcons.trash2,
+    description: 'Removes the tile without uninstalling the program',
+  ),
   ApplicationRowDef(
     ApplicationField.name,
     ApplicationRowKind.text,
     'Name',
-    section: 'Identity',
+    section: 'Advanced',
     value: (e, strings) => e.title,
   ),
   ApplicationRowDef(
@@ -146,25 +249,16 @@ final List<ApplicationRowDef> kApplicationRows = List.unmodifiable([
     value: (e, strings) => _orNone(e.badge, strings),
   ),
   ApplicationRowDef(
-    ApplicationField.image,
-    ApplicationRowKind.browse,
-    'Image',
-    value: (e, strings) =>
-        _orNone(e.icon == null ? null : p.basename(e.icon!), strings),
-    canClear: (e) => e.icon != null,
-  ),
-  ApplicationRowDef(
     ApplicationField.file,
     ApplicationRowKind.browse,
     'File',
-    section: 'Launch',
     description: 'Another file also replaces the name, command and folder',
     value: (e, strings) => p.basename(applicationFile(e)),
   ),
   ApplicationRowDef(
     ApplicationField.command,
     ApplicationRowKind.text,
-    'Command',
+    'Launch command',
     description: 'The program that is started',
     value: (e, strings) => e.exec,
   ),
@@ -182,35 +276,5 @@ final List<ApplicationRowDef> kApplicationRows = List.unmodifiable([
     description: 'Folder the program is started from',
     value: (e, strings) => _orNone(e.cwd, strings),
     canClear: (e) => e.cwd != null,
-  ),
-  const ApplicationRowDef(
-    ApplicationField.fullscreen,
-    ApplicationRowKind.toggle,
-    'Full screen',
-    description: 'Sway only: the game session is always full screen',
-  ),
-  ApplicationRowDef(
-    ApplicationField.guideButton,
-    ApplicationRowKind.choice,
-    'Guide button',
-    section: 'Behaviour',
-    description: 'What the Guide button does while this application runs',
-    editor: _guideEditor,
-  ),
-  ApplicationRowDef(
-    ApplicationField.pause,
-    ApplicationRowKind.choice,
-    'While the Guide menu is open',
-    description:
-        'Pause it (games), keep it shown (streaming) or let it play (music)',
-    editor: _pauseEditor,
-    enabledWhen: (e) => guideChoice(e.guideAction) == GuideAction.pauseMenu,
-  ),
-  const ApplicationRowDef(
-    ApplicationField.remove,
-    ApplicationRowKind.remove,
-    'Remove this application',
-    section: 'Removal',
-    description: 'Its tile goes away; the file is not deleted',
   ),
 ]);

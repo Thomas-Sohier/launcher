@@ -29,7 +29,7 @@ OptionsMenuState _state({bool canClose = false}) =>
     OptionsMenuState(node: _app(), canClose: canClose);
 
 void main() {
-  test('the menu opens on Informations and hides Close while idle', () {
+  test('the menu opens on Play and hides Close while idle', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final modal = container.read(modalProvider.notifier);
@@ -37,9 +37,11 @@ void main() {
     expect(container.read(optionsMenuProvider), isNull);
     modal.show(_state());
     final state = container.read(optionsMenuProvider);
-    expect(state?.selected, OptionsRow.configure);
+    expect(state?.selected, OptionsRow.play);
     expect(state?.rows, [
+      OptionsRow.play,
       OptionsRow.configure,
+      OptionsRow.favorite,
       OptionsRow.details,
       OptionsRow.remove,
     ]);
@@ -51,13 +53,15 @@ void main() {
   test('the highlight wraps around the visible rows', () {
     final menu = _state();
     expect(menu.moved(-1).selected, OptionsRow.remove);
-    expect(menu.moved(-1).moved(1).selected, OptionsRow.configure);
+    expect(menu.moved(-1).moved(1).selected, OptionsRow.play);
   });
 
   test('Close software is only offered for the running application', () {
     final menu = _state(canClose: true);
     expect(menu.rows, [
+      OptionsRow.play,
       OptionsRow.configure,
+      OptionsRow.favorite,
       OptionsRow.details,
       OptionsRow.remove,
       OptionsRow.close,
@@ -74,12 +78,14 @@ void main() {
   testWidgets('the menu lists its rows with button hints', (tester) async {
     await tester.pumpWidget(_menu(canClose: true));
 
-    expect(find.text('Options'), findsOneWidget);
     expect(find.text('One'), findsOneWidget);
-    expect(find.text('Informations'), findsOneWidget);
+    expect(find.text('Play'), findsOneWidget);
+    expect(find.text('Game profile (performance & graphics)'), findsOneWidget);
+    expect(find.text('Add to favourites'), findsOneWidget);
+    expect(find.text('Technical details'), findsOneWidget);
     expect(find.text('Remove from the list'), findsOneWidget);
     expect(find.text('Close software'), findsOneWidget);
-    expect(find.text('A'), findsOneWidget);
+    expect(find.text('Close'), findsOneWidget);
     expect(find.text('B'), findsOneWidget);
   });
 
@@ -87,18 +93,19 @@ void main() {
     await tester.pumpWidget(_menu(details: true));
 
     expect(find.text('Source'), findsOneWidget);
-    expect(find.text('Local'), findsOneWidget);
+    // Under the name, and on the Source line.
+    expect(find.text('Local'), findsNWidgets(2));
     expect(find.text('/usr/bin/one --fullscreen'), findsOneWidget);
     expect(find.text('local:one'), findsOneWidget);
     expect(find.text('Remove from the list'), findsNothing);
-    // The panel is read-only: only Back is hinted.
+    // The panel is read-only: only the way back is hinted.
     expect(find.text('A'), findsNothing);
   });
 
   testWidgets('the menu renders nothing while closed', (tester) async {
     await tester.pumpWidget(_menu(closed: true));
 
-    expect(find.text('Options'), findsNothing);
+    expect(find.text('One'), findsNothing);
   });
 }
 

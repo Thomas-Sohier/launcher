@@ -1,6 +1,6 @@
 // FSR 4 through Proton: what Settings and the quick menu show of it.
 
-import 'package:material_ui/material_ui.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 
 const fsr4Upgrade = EnhancementOption.toggle(
@@ -13,7 +13,7 @@ const fsr4Upgrade = EnhancementOption.toggle(
     ('Then turn FSR on in the game’s own graphics settings: a game without '
         'FSR 3.1 does not change.'),
   ],
-  icon: Icons.auto_awesome_rounded,
+  icon: LucideIcons.sparkles,
 );
 
 const fsr4Indicator = EnhancementOption.toggle(
@@ -25,7 +25,7 @@ const fsr4Indicator = EnhancementOption.toggle(
         'check that FSR 4 really is running.'),
     'Turn it off once you have checked.',
   ],
-  icon: Icons.verified_rounded,
+  icon: LucideIcons.badgeCheck,
   needs: fsr4Upgrade,
 );
 
@@ -39,7 +39,7 @@ const fsr4Steam = EnhancementOption.toggle(
         'file.'),
     'Choose GE-Proton in Steam: properties of the game, Compatibility.',
   ],
-  icon: Icons.sports_esports_outlined,
+  icon: LucideIcons.gamepad2,
   needs: fsr4Upgrade,
   globalOnly: true,
 );

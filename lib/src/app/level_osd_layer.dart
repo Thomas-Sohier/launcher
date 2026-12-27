@@ -48,10 +48,10 @@ class LevelOsdBox extends StatelessWidget {
     final modal = style.modal;
     final value = level.value;
     final icon = switch (level.kind) {
-      LevelKind.brightness => Icons.brightness_6_rounded,
-      LevelKind.volume when value == 0 => Icons.volume_off_rounded,
-      LevelKind.volume when value < .5 => Icons.volume_down_rounded,
-      LevelKind.volume => Icons.volume_up_rounded,
+      LevelKind.brightness => LucideIcons.sun,
+      LevelKind.volume when value == 0 => LucideIcons.volumeX,
+      LevelKind.volume when value < .5 => LucideIcons.volume1,
+      LevelKind.volume => LucideIcons.volume2,
     };
     return Padding(
       padding: EdgeInsets.all(modal.osdMargin),

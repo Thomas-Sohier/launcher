@@ -1,10 +1,15 @@
+export 'application_filter.dart';
 export 'application_schema.dart';
 export 'arguments_text.dart';
 export 'connection_entry.dart';
+export 'connections_hub.dart';
+export 'library_summary.dart';
 export 'machine_capabilities.dart';
+export 'machine_values.dart';
 export 'remove_confirm_state.dart';
 export 'settings_nav_state.dart';
 export 'settings_row_action.dart';
+export 'settings_row_touch.dart';
 export 'settings_schema.dart';
 export 'settings_view.dart';
 export 'wifi_page.dart';

@@ -51,7 +51,7 @@ class ConnectionsList extends ConsumerWidget {
               bottom: context.style.surfaces.consoleRowGap,
             ),
             child: ConsoleWireGuardRow(
-              icon: Icons.shield_outlined,
+              icon: LucideIcons.shield,
               title: tunnel.name,
               statusLabel:
                   strings.connectionLink(tunnel.link) ??
@@ -78,8 +78,8 @@ class ConnectionsList extends ConsumerWidget {
               : null,
           trailing: isSecuredWifi
               ? Icon(
-                  Icons.lock_outline_rounded,
-                  size: context.style.surfaces.consoleIconSize * .78,
+                  LucideIcons.lock,
+                  size: context.style.connections.rowLockSize,
                   color: context.style.colors.textSubtle,
                 )
               : null,
@@ -94,9 +94,9 @@ class ConnectionsList extends ConsumerWidget {
   /// Shown under the rows while the list holds nothing but its command.
   Widget? _empty(List<ConnectionEntry> entries, AppStrings strings) {
     final icon = switch (list) {
-      ConnectionList.wifi => Icons.wifi_off,
-      ConnectionList.bluetooth => Icons.bluetooth_disabled_rounded,
-      ConnectionList.wireGuard => Icons.vpn_key_off_rounded,
+      ConnectionList.wifi => LucideIcons.wifiOff,
+      ConnectionList.bluetooth => LucideIcons.bluetoothOff,
+      ConnectionList.wireGuard => LucideIcons.shieldOff,
     };
     if (entries.isEmpty) {
       return EmptyState(
@@ -154,12 +154,12 @@ class ConnectionsList extends ConsumerWidget {
   CommandEntry(:final command) => (
     icon: switch (command) {
       ConnectionCommand.turnOnWifi ||
-      ConnectionCommand.turnOnBluetooth => Icons.power_settings_new_rounded,
+      ConnectionCommand.turnOnBluetooth => LucideIcons.power,
       ConnectionCommand.scanWifi ||
-      ConnectionCommand.scanBluetooth => Icons.search_rounded,
-      ConnectionCommand.stopBluetoothScan => Icons.stop_rounded,
-      ConnectionCommand.importTunnel => Icons.add,
-      ConnectionCommand.importFromPhone => Icons.qr_code_2_rounded,
+      ConnectionCommand.scanBluetooth => LucideIcons.search,
+      ConnectionCommand.stopBluetoothScan => LucideIcons.square,
+      ConnectionCommand.importTunnel => LucideIcons.plus,
+      ConnectionCommand.importFromPhone => LucideIcons.qrCode,
     },
     accent: true,
     title: strings.text(command.label),
@@ -167,9 +167,9 @@ class ConnectionsList extends ConsumerWidget {
   ),
   WifiEntry(:final network) => (
     icon: switch (network.bars) {
-      1 => Icons.wifi_1_bar,
-      2 => Icons.wifi_2_bar,
-      _ => Icons.wifi,
+      1 => LucideIcons.wifiLow,
+      2 => LucideIcons.wifiHigh,
+      _ => LucideIcons.wifi,
     },
     accent: network.link == ConnectionLink.connected,
     title: network.ssid,
@@ -185,15 +185,15 @@ class ConnectionsList extends ConsumerWidget {
                 : 'Secured network',
           ),
       if (network.band != WifiBand.automatic) strings.text(network.band.label),
-      if (network.stays) 'Borne figée',
+      if (network.stays) strings.text('Pinned AP'),
     ].join(' · '),
   ),
   BluetoothEntry(:final device, :final busy) => (
     icon: device.isGamepad
-        ? Icons.sports_esports
+        ? LucideIcons.gamepad2
         : device.connected
-        ? Icons.bluetooth_connected_rounded
-        : Icons.bluetooth_rounded,
+        ? LucideIcons.bluetoothConnected
+        : LucideIcons.bluetooth,
     accent: device.connected,
     title: device.name.isEmpty ? device.address : device.name,
     subtitle: busy
@@ -201,7 +201,7 @@ class ConnectionsList extends ConsumerWidget {
         : _bluetoothStatus(device, strings),
   ),
   TunnelEntry(:final tunnel) => (
-    icon: Icons.vpn_key_rounded,
+    icon: LucideIcons.keyRound,
     accent: tunnel.link == ConnectionLink.connected,
     title: tunnel.name,
     subtitle: strings.connectionLink(tunnel.link) ?? strings.text('Turned off'),
@@ -228,7 +228,7 @@ class _ConnectionIconBadge extends StatelessWidget {
     final style = context.style;
     final colors = style.colors;
     final surfaces = style.surfaces;
-    final size = style.settings.thumbnailSize * .72;
+    final size = style.connections.iconBadgeSize;
     return Container(
       width: size,
       height: size,
@@ -237,9 +237,7 @@ class _ConnectionIconBadge extends StatelessWidget {
               focused: false,
               borderRadius: style.radii.borderSm,
             )
-          : surfaces.consoleCoverFallback.copyWith(
-              borderRadius: style.radii.borderSm,
-            ),
+          : surfaces.consoleIconBadge(borderRadius: style.radii.borderSm),
       child: Icon(
         icon,
         size: surfaces.consoleIconSize,

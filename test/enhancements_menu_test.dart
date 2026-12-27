@@ -209,7 +209,8 @@ void main() {
         globalItems.whereType<GameConfigEnhancementStatusItem>().map(
           (s) => s.system.id,
         ),
-        ['fsr4', 'mako', 'optiscaler'],
+        // The order of the page: OptiScaler, MAKO, then what follows them.
+        ['optiscaler', 'mako', 'fsr4'],
       );
 
       final perGameItems = buildGameConfigItems(
@@ -328,8 +329,7 @@ void main() {
     await pumpEventQueue();
     expect(steam.read(quickPinsProvider), const [QuickPin(makoOutput)]);
     final view = steam.read(row);
-    expect(view.blocked, isTrue);
-    expect(view.detail, 'Off for Steam games');
+    expect(view.reason, 'Off for Steam games');
   });
 
   test('the reason of one game is never shown for the next', () async {
@@ -343,15 +343,15 @@ void main() {
       const QuickPin(makoOutput),
       const AppStrings('en'),
     ));
-    c.listen(row, (_, view) => blocked.add(view.blocked));
-    expect(c.read(row).blocked, isFalse);
+    c.listen(row, (_, view) => blocked.add(view.reason != null));
+    expect(c.read(row).reason, isNull);
     await pumpEventQueue();
-    expect(c.read(row).blocked, isTrue);
+    expect(c.read(row).reason, isNotNull);
 
     blocked.clear();
     await perf.load(appId: 'local:other');
     await pumpEventQueue();
-    expect(c.read(row).blocked, isFalse);
+    expect(c.read(row).reason, isNull);
     expect(blocked, isNot(contains(true)));
   });
 

@@ -246,8 +246,8 @@ void main() {
     test('radios share a line: left/right move, A flips', () async {
       final (c, port, shell) = await open();
       expect(c.read(connectivityProvider).wifi, isTrue);
-      // Volume comes first (brightness is unsupported), then the tiles.
-      shell.navigate(NavKey.down);
+      // Brightness, volume and audio output are unavailable, so the menu opens
+      // directly on the radio tiles.
       expect(c.read(quickMenuProvider), QuickRow.wifi);
       shell.navigate(NavKey.a);
       await pumpEventQueue();

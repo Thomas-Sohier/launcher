@@ -54,6 +54,7 @@ class Settings extends ConfigValue {
     Map<String, String> enhancements = const {},
     List<String> quickPins = defaultQuickPins,
     this.quickMenuComplete = false,
+    this.trackPlayTime = true,
     this.ledMode = LedMode.accent,
     this.rumbleIntensity = RumbleIntensity.high,
     this.targetGamepad = GamepadTarget.xb360,
@@ -103,6 +104,10 @@ class Settings extends ConfigValue {
   /// When `true`, the quick menu opens with all expert controls expanded
   /// (`quick_menu_complete`). Defaults to `false` (Simple mode).
   final bool quickMenuComplete;
+
+  /// Counts the time spent in each application (`track_play_time`). What was
+  /// counted is kept when it is turned off.
+  final bool trackPlayTime;
 
   /// Joystick ring LED mode (`led_mode`: `off`, `accent`, `white`).
   final LedMode ledMode;
@@ -170,6 +175,7 @@ class Settings extends ConfigValue {
         _ => defaultQuickPins,
       },
       quickMenuComplete: (m['quick_menu_complete'] as bool?) ?? false,
+      trackPlayTime: (m['track_play_time'] as bool?) ?? true,
       ledMode: LedMode.values.asNameMap()[m['led_mode']] ?? LedMode.accent,
       rumbleIntensity:
           RumbleIntensity.values.asNameMap()[m['rumble_intensity']] ??
@@ -200,6 +206,7 @@ class Settings extends ConfigValue {
     Map<String, String>? enhancements,
     List<String>? quickPins,
     bool? quickMenuComplete,
+    bool? trackPlayTime,
     LedMode? ledMode,
     RumbleIntensity? rumbleIntensity,
     GamepadTarget? targetGamepad,
@@ -223,6 +230,7 @@ class Settings extends ConfigValue {
     enhancements: enhancements ?? this.enhancements,
     quickPins: quickPins ?? this.quickPins,
     quickMenuComplete: quickMenuComplete ?? this.quickMenuComplete,
+    trackPlayTime: trackPlayTime ?? this.trackPlayTime,
     ledMode: ledMode ?? this.ledMode,
     rumbleIntensity: rumbleIntensity ?? this.rumbleIntensity,
     targetGamepad: targetGamepad ?? this.targetGamepad,
@@ -332,6 +340,7 @@ class Settings extends ConfigValue {
       'smart_dock_enabled': energy.smartDock,
       'quick_menu_complete': quickMenuComplete,
       // Written only when chosen.
+      if (!trackPlayTime) 'track_play_time': false,
       if (updateChannel != UpdateChannel.stable)
         'update_channel': updateChannel.name,
     };
@@ -362,6 +371,7 @@ class Settings extends ConfigValue {
     _enhancements,
     _quickPins,
     quickMenuComplete,
+    trackPlayTime,
     ledMode,
     rumbleIntensity,
     targetGamepad,

@@ -31,6 +31,10 @@ abstract interface class ShellRoutes {
   void openControllers();
   void leaveControllers();
   void openGameConfig({required CatalogApplication game});
+
+  /// The page shown inside Settings takes the whole screen; leaving it comes
+  /// back to Settings.
+  void expandGameConfig();
   void leaveGameConfig();
 }
 

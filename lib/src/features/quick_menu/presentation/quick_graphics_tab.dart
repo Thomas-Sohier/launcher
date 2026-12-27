@@ -1,7 +1,5 @@
-// Graphics tab of the quick menu (iso-mockup screenshot 06):
-// active pipeline micro-bar (`OptiScaler · Auto → MAKO · Off`), exclusive
-// engine accordions using Phase 1 ConsoleCard styling, segmented controls in
-// dynamic accent, and danger-styled conflict warnings.
+// Graphics tab of the quick menu: the chain in use and its conflicts, then one
+// accordion per engine. The lines come from [quickGraphicsLines].
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
@@ -15,7 +13,6 @@ import 'package:switch_launcher/src/features/quick_menu/application/display_perf
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
-import 'package:switch_launcher/src/features/quick_menu/presentation/quick_local_controls.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_reveal.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_row.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_values.dart';
@@ -33,7 +30,7 @@ import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
     final loaded = values.isOn(mako_mod.makoLoad);
     final output = values[mako_mod.makoOutput];
     if (!loaded || output == 'off') {
-      return (label: strings.text('Off'), active: false);
+      return (label: 'Off', active: false);
     }
     return (
       label: strings.text(mako_mod.makoOutput.choice(output).label),
@@ -43,13 +40,12 @@ import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
   QuickSubMenu.optiscaler => () {
     final upscaler = values[opti_mod.optiscalerUpscaler];
     final ratio = values[opti_mod.optiscalerQuality];
-    final upLabel = upscaler == 'auto'
-        ? strings.text('Auto')
-        : strings.text(opti_mod.optiscalerUpscaler.choice(upscaler).label);
-    final ratioShort = switch (ratio) {
-      'auto' => null,
-      _ => '${strings.isFrench ? ratio.replaceAll('.', ',') : ratio}×',
-    };
+    String short(EnhancementOption option, String id) =>
+        quickChoiceLabel(strings, option, option.choice(id));
+    final upLabel = short(opti_mod.optiscalerUpscaler, upscaler);
+    final ratioShort = ratio == 'auto'
+        ? null
+        : short(opti_mod.optiscalerQuality, ratio);
     final active = upscaler != 'auto' || ratio != 'auto';
     return (
       label: ratioShort == null ? upLabel : '$upLabel · $ratioShort',
@@ -65,66 +61,180 @@ String _engineSubtitleKey(QuickSubMenu sub, {required bool makoLive}) =>
       QuickSubMenu.optiscaler => 'Upscaling · On launch',
     };
 
-/// One-line visual summary of the active graphics chain:
-/// `OptiScaler · Auto  →  MAKO · Off`.
+/// The chain in use: `OptiScaler · Auto → MAKO · Off`.
 class QuickPipelineBar extends ConsumerWidget {
-  const QuickPipelineBar({super.key, required this.subMenus});
-
-  final Set<QuickSubMenu> subMenus;
+  const QuickPipelineBar({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final values = ref.watch(quickEnhancementsProvider);
+    final installed = ref.watch(quickSubMenusProvider);
+    final style = context.style;
+    final colors = style.colors;
+    final modal = style.modal;
+    final strings = context.launcher.strings;
+    final stages = [
+      for (final sub in QuickSubMenu.values)
+        if (installed.contains(sub))
+          _engineSummary(sub, values, strings)
+        else
+          (label: strings.text('Not installed'), active: false),
+    ];
+    return Container(
+      padding: style.surfaces.consoleCardPadding,
+      decoration: style.surfaces.quickRecessedCard,
+      child: Row(
+        children: [
+          Icon(
+            LucideIcons.sparkles,
+            color: stages.any((s) => s.active)
+                ? colors.accent
+                : colors.tileStatus,
+            size: modal.quickPipelineIconSize,
+          ),
+          SizedBox(width: style.surfaces.consoleIconGap),
+          Expanded(
+            child: Wrap(
+              spacing: modal.quickPipelineItemGap,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                for (final (index, stage) in stages.indexed) ...[
+                  if (index > 0)
+                    Icon(
+                      LucideIcons.arrowRight,
+                      color: colors.textSubtle,
+                      size: modal.quickPipelineArrowSize,
+                    ),
+                  Text(
+                    '${QuickSubMenu.values[index].title} · ${stage.label}',
+                    style: style.text.quickReading.copyWith(
+                      color: stage.active ? colors.accent : null,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One graphics engine: its header, then [lines] when it is open.
+class QuickEngine extends ConsumerWidget {
+  const QuickEngine({
+    super.key,
+    required this.subMenu,
+    required this.lines,
+    required this.expertsOpen,
+    required this.layout,
+    this.first = false,
+  });
+
+  final QuickSubMenu subMenu;
+  final List<QuickItem> lines;
+  final bool expertsOpen;
+  final Object layout;
+  final bool first;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final toggle = QuickSectionToggle.forSubMenu(subMenu);
+    final focused = ref.watch(
+      quickMenuProvider.select((current) => current == toggle),
+    );
+    final installed = ref.watch(
+      quickSubMenusProvider.select((all) => all.contains(subMenu)),
+    );
+    final appId = ref.watch(perfMenuProvider.select((p) => p.appId));
+    final live =
+        appId == null ||
+        ref.read(enhancementSessionProvider).isLoaded(mako_mod.mako, appId);
     final style = context.style;
     final surfaces = style.surfaces;
     final strings = context.launcher.strings;
-
-    final stages = <({String engine, String value, bool active})>[
-      if (subMenus.contains(QuickSubMenu.optiscaler))
-        () {
-          final s = _engineSummary(QuickSubMenu.optiscaler, values, strings);
-          return (engine: 'OptiScaler', value: s.label, active: s.active);
-        }(),
-      if (subMenus.contains(QuickSubMenu.mako))
-        () {
-          final s = _engineSummary(QuickSubMenu.mako, values, strings);
-          return (engine: 'MAKO', value: s.label, active: s.active);
-        }(),
-    ];
-    if (stages.isEmpty) return const SizedBox.shrink();
-
-    final anyActive = stages.any((s) => s.active);
-    return Padding(
-      padding: EdgeInsets.only(bottom: surfaces.consoleRowGap),
-      child: ConsoleCard(
-        child: Row(
+    final open = lines.isNotEmpty;
+    final summary = installed
+        ? _engineSummary(subMenu, ref.watch(quickEnhancementsProvider), strings)
+        : (label: strings.text('Not installed'), active: false);
+    final content = Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                subMenu.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style.text.consoleRowLabelStrong,
+              ),
+              Text(
+                strings.text(_engineSubtitleKey(subMenu, makoLive: live)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style.text.consoleRowDescription,
+              ),
+            ],
+          ),
+        ),
+        SizedBox(width: surfaces.consoleInlineGap),
+        Text(
+          summary.label,
+          style: style.text.consoleValueSmall.copyWith(
+            color: summary.active ? null : style.colors.muted,
+          ),
+        ),
+        if (installed) ...[
+          SizedBox(width: surfaces.consoleInlineGap),
+          QuickFoldChevron(open: open),
+        ],
+      ],
+    );
+    final header = QuickReveal(
+      active: focused,
+      first: first,
+      layout: (toggle, layout),
+      child: Touchable(
+        target: TouchItem(TouchArea.choice, toggle),
+        child: open
+            ? Container(
+                padding: surfaces.consoleCardPadding,
+                decoration: surfaces.quickAccordionHeader(focused: focused),
+                child: content,
+              )
+            : ConsoleCard(
+                focused: focused,
+                active: summary.active,
+                dimmed: !installed,
+                child: content,
+              ),
+      ),
+    );
+    if (!open) return header;
+    return DecoratedBox(
+      decoration: surfaces.consoleCard(focused: false),
+      child: ClipRRect(
+        borderRadius: style.radii.borderMd,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(
-              Icons.auto_awesome_rounded,
-              color: anyActive ? style.colors.accent : style.colors.muted,
-              size: surfaces.consoleIconSize,
-            ),
-            SizedBox(width: surfaces.consoleInlineGap),
-            Expanded(
-              child: Wrap(
-                spacing: surfaces.consoleSmallGap,
-                runSpacing: surfaces.consoleSmallGap,
-                crossAxisAlignment: WrapCrossAlignment.center,
+            header,
+            Container(
+              padding: style.modal.quickAccordionBodyPadding,
+              decoration: surfaces.quickAccordionBody,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final (index, stage) in stages.indexed) ...[
-                    if (index > 0)
-                      Icon(
-                        Icons.arrow_forward_rounded,
-                        color: style.colors.textSubtle,
-                        size: style.modal.quickPipelineArrowSize,
-                      ),
-                    Text(
-                      '${stage.engine} · ${stage.value}',
-                      style: style.text.consoleSubtitleMono.copyWith(
-                        color: stage.active
-                            ? style.colors.accent
-                            : style.colors.muted,
-                      ),
+                  for (final (index, item) in lines.indexed) ...[
+                    if (index > 0) SizedBox(height: surfaces.consoleRowGap),
+                    QuickRowItem(
+                      row: item,
+                      open: expertsOpen,
+                      layout: layout,
+                      hideNextLaunchNote: true,
                     ),
                   ],
                 ],
@@ -137,287 +247,54 @@ class QuickPipelineBar extends ConsumerWidget {
   }
 }
 
-/// Focusable accordion header for a graphics engine (MAKO or OptiScaler),
-/// displaying its title, role subtitle, live status summary and chevron.
-class QuickGraphicsAccordionHeader extends ConsumerWidget {
-  const QuickGraphicsAccordionHeader({
-    super.key,
-    required this.subMenu,
-    required this.open,
-    required this.layout,
-  });
-
-  final QuickSubMenu subMenu;
-  final bool open;
-  final Object layout;
+/// Combinations that work against each other.
+class QuickGraphicsWarnings extends ConsumerWidget {
+  const QuickGraphicsWarnings({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final toggle = QuickSectionToggle.forSubMenu(subMenu);
-    final highlighted = ref.watch(
-      quickMenuProvider.select((current) => current == toggle),
-    );
-    final values = ref.watch(quickEnhancementsProvider);
-    final appId = ref.watch(perfMenuProvider.select((p) => p.appId));
-    final makoLive =
-        appId == null ||
-        ref.read(enhancementSessionProvider).isLoaded(mako_mod.mako, appId);
     final style = context.style;
     final surfaces = style.surfaces;
     final strings = context.launcher.strings;
-    final summary = _engineSummary(subMenu, values, strings);
-
-    final row = Padding(
-      padding: EdgeInsets.only(bottom: surfaces.consoleRowGap),
-      child: ConsoleCard(
-        focused: highlighted,
-        active: summary.active && !open,
-        child: Row(
-          children: [
-            Icon(
-              quickIcon(toggle),
-              color: open || summary.active
-                  ? style.colors.accent
-                  : style.colors.muted,
-              size: surfaces.consoleIconSize,
-            ),
-            SizedBox(width: surfaces.consoleInlineGap),
-            Expanded(
-              child: Column(
+    final warnings = _graphicsWarnings(ref, ref.watch(quickSubMenusProvider));
+    return Column(
+      children: [
+        for (final warning in warnings)
+          Padding(
+            padding: EdgeInsets.only(top: surfaces.consoleRowGap),
+            child: ConsoleCard(
+              danger: true,
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    subMenu.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: style.text.consoleRowLabel,
+                  Icon(
+                    LucideIcons.triangleAlert,
+                    color: style.colors.danger,
+                    size: surfaces.consoleIconSize,
                   ),
-                  Text(
-                    strings.text(
-                      _engineSubtitleKey(subMenu, makoLive: makoLive),
+                  SizedBox(width: surfaces.consoleInlineGap),
+                  Expanded(
+                    child: Text(
+                      strings.text(warning),
+                      style: style.text.consoleRowDescription.copyWith(
+                        color: style.colors.onSurface,
+                      ),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: style.text.consoleRowDescription,
                   ),
                 ],
               ),
             ),
-            SizedBox(width: surfaces.consoleInlineGap),
-            Text(
-              summary.label,
-              style: style.text.consoleValue.copyWith(
-                color: summary.active
-                    ? style.colors.accent
-                    : style.colors.muted,
-              ),
-            ),
-            SizedBox(width: surfaces.consoleSmallGap),
-            Icon(
-              open ? Icons.expand_more_rounded : Icons.chevron_right_rounded,
-              color: highlighted ? style.colors.accent : style.colors.muted,
-              size: surfaces.consoleChevronSize,
-            ),
-          ],
-        ),
-      ),
-    );
-
-    final touchable = Touchable(
-      target: TouchItem(TouchArea.choice, toggle),
-      child: row,
-    );
-    return QuickReveal(
-      active: highlighted,
-      layout: (toggle, layout),
-      child: touchable,
-    );
-  }
-}
-
-/// Builds the full-height body children of the Graphics tab matching
-/// `QuickSettingsDrawer.tsx`:
-/// pipeline bar, conflict warnings, exclusive engine accordions (OptiScaler
-/// then MAKO), divider, and Gamescope filter & stats section.
-List<Widget> buildGraphicsTabBody({
-  required BuildContext context,
-  required WidgetRef ref,
-  required Set<QuickSubMenu> subMenus,
-  required QuickSubMenu? expanded,
-  required bool expertsOpen,
-  required ScalingFilter? scalingFilter,
-  required bool hasScalingFilter,
-  required bool hasSharpness,
-  required bool hasOverlay,
-  required Object layout,
-}) {
-  final style = context.style;
-  final modal = style.modal;
-  final surfaces = style.surfaces;
-  final strings = context.launcher.strings;
-
-  final gamescopeSection = <Widget>[
-    SizedBox(height: surfaces.consoleSmallGap),
-    const Rule(),
-    SizedBox(height: surfaces.consoleSmallGap),
-    Padding(
-      padding: EdgeInsets.only(bottom: surfaces.consoleSmallGap),
-      child: ConsoleSectionLabel(
-        strings.isFrench
-            ? 'Filtre Gamescope et stats'
-            : 'Gamescope filter & stats',
-      ),
-    ),
-    if (hasScalingFilter) ...[
-      QuickRowItem(row: QuickRow.scalingFilter, open: false, layout: layout),
-      if ((scalingFilter == ScalingFilter.fsr ||
-              scalingFilter == ScalingFilter.nis) &&
-          hasSharpness)
-        QuickRowItem(row: QuickRow.sharpness, open: false, layout: layout)
-      else if (scalingFilter == ScalingFilter.fsr)
-        const LocalFsrSharpnessSlider(),
-    ] else
-      const LocalGamescopeFilterControls(),
-    if (hasOverlay)
-      QuickRowItem(row: QuickRow.overlay, open: false, layout: layout)
-    else
-      const LocalOverlaySegments(),
-    LocalToggleRow(
-      label: 'HDR',
-      select: (p) => p.hdr,
-      onToggle: (n) => n.toggleHdr(),
-    ),
-  ];
-
-  if (subMenus.isEmpty) {
-    return [
-      Padding(
-        padding: modal.sectionPadding,
-        child: Text(
-          strings.text('No graphics enhancements detected'),
-          style: style.text.bodyMuted,
-        ),
-      ),
-      ...gamescopeSection,
-    ];
-  }
-
-  final warnings = _graphicsWarnings(
-    ref,
-    subMenus: subMenus,
-    scalingFilter: scalingFilter,
-  );
-  final openEngine = resolveExpandedGraphics(subMenus, expanded);
-  // Match QuickSettingsDrawer.tsx order: OptiScaler first, then MAKO.
-  final ordered = [
-    if (subMenus.contains(QuickSubMenu.optiscaler)) QuickSubMenu.optiscaler,
-    if (subMenus.contains(QuickSubMenu.mako)) QuickSubMenu.mako,
-  ];
-
-  Widget buildAccordion(QuickSubMenu sub) {
-    final isOpen = sub == openEngine;
-    final header = QuickGraphicsAccordionHeader(
-      subMenu: sub,
-      open: isOpen,
-      layout: layout,
-    );
-    if (!isOpen) return header;
-
-    final essentials = <QuickPin>[];
-    final experts = <QuickPin>[];
-    for (final option in sub.enhancement.options) {
-      if (option.globalOnly) continue;
-      if (option.advanced) {
-        experts.add(QuickPin(option));
-      } else {
-        essentials.add(QuickPin(option));
-      }
-    }
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        header,
-        Padding(
-          padding: EdgeInsets.only(left: surfaces.consoleInlineGap),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final pin in essentials)
-                QuickRowItem(
-                  row: pin,
-                  open: false,
-                  layout: layout,
-                  hideNextLaunchNote: true,
-                ),
-              if (experts.isNotEmpty) ...[
-                QuickRowItem(
-                  row: QuickSectionToggle.graphicsExperts,
-                  open: expertsOpen,
-                  layout: layout,
-                ),
-                if (expertsOpen)
-                  for (final pin in experts)
-                    QuickRowItem(
-                      row: pin,
-                      open: false,
-                      layout: layout,
-                      hideNextLaunchNote: true,
-                    ),
-              ],
-            ],
           ),
-        ),
       ],
     );
   }
-
-  return [
-    QuickPipelineBar(subMenus: subMenus),
-    for (final warning in warnings)
-      Padding(
-        padding: EdgeInsets.only(bottom: surfaces.consoleRowGap),
-        child: ConsoleCard(
-          danger: true,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                Icons.warning_amber_rounded,
-                color: style.colors.danger,
-                size: surfaces.consoleIconSize,
-              ),
-              SizedBox(width: surfaces.consoleInlineGap),
-              Expanded(
-                child: Text(
-                  strings.text(warning),
-                  style: style.text.consoleRowDescription.copyWith(
-                    color: style.colors.onSurface,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    Padding(
-      padding: EdgeInsets.only(bottom: surfaces.consoleSmallGap),
-      child: ConsoleSectionLabel(strings.text('Graphics engines')),
-    ),
-    for (final sub in ordered) buildAccordion(sub),
-    ...gamescopeSection,
-  ];
 }
 
-List<String> _graphicsWarnings(
-  WidgetRef ref, {
-  required Set<QuickSubMenu> subMenus,
-  required ScalingFilter? scalingFilter,
-}) {
+List<String> _graphicsWarnings(WidgetRef ref, Set<QuickSubMenu> subMenus) {
   final values = ref.watch(quickEnhancementsProvider);
+  final scalingFilter = ref.watch(
+    perfMenuProvider.select((p) => p.display.scalingFilter),
+  );
   final warnings = <String>[];
   if (scalingFilter == ScalingFilter.fsr &&
       subMenus.contains(QuickSubMenu.optiscaler)) {

@@ -17,6 +17,9 @@ import 'package:launcher_input/launcher_input.dart';
 enum TouchArea {
   tile,
   dock,
+
+  /// A section of the home, in the filter bar.
+  section,
   settingsCategory,
   settingsRow,
   choice,

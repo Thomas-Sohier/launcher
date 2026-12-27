@@ -60,6 +60,7 @@ class _AccessPoint {
     : ssid = _ssid(properties['Ssid']),
       strength = properties['Strength'] as int? ?? 0,
       frequency = properties['Frequency'] as int? ?? 0,
+      hardwareAddress = _filled(properties['HwAddress']),
       address = _addressBytes(properties['HwAddress']),
       _hasRsn = (properties['RsnFlags'] as int? ?? 0) != 0,
       _mode = properties['Mode'],
@@ -77,7 +78,8 @@ class _AccessPoint {
   /// In MHz; 0 when not known.
   final int frequency;
 
-  /// BSSID; null when not known.
+  /// BSSID, as text then as bytes; null when not known.
+  final String? hardwareAddress;
   final List<int>? address;
   final bool _hasRsn;
   final Object? _mode;
@@ -116,6 +118,9 @@ class _AccessPoint {
     _ => _private ? WifiProtection.wep : WifiProtection.open,
   };
 }
+
+String? _filled(Object? text) =>
+    text is String && text.isNotEmpty ? text : null;
 
 /// A name is bytes, nearly always UTF-8.
 String _ssid(Object? bytes) =>
@@ -207,9 +212,10 @@ class LinuxWifi implements WifiPort {
         // In kbit/s.
         speedMbps: speed == 0 ? null : (speed / 1000).round(),
         protection: point?.protection,
-        address: _addresses(ip?['AddressData']).firstOrNull,
+        address: nmAddresses(ip?['AddressData']).firstOrNull,
         gateway: _filled(ip?['Gateway']),
-        dns: _addresses(ip?['NameserverData']),
+        dns: nmAddresses(ip?['NameserverData']),
+        accessPoint: point?.hardwareAddress,
         hardwareAddress: _filled(wireless?['HwAddress']),
       );
     } on Object catch (e) {
@@ -217,16 +223,6 @@ class LinuxWifi implements WifiPort {
       return const WifiDetails();
     }
   }
-
-  static String? _filled(Object? text) =>
-      text is String && text.isNotEmpty ? text : null;
-
-  /// The `address` of each entry of an `aa{sv}`.
-  static List<String> _addresses(Object? entries) => List.unmodifiable([
-    if (entries is List)
-      for (final entry in entries)
-        if (entry case {'address': final String address}) address,
-  ]);
 
   static List<WifiNetwork> _networks(
     List<_AccessPoint> accessPoints,
@@ -245,12 +241,17 @@ class LinuxWifi implements WifiPort {
         return WifiNetwork(
           ssid: point.ssid,
           bars: wifiBars(point.strength / 100),
+          signalPercent: point.strength,
           security: point.security,
           saved: profiles != null,
           link: profiles?.first.link ?? ConnectionLink.disconnected,
           band: _savedBand(profiles?.first),
           bands: Set.unmodifiable({...adapterBands, ...?bands[point.ssid]}),
+          seenBands: Set.unmodifiable(bands[point.ssid] ?? const {}),
           stays: _place(profiles?.first).accessPoint != null,
+          autoConnect:
+              profiles == null ||
+              profiles.any((profile) => profile.autoConnects),
         );
       });
     }
@@ -454,6 +455,34 @@ class LinuxWifi implements WifiPort {
           throw const NetworkException(
             'Could not connect: the previous setting is back',
           );
+        }
+      });
+
+  @override
+  Future<void> setAutoConnect(String ssid, {required bool on}) =>
+      nmGuard('Could not change this setting', () async {
+        final profiles = await _profilesOf(ssid);
+        if (profiles.isEmpty) {
+          throw const NetworkException('This network is not saved');
+        }
+        // Any of them would bring the network back.
+        for (final profile in profiles) {
+          if (profile.autoConnects != on) {
+            await _source.setAutoConnect(profile.path, on: on);
+          }
+        }
+      });
+
+  @override
+  Future<void> reconnect(String ssid) =>
+      nmGuard('Could not connect to this network', () async {
+        final objects = await _source.objects();
+        final profile = await _savedProfile(objects, ssid);
+        if (profile.link == ConnectionLink.disconnected) {
+          throw const NetworkException('Connect to this network first');
+        }
+        if (!await _rejoined(profile.path, _device(objects))) {
+          throw const NetworkException('Could not connect to this network');
         }
       });
 

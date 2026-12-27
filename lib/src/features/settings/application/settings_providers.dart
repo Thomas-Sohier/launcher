@@ -11,9 +11,13 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/installed_applications.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
+import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
+import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
@@ -21,10 +25,15 @@ import 'package:switch_launcher/src/features/network/models/network_status.dart'
 import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 import 'package:switch_launcher/src/features/profile/application/activity_stats_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/models/wifi_band_state.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
+import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_provider.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
+import 'package:switch_launcher/src/providers/audio_route_providers.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -44,6 +53,23 @@ import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 // --- Settings-screen navigation ---------------------------------------------
 
+/// The filter over the list of applications; it lasts until Settings opens
+/// again.
+final applicationFilterProvider =
+    NotifierProvider<ApplicationFilterNotifier, ApplicationFilter>(
+      ApplicationFilterNotifier.new,
+    );
+
+class ApplicationFilterNotifier extends Notifier<ApplicationFilter> {
+  @override
+  ApplicationFilter build() => ApplicationFilter.all;
+
+  void show(ApplicationFilter filter) => state = filter;
+
+  void next() => state = ApplicationFilter
+      .values[(state.index + 1) % ApplicationFilter.values.length];
+}
+
 final settingsNavProvider =
     NotifierProvider<SettingsNavNotifier, SettingsNavState>(
       SettingsNavNotifier.new,
@@ -52,23 +78,45 @@ final settingsNavProvider =
 class SettingsNavNotifier extends Notifier<SettingsNavState> {
   @override
   SettingsNavState build() {
+    listenSelf((_, next) {
+      if (next.subPage is GameConfigSubPage || next.category.embedsGameConfig) {
+        ref.read(gameConfigNavProvider.notifier).prepare();
+      }
+    });
     // Entries and folders can go away under the cursor (removal, reload from
     // disk): the pages follow the configuration.
     ref.listen(configProvider, (_, next) => _reconcile(next.value));
     // Capabilities can resolve or change after entering Settings; keep the
     // cursor on a visible category and row.
     ref.listen(machineCapabilitiesProvider, (_, _) => _reconcileCapabilities());
+    // The cursor only walks the applications shown.
+    ref.listen(applicationFilterProvider, (_, _) => _leaveMissingRow());
     return const SettingsNavState();
   }
 
   void enter() {
     ref.invalidate(machineCapabilitiesProvider);
+    ref.read(applicationFilterProvider.notifier).show(ApplicationFilter.all);
     // The desktop may have changed it.
     unawaited(ref.read(chargeLimitProvider.notifier).refresh());
+    unawaited(_loadMachineValues());
     final visible = _visibleCategoryIndexes();
     state = SettingsNavState(
       categoryIndex: visible.isEmpty ? 0 : visible.first,
     );
+  }
+
+  /// Levels, audio outputs and switches: read from the machine, which the quick
+  /// menu or the desktop may have changed.
+  Future<void> _loadMachineValues() async {
+    await Future.wait([
+      ref.read(quickSettingsProvider.notifier).load(),
+      ref.read(audioRoutesProvider.notifier).refresh(),
+      ref.read(systemTogglesProvider.notifier).refresh(),
+      ref.read(padSensorsProvider.notifier).load(),
+      ref.read(perfMenuProvider.notifier).refreshLive(),
+    ]);
+    if (ref.mounted) ref.read(quickValuesReadProvider.notifier).markRead();
   }
 
   MenuEntry? _entry(String id) => ref.read(configProvider).value?.entryById(id);
@@ -125,13 +173,42 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   }
 
   /// Rows of [category] that can take the focus: inactive ones are skipped.
-  List<int> _rowsOf(CatDef category) => category.listsApplications
-      // "Add an application…", then one row per application.
-      ? List.generate(_applications.length + 1, (i) => i)
-      : category.selectableRowIndexesFor(
-          ref.read(settingsProvider),
-          _capabilities,
+  List<int> _rowsOf(CatDef category) => category.embedsGameConfig
+      // One stop: the game configuration walks its own rows.
+      ? const [0]
+      : category.listsApplications
+      ? _applicationListRows()
+      : _withoutEmptySlots(
+          category,
+          category.selectableRowIndexesFor(
+            ref.read(settingsProvider),
+            _capabilities,
+          ),
         );
+
+  /// Connections: a place no network or device takes has no row.
+  List<int> _withoutEmptySlots(CatDef category, List<int> rows) {
+    if (category.rows.every((row) => row.slot == null)) return rows;
+    final hub = ref.read(connectionsHubProvider);
+    return [
+      for (final index in rows)
+        if (category.rows[index].slot case null)
+          index
+        else if (hub[category.rows[index].slot!] != null)
+          index,
+    ];
+  }
+
+  /// "Add an application", then one row per application the filter lets
+  /// through: row `i + 1` is the application `i` of the configuration.
+  List<int> _applicationListRows() {
+    final filter = ref.read(applicationFilterProvider);
+    return [
+      0,
+      for (final (index, entry) in _applications.indexed)
+        if (filter.matches(entry)) index + 1,
+    ];
+  }
 
   /// Rows of a declarative sub-menu [parent] that can take the focus.
   List<int> _subMenuRowsOf(RowDef parent) => parent.selectableSubRowIndexesFor(
@@ -176,10 +253,10 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     ApplicationSubPage(:final id) => _applicationRows(_entry(id)),
   };
 
-  static List<int> _applicationRows(MenuEntry? entry) => [
+  List<int> _applicationRows(MenuEntry? entry) => [
     if (entry != null)
       for (var i = 0; i < kApplicationRows.length; i++)
-        if (kApplicationRows[i].isEnabled(entry)) i,
+        if (kApplicationRows[i].isEnabled(entry, ref.read(settingsProvider))) i,
   ];
 
   /// Learning and setting a value keep the focus where it is.
@@ -191,7 +268,8 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     final cursor = state.cursor;
     if (_busy || cursor is! ContentCursor) return false;
     final editable = switch (cursor.subPage) {
-      null || SubMenuSubPage() => state.row?.editor != null,
+      null || SubMenuSubPage() =>
+        state.row?.editor != null || state.row?.machineEditor != null,
       ApplicationSubPage() => kApplicationRows[cursor.rowIndex].editor != null,
       AddApplicationSubPage() ||
       GameFoldersSubPage() ||
@@ -217,12 +295,20 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     switch (cursor.subPage) {
       case null:
       case SubMenuSubPage():
-        next = state.row?.editor?.move(
-          ref.read(settingsProvider),
-          value,
-          direction,
-          large: large,
-        );
+        next = switch (state.row) {
+          RowDef(:final machineEditor?) => machineEditor.move(
+            ref.read(settingsViewProvider),
+            value,
+            direction,
+            large: large,
+          ),
+          final row => row?.editor?.move(
+            ref.read(settingsProvider),
+            value,
+            direction,
+            large: large,
+          ),
+        };
       case ApplicationSubPage(:final id):
         final entry = _entry(id);
         next = entry == null
@@ -320,6 +406,26 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     final selectable = _selectable();
     if (selectable.isEmpty) return false;
     state = state.onRow(selectable.first);
+    _enterGameConfig();
+    return true;
+  }
+
+  /// The game configuration has its own cursor: it starts on a row, like any
+  /// other category.
+  void _enterGameConfig() {
+    if (state.onContent && state.category.embedsGameConfig) {
+      ref.read(gameConfigNavProvider.notifier).enterContent();
+    }
+  }
+
+  /// The finger is on the game configuration this page shows: the cursor
+  /// follows. False when the page shows something else.
+  bool focusGameConfig() {
+    if (state.subPage is GameConfigSubPage) return true;
+    if (_busy || state.subPage != null || !state.category.embedsGameConfig) {
+      return false;
+    }
+    if (!state.onContent) state = state.onRow(0);
     return true;
   }
 
@@ -343,6 +449,54 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
 
   /// Opens the global Game configuration sub-page inside the Settings tree.
   bool openGameConfig() => _open(GameConfigSubPage.new);
+
+  /// Opens the performance profile of the added application [id], from its row
+  /// or from its page.
+  bool openApplicationProfile(String id) {
+    final entry = _entry(id);
+    final page = state.subPage;
+    if (_busy ||
+        entry == null ||
+        (page != null && page is! ApplicationSubPage)) {
+      return false;
+    }
+    final tile = manualCatalogId(id);
+    ref.read(gameConfigNavProvider.notifier)
+      ..openForGame(
+        ref
+                .read(catalogApplicationsProvider)
+                .where((application) => application.id == tile)
+                .firstOrNull ??
+            // Hidden from the home: the catalogue leaves it out.
+            entry.toCatalogApplication(),
+      )
+      ..enterContent();
+    state = SettingsNavState(
+      categoryIndex: state.categoryIndex,
+      cursor: ContentCursor(
+        0,
+        subPage: switch (page) {
+          final ApplicationSubPage page => GameConfigSubPage(
+            page.returnRow,
+            from: page,
+          ),
+          _ => GameConfigSubPage(state.rowIndex ?? 0),
+        },
+      ),
+    );
+    return true;
+  }
+
+  /// Puts the cursor on the application [id] of the list, whatever the filter
+  /// was.
+  void showApplication(String id) {
+    final index = _applications.indexWhere((entry) => entry.id == id);
+    if (index < 0 || state.subPage != null) return;
+    if (!ref.read(applicationFilterProvider).matches(_applications[index])) {
+      ref.read(applicationFilterProvider.notifier).show(ApplicationFilter.all);
+    }
+    moveTo(index + 1);
+  }
 
   /// Opens Profile › Activity statistics.
   bool openActivityStats() => _open(ActivityStatsSubPage.new);
@@ -376,13 +530,48 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     if (target != row) state = state.onRow(target);
   }
 
-  /// Opens the page of the saved network [ssid], from the list.
+  /// The networks or devices of the Connections page changed: the cursor stays
+  /// on the same one, even when it becomes the network in use. One that is gone
+  /// leaves it on a neighbour.
+  void followHub(ConnectionsHub previous, ConnectionsHub next) {
+    final row = state.rowIndex;
+    if (row == null || state.subPage != null) return;
+    final slot = state.row?.slot;
+    if (slot == null) return;
+    final held = previous[slot];
+    final target = held == null ? null : _slotRow(next, held);
+    if (target == null) return _leaveMissingRow();
+    if (target != row) state = state.onRow(target);
+  }
+
+  /// The row of the category where [entry] is laid out.
+  int? _slotRow(ConnectionsHub hub, ConnectionEntry entry) {
+    for (final (index, row) in state.category.rows.indexed) {
+      final slot = row.slot;
+      if (slot == null) continue;
+      final held = hub[slot];
+      if (held.runtimeType == entry.runtimeType && held?.key == entry.key) {
+        return index;
+      }
+    }
+    return null;
+  }
+
+  /// Opens the page of the saved network [ssid], from the list or from the
+  /// Connections page.
   bool openWifiNetwork(String ssid) {
-    final list = state.subPage;
-    if (_busy || list is! ConnectionsSubPage) return false;
+    final row = state.rowIndex;
+    if (_busy || row == null) return false;
+    final page = switch (state.subPage) {
+      final ConnectionsSubPage list => WifiNetworkSubPage(ssid, list),
+      null => WifiNetworkSubPage.fromHub(ssid, row),
+      _ => null,
+    };
+    if (page == null) return false;
+    ref.read(wifiHelpOpenProvider.notifier).close();
     state = SettingsNavState(
       categoryIndex: state.categoryIndex,
-      cursor: ContentCursor(0, subPage: WifiNetworkSubPage(ssid, list)),
+      cursor: ContentCursor(0, subPage: page),
     );
     return true;
   }
@@ -431,21 +620,49 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   bool closeSubPage() {
     final page = state.subPage;
     if (page == null) return false;
-    if (page is WifiNetworkSubPage) {
+    if (page case WifiNetworkSubPage(:final list?)) {
       final row = ref
-          .read(connectionEntriesProvider(page.list.list))
+          .read(connectionEntriesProvider(list.list))
           .indexWhere((entry) => entry.key == page.ssid);
       state = SettingsNavState(
         categoryIndex: state.categoryIndex,
-        cursor: ContentCursor(math.max(0, row), subPage: page.list),
+        cursor: ContentCursor(math.max(0, row), subPage: list),
       );
       return true;
     }
+    if (page is GameConfigSubPage && !state.category.embedsGameConfig) {
+      // The next one opened from Settings starts from the global profile.
+      ref.read(gameConfigNavProvider.notifier).openGlobal();
+      if (page.from case final from? when _entry(from.id) != null) {
+        state = SettingsNavState(
+          categoryIndex: state.categoryIndex,
+          cursor: ContentCursor(
+            ApplicationField.performance.index,
+            subPage: from,
+          ),
+        );
+        return true;
+      }
+    }
     final rows = _rowsOf(state.category);
+    // The network may have moved on the page meanwhile, or be gone.
+    final returnRow = switch (page) {
+      WifiNetworkSubPage(:final ssid) =>
+        _slotRow(
+              ref.read(connectionsHubProvider),
+              WifiEntry(WifiNetwork(ssid: ssid)),
+            ) ??
+            page.returnRow,
+      _ => page.returnRow,
+    };
     final closed = SettingsNavState(categoryIndex: state.categoryIndex);
     state = rows.isEmpty
         ? closed
-        : closed.onRow(page.returnRow.clamp(rows.first, rows.last));
+        : closed.onRow(
+            rows.lastWhere((i) => i <= returnRow, orElse: () => rows.first),
+          );
+    // An edited application may have left the filter.
+    _leaveMissingRow();
     return true;
   }
 
@@ -529,6 +746,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     state = state.onContent && selectable.isNotEmpty
         ? next.onRow(selectable.first)
         : next;
+    _enterGameConfig();
   }
 
   /// Touch: the cursor goes to category [index] in the sidebar. False when it
@@ -564,6 +782,37 @@ final connectionEntriesProvider = Provider.autoDispose
       },
     );
 
+/// The networks and devices laid out on the Connections page.
+final connectionsHubProvider = Provider.autoDispose<ConnectionsHub>(
+  (ref) => ConnectionsHub.of(
+    ref.watch(wifiStateProvider),
+    ref.watch(bluetoothStateProvider),
+  ),
+);
+
+/// Keeps the cursor on its network or device while the page is on screen.
+final connectionsHubCursorProvider = Provider.autoDispose<void>((ref) {
+  ref.listen(
+    connectionsHubProvider,
+    (previous, next) => ref
+        .read(settingsNavProvider.notifier)
+        .followHub(previous ?? const ConnectionsHub(), next),
+  );
+});
+
+/// Whether the page of a network shows why to stay on one access point.
+final wifiHelpOpenProvider = NotifierProvider<WifiHelpNotifier, bool>(
+  WifiHelpNotifier.new,
+);
+
+class WifiHelpNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void toggle() => state = !state;
+  void close() => state = false;
+}
+
 /// Keeps the cursor on its entry while the list is on screen.
 final connectionCursorProvider = Provider.autoDispose
     .family<void, ConnectionList>((ref, list) {
@@ -590,7 +839,11 @@ final wifiPageProvider = Provider.autoDispose.family<WifiPage?, String>((
     ),
   );
   if (network == null) return null;
-  return WifiPage(network, ref.watch(wifiDetailsProvider(ssid)));
+  return WifiPage(
+    network,
+    details: ref.watch(wifiDetailsProvider(ssid)),
+    helpOpen: ref.watch(wifiHelpOpenProvider),
+  );
 });
 
 /// Keeps the cursor on its row while the page of a network is on screen.
@@ -621,6 +874,37 @@ final machineCapabilitiesProvider = Provider.autoDispose<MachineCapabilities>((
     rumbleControl: ref.watch(rumblePortProvider).isAvailable(),
     hasControllerProfile: ref.watch(controllerProfilePortProvider).isSupported,
     hasDesktopMode: ref.watch(desktopModeAvailableProvider).value ?? false,
+  );
+});
+
+/// The rates the screen offers, from the slowest; none when the session cannot
+/// set them.
+final _screenRatesProvider = Provider.autoDispose<List<int>>((ref) {
+  final (rate, rates) = ref.watch(
+    perfMenuProvider.select(
+      (p) => (p.display.refreshRate, p.display.screenRates),
+    ),
+  );
+  return rate == null ? const [] : ([...rates]..sort());
+});
+
+/// What the machine itself keeps, from the providers the quick menu uses.
+final _machineValuesProvider = Provider.autoDispose<MachineValues>((ref) {
+  final (brightness, volume) = ref.watch(
+    quickSettingsProvider.select((q) => (q.brightness, q.volume)),
+  );
+  return MachineValues(
+    loaded: ref.watch(quickValuesReadProvider),
+    brightness: brightness,
+    volume: volume,
+    audioRoutes: ref.watch(audioRoutesProvider),
+    toggles: ref.watch(systemTogglesProvider),
+    sensors: ref.watch(padSensorsProvider),
+    refreshRate: ref.watch(
+      perfMenuProvider.select((p) => p.display.refreshRate),
+    ),
+    screenRates: ref.watch(_screenRatesProvider),
+    controllers: ref.watch(detectedControllersProvider),
   );
 });
 
@@ -691,5 +975,6 @@ final settingsViewProvider = Provider.autoDispose<SettingsView>((ref) {
       launchHistory: ref.watch(launchHistoryProvider).value ?? const [],
       catalogTitles: const {},
     ),
+    machine: ref.watch(_machineValuesProvider),
   );
 });

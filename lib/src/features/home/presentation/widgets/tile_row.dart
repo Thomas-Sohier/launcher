@@ -1,10 +1,10 @@
 // Layer 5 — the central tile row (§5.1), the heart of the screen.
 //
-// Console behaviour: square artwork in a single row anchored on the left. The
-// cursor travels freely across the visible tiles; the row only scrolls when
-// the selection would leave the screen, and the last visible tile bleeds off
-// the right edge. The selected application's name is written in the accent
-// colour above its tile, and the focused tile wears the pulsing focus frame.
+// Artwork in a single row anchored on the left margin, a whole number of tiles
+// between the margins. The cursor travels freely across the visible tiles; the
+// row only scrolls when the selection would leave them. The selected
+// application's name is written above the row, and the focused tile rises and
+// wears the focus frame.
 // The tile itself lives in `catalog_tile.dart`, shared with the folder grid.
 
 import 'dart:math' as math;
@@ -25,6 +25,7 @@ class TileRow extends StatefulWidget {
     required this.focused,
     this.favorites = const {},
     this.sessionId,
+    this.played,
   });
 
   final List<CatalogNode> entries;
@@ -32,11 +33,14 @@ class TileRow extends StatefulWidget {
   final ResponsiveMetrics metrics;
   final bool focused;
 
-  /// Ids pinned into the favourites row: those tiles wear a star.
+  /// Ids pinned into the favourites row, told in the title band.
   final Set<String> favorites;
 
   /// Id of the session kept at the launcher: its tile wears the indicator.
   final String? sessionId;
+
+  /// Time played with the selected application (`42 h`).
+  final String? played;
 
   @override
   State<TileRow> createState() => _TileRowState();
@@ -78,83 +82,67 @@ class _TileRowState extends State<TileRow> {
     final from = math.max(0, first - 1);
     final to = math.min(entries.length - 1, first + m.visibleTiles + 1);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final available = math.max(0.0, constraints.maxWidth - 2 * m.safeInset);
-        final rowWidth =
-            entries.length * m.tileSize +
-            math.max(0, entries.length - 1) * m.tileGap;
-        final fitsRow = rowWidth <= available + 1e-3;
-        final originX = fitsRow
-            ? m.safeInset + (available - rowWidth) / 2
-            : m.rowStart;
-        final target = originX - first * step;
-        final bandLeft = fitsRow ? originX : m.safeInset;
-        final bandRight = fitsRow
-            ? math.max(m.safeInset, constraints.maxWidth - (originX + rowWidth))
-            : m.safeInset;
+    final originX = m.rowStart;
+    final target = originX - first * step;
 
-        final row = ClipRect(
-          clipper: const _HorizontalRowClip(),
-          child: TweenAnimationBuilder<double>(
-            tween: Tween<double>(begin: target, end: target),
-            duration: context.motion.medium,
-            curve: context.motion.standard,
-            builder: (context, offset, child) =>
-                Transform.translate(offset: Offset(offset, 0), child: child),
-            // Prebuilt child: the tiles are not rebuilt on animation ticks.
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                for (var i = from; i <= to; i++)
-                  if (i != selected) _positioned(i, step, selected: false),
-                _positioned(selected, step, selected: true),
-              ],
+    final row = ClipRect(
+      // The next tile stays hidden until it is reached: the row ends on its
+      // margin.
+      clipper: _HorizontalRowClip(m.rowStart - m.tileGap),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: target, end: target),
+        duration: context.motion.medium,
+        curve: context.motion.standard,
+        builder: (context, offset, child) =>
+            Transform.translate(offset: Offset(offset, 0), child: child),
+        // Prebuilt child: the tiles are not rebuilt on animation ticks.
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            for (var i = from; i <= to; i++)
+              if (i != selected) _positioned(i, step, selected: false),
+            _positioned(selected, step, selected: true),
+          ],
+        ),
+      ),
+    );
+    // Touch: the tiles move under a transform and leave the stack's
+    // bounds, so the row finds the tile under the finger itself. A swipe
+    // walks the row one tile per tile width.
+    return SwipeToNavigate(
+      axis: Axis.horizontal,
+      step: step,
+      child: _TileTapRegion(
+        originX: target,
+        top: m.titleBandHeight,
+        step: step,
+        tileWidth: m.tileSize,
+        tileHeight: m.tileHeight,
+        count: entries.length,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            row,
+            // Outside the scroll transform: the title stays aligned with
+            // the visible row edges.
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              child: TileTitleBand(
+                node: entries[selected],
+                leftInset: m.rowStart,
+                rightInset: m.rowStart,
+                height: m.titleBandHeight,
+                gap: m.titleGap,
+                visible: widget.focused,
+                isFavorite: widget.favorites.contains(entries[selected].id),
+                played: widget.played,
+              ),
             ),
-          ),
-        );
-        // Touch: the tiles move under a transform and leave the stack's
-        // bounds, so the row finds the tile under the finger itself. A swipe
-        // walks the row one tile per tile width.
-        return SwipeToNavigate(
-          axis: Axis.horizontal,
-          step: step,
-          child: _TileTapRegion(
-            originX: target,
-            top: m.titleBandHeight,
-            step: step,
-            tileWidth: m.tileSize,
-            tileHeight: m.tileHeight,
-            count: entries.length,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                row,
-                // Outside the scroll transform: the title stays aligned with
-                // the visible row edges.
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  child: TileTitleBand(
-                    node: entries[selected],
-                    anchorX:
-                        originX + (selected - first) * step + m.tileSize / 2,
-                    tileWidth: m.tileSize,
-                    safeInset: m.safeInset,
-                    leftInset: bandLeft,
-                    rightInset: bandRight,
-                    height: m.titleBandHeight,
-                    gap: m.titleGap,
-                    visible: widget.focused,
-                    isFavorite: widget.favorites.contains(entries[selected].id),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+          ],
+        ),
+      ),
     );
   }
 
@@ -169,7 +157,7 @@ class _TileRowState extends State<TileRow> {
       height: m.tileHeight,
       radius: m.tileRadius,
       focused: selected && widget.focused,
-      favorite: widget.favorites.contains(entry.id),
+      favorite: false,
       session: entry.id == widget.sessionId,
     );
   }
@@ -218,13 +206,16 @@ class _TileTapRegion extends StatelessWidget {
 }
 
 class _HorizontalRowClip extends CustomClipper<Rect> {
-  const _HorizontalRowClip();
+  const _HorizontalRowClip(this.inset);
+
+  /// Cut from both sides of the screen.
+  final double inset;
 
   // Vertical slack keeps the focus frame and its glow visible.
   @override
   Rect getClip(Size size) =>
-      Rect.fromLTWH(0, -size.height, size.width, size.height * 3);
+      Rect.fromLTRB(inset, -size.height, size.width - inset, size.height * 2);
 
   @override
-  bool shouldReclip(covariant CustomClipper<Rect> oldClipper) => false;
+  bool shouldReclip(_HorizontalRowClip oldClipper) => inset != oldClipper.inset;
 }

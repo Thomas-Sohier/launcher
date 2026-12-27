@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/on_screen_application.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/storage/json_state_store.dart';
 import 'package:switch_launcher/src/shared/system/store_exception.dart';
@@ -129,10 +130,13 @@ class PlayTimeNotifier extends AsyncNotifier<Map<String, Duration>> {
 
   /// See [OnScreenApplication.update] for [menuOverApplication].
   void observe(LifecycleSnapshot snapshot, {bool menuOverApplication = false}) {
-    final id = _onScreen.update(
+    final onScreen = _onScreen.update(
       snapshot,
       menuOverApplication: menuOverApplication,
     );
+    // Settings › Profile › Local playtime tracking.
+    final tracked = ref.read(settingsProvider).trackPlayTime;
+    final id = tracked ? onScreen : null;
     if (id == _counting) return;
     unawaited(stop());
     if (id == null) return;

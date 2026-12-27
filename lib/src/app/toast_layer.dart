@@ -60,8 +60,8 @@ class ToastPill extends StatelessWidget {
   final Toast toast;
 
   static const _icons = <ToastSeverity, IconData>{
-    ToastSeverity.info: Icons.info_outline_rounded,
-    ToastSeverity.error: Icons.error_outline_rounded,
+    ToastSeverity.info: LucideIcons.info,
+    ToastSeverity.error: LucideIcons.circleAlert,
   };
 
   @override

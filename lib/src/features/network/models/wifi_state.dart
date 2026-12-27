@@ -32,18 +32,24 @@ class WifiNetwork {
   const WifiNetwork({
     required this.ssid,
     this.bars = 3,
+    this.signalPercent,
     this.security = WifiSecurity.password,
     this.saved = false,
     this.link = ConnectionLink.disconnected,
     this.band = WifiBand.automatic,
     this.bands = const {},
+    this.seenBands = const {},
     this.stays = false,
+    this.autoConnect = true,
   });
 
   final String ssid;
 
   /// Signal, from 1 to 3 like the status bar icon.
   final int bars;
+
+  /// Signal, from 0 to 100; null when not known.
+  final int? signalPercent;
   final WifiSecurity security;
 
   /// The machine keeps its password.
@@ -57,8 +63,15 @@ class WifiNetwork {
   /// on: once connected, the others are often out of the last search.
   final Set<WifiBand> bands;
 
+  /// The bands it was seen on by the last search.
+  final Set<WifiBand> seenBands;
+
   /// Kept on a single access point.
   final bool stays;
+
+  /// The machine joins it by itself when in range. Only means something once
+  /// saved.
+  final bool autoConnect;
 
   /// Automatic, then the bands of the adapter.
   List<WifiBand> get bandChoices => [
@@ -78,23 +91,29 @@ class WifiNetwork {
       other is WifiNetwork &&
       other.ssid == ssid &&
       other.bars == bars &&
+      other.signalPercent == signalPercent &&
       other.security == security &&
       other.saved == saved &&
       other.link == link &&
       other.band == band &&
       setEquals(other.bands, bands) &&
-      other.stays == stays;
+      setEquals(other.seenBands, seenBands) &&
+      other.stays == stays &&
+      other.autoConnect == autoConnect;
 
   @override
   int get hashCode => Object.hash(
     ssid,
     bars,
+    signalPercent,
     security,
     saved,
     link,
     band,
     Object.hashAllUnordered(bands),
+    Object.hashAllUnordered(seenBands),
     stays,
+    autoConnect,
   );
 }
 

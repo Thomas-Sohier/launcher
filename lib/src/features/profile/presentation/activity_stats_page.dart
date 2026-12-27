@@ -93,7 +93,7 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
           child: totalRows == 0
               ? Center(
                   child: EmptyState(
-                    icon: Icons.bar_chart_rounded,
+                    icon: LucideIcons.chartColumn,
                     title: strings.text('No activity yet'),
                     message: strings.text(
                       'Launch games to track play time and recent sessions.',
@@ -135,7 +135,7 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
       );
     }
 
-    return Scrollbar(
+    return LauncherScrollbar(
       controller: _scrollController,
       child: SingleChildScrollView(
         controller: _scrollController,

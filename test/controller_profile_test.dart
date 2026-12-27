@@ -683,6 +683,62 @@ void main() {
     },
   );
 
+  group('a refused virtual controller goes back', () {
+    final row = kSettingsSchema
+        .firstWhere((c) => c.title == 'Controllers')
+        .rows
+        .firstWhere((r) => r.label == 'Virtual controller');
+
+    Future<(ProviderContainer, _RecordingConfig, List<Toast>)> choose({
+      ControllerProfilePort? port,
+      ControllerProfileStore? store,
+    }) async {
+      final config = _RecordingConfig();
+      final container = ProviderContainer(
+        overrides: [
+          configProvider.overrideWith(() => config),
+          controllerProfileStoreProvider.overrideWithValue(
+            store ?? MemoryControllerProfileStore(),
+          ),
+          controllerProfilePortProvider.overrideWithValue(
+            port ?? _FakeControllerProfilePort(),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final toasts = <Toast>[];
+      container.listen(toastProvider, (_, next) {
+        if (next != null) toasts.add(next);
+      });
+      await container.read(configProvider.future);
+      await container.read(controllerProfilesProvider.notifier).loaded();
+      await container
+          .read(settingsActionsProvider)
+          .saveEdit(row, GamepadTarget.ds5.index);
+      return (container, config, toasts);
+    }
+
+    test('by the controller', () async {
+      final store = MemoryControllerProfileStore();
+      final (container, config, toasts) = await choose(
+        port: _TimingOutPort()..timingOut = true,
+        store: store,
+      );
+      expect(container.read(globalTargetGamepadProvider), GamepadTarget.xb360);
+      expect(store.profiles.global.targetGamepad, isNull);
+      expect(config.saved, isEmpty);
+      expect(toasts, isNotEmpty);
+      expect(toasts.every((t) => t.isError), isTrue);
+    });
+
+    test('by the file', () async {
+      final (container, config, toasts) = await choose(store: _FailingStore());
+      expect(container.read(globalTargetGamepadProvider), GamepadTarget.xb360);
+      expect(config.saved, isEmpty);
+      expect(toasts.single.isError, isTrue);
+    });
+  });
+
   testWidgets(
     'GameConfig (Global) and Settings Virtual controller stay in sync both ways',
     (tester) async {
@@ -737,9 +793,20 @@ void main() {
       );
       await tester.pump();
 
+      // The row offers both controllers and names the one in use.
+      String? inUse() => tester
+          .widget<ConsoleSegmentedControl<int>>(
+            find.byWidgetPredicate(
+              (w) =>
+                  w is ConsoleSegmentedControl<int> &&
+                  w.label == 'Default virtual controller (InputPlumber)',
+            ),
+          )
+          .valueLabel;
+
       // Initially falls back to config.toml default (Xbox 360).
       expect(container.read(globalTargetGamepadProvider), GamepadTarget.xb360);
-      expect(find.text('Xbox 360'), findsOneWidget);
+      expect(inUse(), 'Xbox 360');
 
       // Change in GameConfig (Global) -> immediately reflected in Settings UI.
       await container
@@ -749,8 +816,7 @@ void main() {
       await tester.pump();
 
       expect(container.read(globalTargetGamepadProvider), GamepadTarget.ds5);
-      expect(find.text('Xbox 360'), findsNothing);
-      expect(find.text('DualSense'), findsOneWidget);
+      expect(inUse(), 'DualSense (Gyro + touchpad)');
 
       // Pressing A in Settings starts editing at the synced DualSense index,
       // and moving left + A saves Xbox 360 back to both stores.
@@ -774,8 +840,7 @@ void main() {
       );
       expect(config.saved.last.targetGamepad, GamepadTarget.xb360);
       expect(container.read(globalTargetGamepadProvider), GamepadTarget.xb360);
-      expect(find.text('Xbox 360'), findsOneWidget);
-      expect(find.text('DualSense'), findsNothing);
+      expect(inUse(), 'Xbox 360');
 
       // Let toast dismiss timer and Riverpod scheduled refresh settle.
       await tester.pump(const Duration(seconds: 5));

@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/launcher_ui.dart';
@@ -21,6 +22,7 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/domain/connection_link.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
+import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
 import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
 import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
@@ -38,13 +40,18 @@ import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
+import 'package:switch_launcher/src/features/controllers/application/legion_go_battery_parser.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
+import 'package:switch_launcher/src/features/controllers/models/detected_controllers.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
+import 'package:switch_launcher/src/features/diagnostics/models/health_check.dart';
 import 'package:switch_launcher/src/features/energy/application/energy_log.dart';
 import 'package:switch_launcher/src/features/energy/models/game_energy.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/mako.dart';
+import 'package:switch_launcher/src/features/enhancements/models/optiscaler.dart';
 import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
+import 'package:switch_launcher/src/features/game_config/presentation/game_config_view.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/help/help_bubble.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
@@ -70,8 +77,10 @@ import 'package:switch_launcher/src/features/overlay/presentation/switch_game_di
 import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
+import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
+import 'package:switch_launcher/src/features/profile/application/activity_stats_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
@@ -95,12 +104,13 @@ import 'package:switch_launcher/src/features/settings/application/phone_import_p
 import 'package:switch_launcher/src/features/settings/models/phone_import_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/models/wifi_band_state.dart';
-import 'package:switch_launcher/src/features/settings/presentation/game_config_view.dart';
 import 'package:switch_launcher/src/features/settings/presentation/phone_import_dialogs.dart';
 import 'package:switch_launcher/src/features/settings/presentation/remove_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
 import 'package:switch_launcher/src/features/settings/presentation/wifi_band_dialog.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
+import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_port.dart';
+import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_provider.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/features/text_entry/presentation/text_entry_layer.dart';
 import 'package:switch_launcher/src/features/update/models/app_update.dart';
@@ -109,6 +119,7 @@ import 'package:switch_launcher/src/features/update/presentation/release_notes_d
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
+import 'package:switch_launcher/src/providers/audio_route_providers.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -119,6 +130,7 @@ import 'package:switch_launcher/src/providers/level_osd_provider.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/providers/system_monitor_providers.dart';
+import 'package:switch_launcher/src/providers/system_providers.dart';
 import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
@@ -128,6 +140,7 @@ import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
+import 'support/game_config_preview.dart';
 import 'support/wireguard_samples.dart';
 
 /// Where generated test art is written; entries point their `icon` here.
@@ -136,6 +149,135 @@ final String _artDir = '${Directory.current.path}/test/fixtures/art';
 /// The instant the captures are frozen at: the status bar clock and the
 /// "paused for" header both read it.
 final DateTime _kNow = DateTime(2026, 10, 22, 15, 7);
+
+/// Top bar of the Settings captures, as on the mock-ups.
+final _barStatus = SettingsBarStatus(
+  tunnel: 'maison',
+  network: const NetworkWireless(signal: .8),
+  battery: const BatteryStatus(percent: 64),
+  now: () => _kNow,
+);
+
+const _activity = ActivityStats(
+  totalPlayTime: Duration(hours: 150),
+  playedGamesCount: 6,
+  topGames: [
+    GameActivityEntry(
+      id: 'steam:1',
+      title: 'Cyberpunk 2077',
+      playTime: Duration(hours: 64),
+    ),
+    GameActivityEntry(
+      id: 'steam:2',
+      title: 'Elden Ring',
+      playTime: Duration(hours: 48),
+    ),
+    GameActivityEntry(
+      id: 'games:3',
+      title: 'Hades II',
+      playTime: Duration(hours: 20),
+    ),
+    GameActivityEntry(
+      id: 'emulation:4',
+      title: 'RetroArch',
+      playTime: Duration(hours: 12, minutes: 40),
+    ),
+  ],
+);
+
+Settings _mockupProfile(Settings settings) =>
+    settings.copyWith(user: settings.user.copyWith(name: 'Alex'));
+
+/// What a Legion Go answers for its own levels and outputs.
+const _legionValues = MachineValues(
+  loaded: true,
+  brightness: .75,
+  volume: .65,
+  audioRoutes: [
+    AudioRoute(id: '1', name: 'Haut-parleurs', isDefault: true),
+    AudioRoute(id: '2', name: 'Casque USB-C', isDefault: false),
+    AudioRoute(id: '3', name: 'HDMI / Dock', isDefault: false),
+  ],
+  toggles: SystemToggles(
+    nightMode: ToggleReady(on: false),
+    microphone: ToggleReady(on: true),
+    hdr: ToggleReady(on: false),
+  ),
+  sensors: PadSensors(touchpad: true, gyroscope: false),
+  refreshRate: 144,
+  screenRates: [60, 144],
+  controllers: _legionControllers,
+);
+
+/// The console's own controller and a wireless one, as on the mock-ups.
+const _legionControllers = DetectedControllers(
+  devices: [
+    InputDeviceInfo(
+      eventPath: 'inputplumber:CompositeDevice0',
+      name: 'Legion Go TrueStrike',
+      isGamepad: true,
+      origin: InputDeviceOrigin.builtin,
+      virtualTarget: 'xb360',
+    ),
+    InputDeviceInfo(
+      eventPath: '/dev/input/event12',
+      name: 'DualSense Wireless',
+      isGamepad: true,
+    ),
+  ],
+  batteries: {
+    '/dev/input/event12': ControllerBattery(
+      name: 'DualSense Wireless',
+      percent: 90,
+    ),
+  },
+  unmatchedBatteries: [
+    ControllerBattery(
+      name: legionGoLeftControllerName,
+      percent: 82,
+      docked: true,
+    ),
+    ControllerBattery(
+      name: legionGoRightControllerName,
+      percent: 76,
+      docked: true,
+    ),
+  ],
+);
+
+const _legionBluetooth = BluetoothReady(
+  scanning: false,
+  devices: [
+    BluetoothDevice(
+      address: '11:22:33:44:55:01',
+      name: 'DualSense Wireless',
+      paired: true,
+      connected: true,
+      isGamepad: true,
+      batteryPercent: 90,
+    ),
+    BluetoothDevice(
+      address: '11:22:33:44:55:02',
+      name: '8BitDo Ultimate 2C',
+      paired: true,
+      isGamepad: true,
+    ),
+    BluetoothDevice(
+      address: '11:22:33:44:55:03',
+      name: 'Sony WH-1000XM5',
+      paired: true,
+      isAudio: true,
+    ),
+    BluetoothDevice(
+      address: '11:22:33:44:55:04',
+      name: 'Xbox Wireless Controller',
+      isGamepad: true,
+    ),
+  ],
+);
+
+/// The mock-ups' covers.
+final _coverDir = '${Directory.current.path}/test/fixtures/covers';
 
 /// Metadata for a fake app: id, title, badge, and two gradient colours used to
 /// paint a stand-in cover so tiles look like real art (not flat placeholders).
@@ -336,13 +478,20 @@ Future<void> _loadFonts() async {
       .resolve('../../')
       .toFilePath();
   final materialFonts = '$root/bin/cache/artifacts/material_fonts';
-  // The bundled UI font, every weight, as the kiosk renders it.
-  final nunito = FontLoader(LauncherTheme.fontFamily);
-  for (final file in Directory('assets/fonts').listSync().whereType<File>()) {
-    if (!file.path.endsWith('.ttf')) continue;
-    nunito.addFont(Future.value(file.readAsBytesSync().buffer.asByteData()));
+  // The bundled fonts, every weight, as the kiosk renders them.
+  for (final (family, prefix) in const [
+    (LauncherTheme.fontFamily, 'PlusJakartaSans-'),
+    (LauncherTheme.monoFamily, 'JetBrainsMono-'),
+    ('Lucide', 'Lucide'),
+  ]) {
+    final loader = FontLoader(family);
+    for (final file in Directory('assets/fonts').listSync().whereType<File>()) {
+      final name = file.uri.pathSegments.last;
+      if (!name.startsWith(prefix) || !name.endsWith('.ttf')) continue;
+      loader.addFont(Future.value(file.readAsBytesSync().buffer.asByteData()));
+    }
+    await loader.load();
   }
-  await nunito.load();
   // Roboto draws the generated artwork; every weight, so medium/bold text is
   // not synthesised.
   final roboto = [
@@ -417,6 +566,9 @@ void main() {
 
     /// Application whose profile was asked for with Y during the start.
     String? latched,
+
+    /// More artwork files to have decoded at capture time.
+    List<String> covers = const [],
   }) async {
     if (softShadows) debugDisableShadows = false;
     tester.view
@@ -439,7 +591,7 @@ void main() {
         await precacheImage(
           LaunchScreen.artworkProvider(
             fileImage(launchArtwork)!,
-            theme.at(ModalStyle.unitFor(h, uiScale)).launch,
+            theme.at(screenUnit(Size(w, h), uiScale)).launch,
             1,
           ),
           ctx,
@@ -447,6 +599,7 @@ void main() {
       }
       final artworks = <String>[
         ...config.allEntries.map((entry) => entry.icon).whereType<String>(),
+        ...covers,
       ];
       for (final path in artworks) {
         final file = File(path);
@@ -456,25 +609,25 @@ void main() {
             overscanFraction: config.settings.home.overscanSafeAreaFraction,
             tileAspectRatio: config.settings.home.tileAspectRatio,
             cornerRadiusFraction: config.settings.home.cornerRadiusFraction,
-            uiScale: config.settings.uiScale,
+            uiScale: uiScale,
             gridColumns: config.settings.home.gridColumns,
           );
           // Both the row and the open-folder grid decode at their own width:
           // warm each cache entry, or the golden catches a half-loaded tile.
           // The Guide header shows the same cover as a small thumbnail.
-          final overlayStyle = theme.at(
-            ModalStyle.unitFor(h, config.settings.uiScale),
-          );
+          final overlayStyle = theme.at(screenUnit(Size(w, h), uiScale));
           final settingsStyle = theme
-              .at(SettingsStyle.unitFor(h, uiScale))
+              .at(screenUnit(Size(w, h), uiScale))
               .settings;
           for (final width in {
             settingsStyle.thumbnailSize.round(),
             settingsStyle.headerCoverSize.round(),
+            settingsStyle.coverLargeSize.round(),
             metrics.tileSize.round(),
             metrics.gridTileWidth.round(),
             overlayStyle.modal.coverSize.round(),
             overlayStyle.modal.coverRowSize.round(),
+            overlayStyle.modal.headerCoverSize.round(),
           }) {
             await precacheImage(
               ResizeImage(FileImage(file), width: width),
@@ -643,7 +796,7 @@ void main() {
   }
 
   /// The favourites row (Y) sits above the configured sections and its tiles
-  /// wear the star, including where they also appear in their own section.
+  /// are named favourites in the title band.
   Widget homeFavorites() {
     final pinned = sections.first.entries.take(2).toList();
     return _homePreview(
@@ -857,9 +1010,14 @@ void main() {
     List<InputDeviceInfo> devices, {
     Map<String, ControllerBattery> batteries = const {},
     BluetoothState bluetoothState = const BluetoothUnavailable(),
+    List<ControllerBattery> unmatchedBatteries = const [],
     int selectedIndex = 0,
+    String language = 'en',
   }) => scoped(
+    language: language,
     ControllersPage(
+      fixedStatus: _barStatus,
+      unmatchedBatteries: unmatchedBatteries,
       devices: devices,
       batteries: batteries,
       bluetoothState: bluetoothState,
@@ -944,6 +1102,13 @@ void main() {
     WifiState wifi = const WifiUnavailable(),
     BluetoothState bluetooth = const BluetoothUnavailable(),
     WireGuardState wireGuard = const WireGuardUnavailable(),
+    MachineValues machine = _legionValues,
+    ActivityStats activityStats = ActivityStats.empty,
+    int gamepadCount = 1,
+    LibrarySummary? library,
+    Map<String, Duration>? playTimes,
+    List<HealthCheckItem>? health,
+    Settings Function(Settings settings)? change,
   }) {
     return scoped(
       uiScale: uiScale,
@@ -966,7 +1131,7 @@ void main() {
           ),
           view: SettingsView(
             guideBinding: Binding.guideButton(),
-            gamepadCount: 1,
+            gamepadCount: gamepadCount,
             detectedGames: '12 games',
             system: system,
             address: address,
@@ -987,16 +1152,26 @@ void main() {
             wifi: wifi,
             bluetooth: bluetooth,
             wireGuard: wireGuard,
+            machine: machine,
+            activityStats: activityStats,
           ),
-          settings: config.settings.copyWith(
-            sources: config.settings.sources.copyWith(gameFolders: gameFolders),
-            uiScale: uiScale,
-            enhancements: enhancements,
+          settings: (change ?? (settings) => settings)(
+            config.settings.copyWith(
+              sources: config.settings.sources.copyWith(
+                gameFolders: gameFolders,
+              ),
+              uiScale: uiScale,
+              enhancements: enhancements,
+            ),
           ),
           browser: browser,
           connections: connections,
           wifiPage: wifiPage,
           installed: installed,
+          status: _barStatus,
+          library: library,
+          playTimes: playTimes,
+          health: health,
         ),
       ),
     );
@@ -1220,6 +1395,214 @@ void main() {
       paused(modal: const CloseGameState()),
     ),
   );
+  // --- The mock-ups' own screens (01 to 04), same data and same size ---
+
+  CatalogApplication mockApp(
+    String id,
+    String title,
+    String badge,
+    String? subtitle,
+    ApplicationLaunchSpec spec,
+  ) => CatalogApplicationAdapter(
+    namespace: 'local',
+    sourceId: id,
+    source: const CatalogSource(kind: CatalogSourceKind.flatpak),
+    title: title,
+    badge: badge,
+    subtitle: subtitle,
+    artwork: Uri.file('$_coverDir/$id.jpg'),
+    launchSpec: spec,
+  );
+  final mockApps = [
+    mockApp(
+      'moonlight',
+      'Moonlight',
+      'Flatpak',
+      'Streaming PC',
+      const ApplicationLaunchSpec(
+        executable: 'flatpak',
+        arguments: ['run', 'com.moonlight_stream.Moonlight'],
+      ),
+    ),
+    mockApp(
+      'balatro',
+      'Balatro',
+      'Steam',
+      'Deck Verified',
+      const ApplicationLaunchSpec(executable: 'steam'),
+    ),
+    mockApp(
+      'retroarch',
+      'RetroArch',
+      'Flatpak',
+      'Émulation',
+      const ApplicationLaunchSpec(executable: 'retroarch'),
+    ),
+    mockApp(
+      'kodi',
+      'Kodi',
+      'Flatpak',
+      'Média',
+      const ApplicationLaunchSpec(executable: 'kodi'),
+    ),
+    mockApp(
+      'heroic',
+      'Heroic Launcher',
+      'Flatpak',
+      null,
+      const ApplicationLaunchSpec(executable: 'heroic'),
+    ),
+    mockApp(
+      'firefox',
+      'Firefox',
+      'Flatpak',
+      'Navigateur',
+      const ApplicationLaunchSpec(executable: 'firefox'),
+    ),
+  ];
+  final mockCovers = [for (final app in mockApps) app.artwork!.toFilePath()];
+  final mockSettings = config.settings.copyWith(
+    language: 'fr',
+    home: const HomeSettings(
+      favoriteEntries: ['local:moonlight', 'local:balatro', 'local:retroarch'],
+    ),
+    statusBar: const StatusBarSettings(),
+    user: const UserSettings(name: 'Thomas'),
+  );
+  const mockPlayTime = {
+    'local:moonlight': Duration(hours: 42),
+    'local:balatro': Duration(hours: 64),
+    'local:retroarch': Duration(hours: 18),
+    'local:kodi': Duration(hours: 11),
+    'local:heroic': Duration(hours: 9),
+    'local:firefox': Duration(hours: 6),
+  };
+
+  Widget mockHome({int tile = 0}) => _homePreview(
+    settings: mockSettings,
+    theme: theme,
+    focus: FocusState(
+      sections: [
+        for (final name in ['Tous', 'Jeux', 'Média', 'Apps', 'Favoris'])
+          CatalogNodeSection(name: name, entries: mockApps),
+      ],
+      tileIndex: tile,
+      dock: const [
+        DockAction.library,
+        DockAction.controllers,
+        DockAction.settings,
+        DockAction.quickMenu,
+        DockAction.desktop,
+        DockAction.power,
+      ],
+    ),
+    assetsRoot: '/nonexistent',
+    playTime: mockPlayTime,
+    machine: 'Bazzite Deck',
+    battery: const BatteryStatus(percent: 64),
+    batteries: const [
+      ControllerBattery(name: 'Xbox', percent: 82),
+      ControllerBattery(name: '8BitDo', percent: 76),
+    ],
+    connectivity: const ConnectivityStatus(wifi: true, bluetooth: true),
+    tunnels: _tunnels,
+  );
+
+  /// [dialog] over the home, as `HomeContainer` stacks it.
+  Widget overMockHome(LauncherModal? modal, Widget dialog, {int tile = 0}) =>
+      Stack(
+        fit: StackFit.expand,
+        children: [
+          mockHome(tile: tile),
+          ProviderScope(
+            overrides: [
+              themeProvider.overrideWithValue(theme),
+              settingsProvider.overrideWithValue(mockSettings),
+              playTimeStoreProvider.overrideWithValue(
+                MemoryPlayTimeStore(mockPlayTime),
+              ),
+              if (modal != null)
+                modalProvider.overrideWith(() => _FixedModal(modal)),
+            ],
+            child: LauncherScopeHost(child: dialog),
+          ),
+        ],
+      );
+
+  for (final (name, w, h) in const [
+    ('mockup_01_home_1280x720', 1280.0, 720.0),
+    ('mockup_01_home_2560x1600', 2560.0, 1600.0),
+    ('mockup_01_home_3440x1440', 3440.0, 1440.0),
+  ]) {
+    testWidgets(
+      name,
+      (t) => capture(
+        t,
+        name,
+        w,
+        h,
+        mockHome(),
+        covers: mockCovers,
+        softShadows: true,
+      ),
+    );
+  }
+  for (final (name, modal, dialog) in [
+    (
+      'mockup_02_options_1280x720',
+      OptionsMenuState(node: mockApps.first, canClose: false),
+      const OptionsMenu(),
+    ),
+    (
+      'mockup_02_options_details_1280x720',
+      OptionsMenuState(
+        node: mockApps.first,
+        canClose: false,
+        detailsVisible: true,
+      ),
+      const OptionsMenu(),
+    ),
+    ('mockup_03_power_1280x720', const PowerMenuState(), const PowerMenu()),
+  ]) {
+    testWidgets(
+      name,
+      (t) => capture(
+        t,
+        name,
+        1280,
+        720,
+        overMockHome(modal, dialog),
+        covers: mockCovers,
+        softShadows: true,
+      ),
+    );
+  }
+  testWidgets(
+    'mockup_04_guide_1280x720',
+    (t) => capture(
+      t,
+      'mockup_04_guide_1280x720',
+      1280,
+      720,
+      Stack(
+        fit: StackFit.expand,
+        children: [
+          mockHome(),
+          _OverlayHost(
+            title: 'Moonlight',
+            artwork: mockApps.first.artwork,
+            pausedSince: _kNow.subtract(const Duration(minutes: 4)),
+            settings: mockSettings,
+            mockup: true,
+          ),
+        ],
+      ),
+      covers: mockCovers,
+      softShadows: true,
+      settle: const Duration(milliseconds: 600),
+    ),
+  );
+
   Widget quickMenu({
     QuickItem selected = QuickRow.fpsLimit,
     bool advancedOpen = false,
@@ -1263,6 +1646,58 @@ void main() {
     );
   }
 
+  // The mock-ups' own states (05, 06, 07 and 30), same size and same data.
+  for (final (name, menu, accent) in const [
+    (
+      'mockup_05_quick_controls_1280x720',
+      QuickMenuState(selected: QuickRow.wireGuard),
+      Color(0xFF38BDF8),
+    ),
+    (
+      'mockup_06_quick_graphics_1280x720',
+      QuickMenuState(
+        tab: QuickMenuTab.graphics,
+        selected: QuickRow.scalingFilter,
+      ),
+      Color(0xFF38BDF8),
+    ),
+    (
+      'mockup_07_quick_performance_1280x720',
+      QuickMenuState(
+        tab: QuickMenuTab.performance,
+        selected: QuickRow.performance,
+      ),
+      Color(0xFF38BDF8),
+    ),
+    (
+      'mockup_30_quick_violet_1280x720',
+      QuickMenuState(
+        tab: QuickMenuTab.performance,
+        selected: QuickRow.performance,
+      ),
+      Color(0xFFA78BFA),
+    ),
+  ]) {
+    testWidgets(
+      name,
+      (t) => capture(
+        t,
+        name,
+        1280,
+        720,
+        Stack(
+          fit: StackFit.expand,
+          children: [
+            mockHome(),
+            _MockupQuickMenuHost(menu: menu, accent: accent),
+          ],
+        ),
+        covers: mockCovers,
+        softShadows: true,
+        settle: const Duration(milliseconds: 600),
+      ),
+    );
+  }
   testWidgets(
     'quick menu 2560x1600',
     (t) => capture(t, 'quick_menu_2560x1600', 2560, 1600, quickMenu()),
@@ -1373,25 +1808,116 @@ void main() {
     (c) => c.embedsGameConfig,
   );
   assert(gameConfigCategoryIndex >= 0);
-  testWidgets(
-    'game config embedded 1920x1080',
-    (t) => capture(
-      t,
-      'game_config_embedded_1920x1080',
-      1920,
-      1080,
-      scoped(
-        const LauncherStyleScope.settings(child: GameConfigView()),
-        language: 'fr',
-      ),
+  // Screens 12 and 13 of the mock-ups: the page inside Settings.
+  Widget embeddedGameConfig(List<Override> state) => ProviderScope(
+    overrides: state,
+    child: settings(
+      categoryIndex: gameConfigCategoryIndex,
+      onContent: true,
+      language: 'fr',
     ),
   );
-  for (final (name, missing, enhancements, row) in [
+  // Screens 14 to 16: on its own.
+  Widget fullGameConfig(List<Override> state) => ProviderScope(
+    overrides: state,
+    child: scoped(GameConfigPage(fixedStatus: _barStatus), language: 'fr'),
+  );
+  bool powerMode(GameConfigItem item) =>
+      item is GameConfigPerfItem && item.field == PerfField.performanceProfile;
+  bool upscaler(GameConfigItem item) =>
+      item is GameConfigEnhancementItem && item.option == optiscalerUpscaler;
+  bool controllerType(GameConfigItem item) =>
+      item is GameConfigControllerTargetItem;
+  bool firstOverride(GameConfigItem item) => item is GameConfigOverrideItem;
+  for (final (name, screen) in [
+    (
+      'game_config_global_1280x720',
+      () => embeddedGameConfig(gameConfigPreview(focus: powerMode)),
+    ),
+    (
+      'game_config_game_1280x720',
+      () => embeddedGameConfig(
+        gameConfigPreview(game: previewMoonlight, focus: powerMode),
+      ),
+    ),
+    (
+      'game_config_page_graphics_1280x720',
+      () => fullGameConfig(
+        gameConfigPreview(
+          game: previewMoonlight,
+          category: GameConfigCategory.graphics,
+          focus: upscaler,
+        ),
+      ),
+    ),
+    (
+      'game_config_page_controller_1280x720',
+      () => fullGameConfig(
+        gameConfigPreview(
+          game: previewMoonlight,
+          category: GameConfigCategory.controller,
+          focus: controllerType,
+        ),
+      ),
+    ),
+    (
+      'game_config_page_summary_1280x720',
+      () => fullGameConfig(
+        gameConfigPreview(
+          game: previewMoonlight,
+          category: GameConfigCategory.summary,
+          focus: firstOverride,
+        ),
+      ),
+    ),
+    (
+      'game_config_page_global_1280x720',
+      () => fullGameConfig(gameConfigPreview()),
+    ),
+  ]) {
+    testWidgets(
+      name,
+      (t) => capture(
+        t,
+        name,
+        1280,
+        720,
+        screen(),
+        settle: const Duration(milliseconds: 500),
+      ),
+    );
+  }
+  // The rows under the fold: everything the page can set, in one tall screen.
+  for (final (name, game, category) in [
+    ('performance', null, GameConfigCategory.performance),
+    ('graphics', null, GameConfigCategory.graphics),
+    ('graphics_game', previewMoonlight, GameConfigCategory.graphics),
+    ('controller_game', previewMoonlight, GameConfigCategory.controller),
+  ]) {
+    testWidgets(
+      'game config $name, all rows',
+      (t) => capture(
+        t,
+        'game_config_all_${name}_1280x2600',
+        1280,
+        2600,
+        fullGameConfig(
+          gameConfigPreview(
+            game: game,
+            category: category,
+            settings: const Settings(quickMenuComplete: true),
+          ),
+        ),
+      ),
+    );
+  }
+  for (final (name, missing, enhancements, focus) in [
     (
       'settings_graphics_1920x1080',
       const {'mako_flatpak': EnhancementStatus.notInstalled},
       const {'fsr4': 'on', 'mako': 'on', 'mako_output': '120'},
-      8,
+      (GameConfigItem item) =>
+          item is GameConfigEnhancementItem && item.option == makoOutput,
     ),
     (
       'settings_graphics_missing_1920x1080',
@@ -1400,7 +1926,7 @@ void main() {
         'mako': EnhancementStatus.notInstalled,
       },
       const <String, String>{},
-      1,
+      (GameConfigItem item) => item is GameConfigEnhancementStatusItem,
     ),
   ]) {
     testWidgets(
@@ -1410,14 +1936,15 @@ void main() {
         name,
         1920,
         1080,
-        settings(
-          categoryIndex: gameConfigCategoryIndex,
-          rowIndex: row,
-          onContent: true,
-          language: 'fr',
-          missingEnhancements: missing,
-          enhancements: enhancements,
+        embeddedGameConfig(
+          gameConfigPreview(
+            category: GameConfigCategory.graphics,
+            focus: focus,
+            missing: missing,
+            global: GamePerfProfile(enhancements: enhancements),
+          ),
         ),
+        settle: const Duration(milliseconds: 500),
       ),
     );
   }
@@ -1434,6 +1961,14 @@ void main() {
         height,
         ProviderScope(
           overrides: [
+            ...gameConfigPreview(
+              category: GameConfigCategory.graphics,
+              focus: (item) =>
+                  item is GameConfigEnhancementItem &&
+                  item.option == makoOutput,
+              global: const GamePerfProfile(enhancements: {'mako': 'on'}),
+              language: 'en',
+            ),
             helpBubbleProvider.overrideWithValue(
               enhancementOptionHelp(makoOutput, const {}),
             ),
@@ -1476,6 +2011,10 @@ void main() {
           system,
           gaps,
         ),
+        GameConfigGpuManualItem() => gameConfigItemHelp(item, const {}),
+        GameConfigHdrItem() ||
+        GameConfigUnavailableItem() ||
+        GameConfigOverrideItem() ||
         GameConfigControllerTargetItem() ||
         GameConfigGyroModeItem() ||
         GameConfigGyroActivationItem() ||
@@ -1510,7 +2049,11 @@ void main() {
       'quick_menu_advanced_2560x1600',
       2560,
       1600,
-      quickMenu(selected: QuickRow.tdp, advancedOpen: true),
+      quickMenu(
+        selected: QuickRow.cpuCores,
+        advancedOpen: true,
+        tab: QuickMenuTab.performance,
+      ),
     ),
   );
   testWidgets(
@@ -1743,6 +2286,36 @@ void main() {
       controllersBluetooth(),
     ),
   );
+  testWidgets(
+    'controllers hub fr 1280x720',
+    (t) => capture(
+      t,
+      'controllers_hub_1280x720',
+      1280,
+      720,
+      controllers(
+        _legionControllers.devices,
+        batteries: _legionControllers.batteries,
+        unmatchedBatteries: _legionControllers.unmatchedBatteries,
+        bluetoothState: _legionBluetooth,
+        language: 'fr',
+      ),
+    ),
+  );
+  testWidgets(
+    'controllers bluetooth off fr 1280x720',
+    (t) => capture(
+      t,
+      'controllers_bluetooth_off_1280x720',
+      1280,
+      720,
+      controllers(
+        const [],
+        bluetoothState: const BluetoothPoweredOff(),
+        language: 'fr',
+      ),
+    ),
+  );
   int catIndex(String title) =>
       kSettingsSchema.indexWhere((c) => c.title == title);
   int rowIndexOf(String catTitle, String rowLabel) =>
@@ -1780,6 +2353,143 @@ void main() {
           ],
           picker: FolderPicker.avatar,
           selected: 1,
+        ),
+      ),
+    ),
+  );
+  testWidgets(
+    'Settings profile as on the mock-up 1280x720',
+    (t) => capture(
+      t,
+      'settings_profile_1280x720',
+      1280,
+      720,
+      settings(
+        categoryIndex: catIndex('Profile'),
+        rowIndex: rowIndexOf('Profile', 'Activity statistics'),
+        onContent: true,
+        language: 'fr',
+        system: const SystemInfo(
+          machine: 'Lenovo Legion Go',
+          operatingSystem: 'Bazzite Deck',
+        ),
+        activityStats: _activity,
+        change: _mockupProfile,
+      ),
+    ),
+  );
+  testWidgets(
+    'Settings profile, greyed login 1280x720',
+    (t) => capture(
+      t,
+      'settings_profile_unavailable_1280x720',
+      1280,
+      720,
+      settings(
+        categoryIndex: catIndex('Profile'),
+        rowIndex: rowIndexOf('Profile', 'Automatic login at startup'),
+        onContent: true,
+        language: 'fr',
+        activityStats: _activity,
+        change: _mockupProfile,
+      ),
+    ),
+  );
+  testWidgets(
+    'Settings appearance as on the mock-up 1280x720',
+    (t) => capture(
+      t,
+      'settings_appearance_1280x720',
+      1280,
+      720,
+      settings(
+        categoryIndex: catIndex('Appearance'),
+        rowIndex: rowIndexOf('Appearance', 'Accent colour'),
+        onContent: true,
+        language: 'fr',
+      ),
+    ),
+  );
+  testWidgets(
+    'Settings brightness 1280x720',
+    (t) => capture(
+      t,
+      'settings_brightness_1280x720',
+      1280,
+      720,
+      settings(
+        categoryIndex: catIndex('Appearance'),
+        rowIndex: rowIndexOf('Appearance', 'Brightness'),
+        onContent: true,
+        language: 'fr',
+      ),
+    ),
+  );
+  testWidgets(
+    'Settings custom accent 1280x720',
+    (t) => capture(
+      t,
+      'settings_accent_custom_1280x720',
+      1280,
+      720,
+      settings(
+        categoryIndex: catIndex('Appearance'),
+        rowIndex: rowIndexOf('Appearance', 'Accent colour'),
+        onContent: true,
+        language: 'fr',
+        change: (s) => s.copyWith(accent: const Color(0xFFE60012)),
+      ),
+    ),
+  );
+  testWidgets(
+    'Settings home as on the mock-up 1280x720',
+    (t) => capture(
+      t,
+      'settings_home_1280x720',
+      1280,
+      720,
+      settings(
+        categoryIndex: catIndex('Home'),
+        rowIndex: rowIndexOf('Home', 'Folder organisation'),
+        onContent: true,
+        language: 'fr',
+        change: (s) => s.copyWith(home: s.home.copyWith(tileAspectRatio: 1)),
+      ),
+    ),
+  );
+  testWidgets(
+    'Settings audio as on the mock-up 1280x720',
+    (t) => capture(
+      t,
+      'settings_audio_1280x720',
+      1280,
+      720,
+      settings(
+        categoryIndex: catIndex('Audio'),
+        rowIndex: rowIndexOf('Audio', 'Output device'),
+        onContent: true,
+        language: 'fr',
+      ),
+    ),
+  );
+  testWidgets(
+    'Settings audio, nothing on the machine 1280x720',
+    (t) => capture(
+      t,
+      'settings_audio_unavailable_1280x720',
+      1280,
+      720,
+      settings(
+        categoryIndex: catIndex('Audio'),
+        rowIndex: rowIndexOf('Audio', 'Master volume'),
+        onContent: true,
+        language: 'fr',
+        machine: const MachineValues(
+          loaded: true,
+          toggles: SystemToggles(
+            nightMode: ToggleUnavailable(),
+            microphone: ToggleUnavailable(),
+          ),
         ),
       ),
     ),
@@ -1825,6 +2535,79 @@ void main() {
       ),
     ),
   );
+  for (final (name, row) in [
+    ('settings_controllers', 'Connected controllers'),
+    ('settings_controllers_bottom', 'Joystick LEDs'),
+  ]) {
+    testWidgets(
+      '$name fr 1280x720',
+      (t) => capture(
+        t,
+        '${name}_1280x720',
+        1280,
+        720,
+        settings(
+          categoryIndex: catIndex('Controllers'),
+          rowIndex: rowIndexOf('Controllers', row),
+          onContent: true,
+          rumbleControl: true,
+          ledControl: true,
+          gamepadCount: 2,
+          bluetooth: _legionBluetooth,
+          language: 'fr',
+        ),
+      ),
+    );
+  }
+  testWidgets(
+    'settings_controllers_none fr 1280x720',
+    (t) => capture(
+      t,
+      'settings_controllers_none_1280x720',
+      1280,
+      720,
+      settings(
+        categoryIndex: catIndex('Controllers'),
+        rowIndex: rowIndexOf('Controllers', 'Touchpad'),
+        onContent: true,
+        gamepadCount: 0,
+        machine: const MachineValues(loaded: true),
+        language: 'fr',
+      ),
+    ),
+  );
+  for (final (name, row) in [
+    ('settings_power_display', 'Native refresh rate'),
+    ('settings_power_battery', 'AC / Battery profile'),
+    ('settings_power_eco', 'Eco FPS limit'),
+  ]) {
+    testWidgets(
+      '$name fr 1280x720',
+      (t) => capture(
+        t,
+        '${name}_1280x720',
+        1280,
+        720,
+        settings(
+          categoryIndex: catIndex('Power & display'),
+          rowIndex: rowIndexOf('Power & display', row),
+          onContent: true,
+          screenBlanking: true,
+          chargeLimit: ChargeLimit.on,
+          hasBattery: true,
+          language: 'fr',
+          change: (s) => s.copyWith(
+            energy: s.energy.copyWith(smartDock: true),
+            eco: const BatteryEcoSettings(
+              enabled: true,
+              thresholdPercent: 20,
+              fpsLimit: 40,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
   testWidgets(
     'Home settings, tile order selected 1920x1080',
     (t) => capture(
@@ -1898,7 +2681,7 @@ void main() {
     (t) => capture(t, 'home_status_bar_1920x1080', 1920, 1080, homeStatusBar()),
   );
   testWidgets(
-    'Home settings, status bar sub-menu clock selected 1920x1080',
+    'Home settings, status bar clock selected 1920x1080',
     (t) => capture(
       t,
       'settings_status_bar_1920x1080',
@@ -1907,7 +2690,7 @@ void main() {
       settings(
         categoryIndex: catIndex('Home'),
         onContent: true,
-        subPage: SubMenuSubPage(rowIndexOf('Home', 'Status bar')),
+        rowIndex: rowIndexOf('Home', 'Clock in the status bar'),
       ),
     ),
   );
@@ -1918,7 +2701,7 @@ void main() {
       'settings_accent_editing_1920x1080',
       1920,
       1080,
-      // Editor position 2 (Purple) over the stored cyan.
+      // Editor position 2 (Emerald) over the stored cyan.
       settings(
         categoryIndex: catIndex('Appearance'),
         rowIndex: rowIndexOf('Appearance', 'Accent colour'),
@@ -1973,6 +2756,7 @@ void main() {
         focus: FocusState(sections: sections, tileIndex: 1),
         assetsRoot: '/nonexistent',
       ),
+      uiScale: 1.5,
     ),
   );
   testWidgets(
@@ -2184,7 +2968,7 @@ void main() {
       bands: {WifiBand.ghz2, WifiBand.ghz5, WifiBand.ghz6},
       stays: true,
     ),
-    WifiDetails(
+    details: WifiDetails(
       signalPercent: 82,
       band: WifiBand.ghz5,
       frequencyMhz: 5260,
@@ -2195,9 +2979,14 @@ void main() {
       gateway: '192.168.1.254',
       dns: ['192.168.1.254'],
       hardwareAddress: '02:00:00:4F:2A:01',
+      accessPoint: '02:00:00:7B:10:52',
     ),
   );
-  for (final (name, row) in [('', 1), ('_stays', 2), ('_bottom', 11)]) {
+  for (final (name, row) in [
+    ('', 1),
+    ('_stays', 2),
+    ('_bottom', wifiPage.items.indexOf(WifiPageItem.hardwareAddress)),
+  ]) {
     testWidgets(
       'Wi-Fi network page$name 1920x1080',
       (t) => capture(
@@ -2207,6 +2996,95 @@ void main() {
         1080,
         connections(rowIndex: row, wifiPage: wifiPage),
       ),
+    );
+  }
+  // The mock-ups 25 to 29, with their own networks and devices.
+  Widget mockConnections(int rowIndex, {WifiPage? page}) => settings(
+    language: 'fr',
+    categoryIndex: catIndex('Connections'),
+    onContent: true,
+    rowIndex: rowIndex,
+    subPage: page == null
+        ? null
+        : WifiNetworkSubPage.fromHub(
+            page.network.ssid,
+            rowIndexOf('Connections', 'Network in use'),
+          ),
+    wifiPage: page ?? _mockWifiPage,
+    radios: const ConnectivityStatus(wifi: true, bluetooth: true),
+    wifi: _mockWifi,
+    bluetooth: _mockBluetooth,
+    wireGuard: _mockTunnels,
+  );
+  final folded = _mockWifiPage.items;
+  for (final (name, screen) in [
+    (
+      '25_connections',
+      mockConnections(rowIndexOf('Connections', 'Network in use')),
+    ),
+    (
+      '26_connections_devices',
+      mockConnections(rowIndexOf('Connections', 'Bluetooth device 0')),
+    ),
+    (
+      '27_wifi_network',
+      mockConnections(
+        1,
+        page: WifiPage(
+          _mockWifiPage.network,
+          details: _mockWifiPage.details,
+          helpOpen: true,
+        ),
+      ),
+    ),
+    (
+      '28_wifi_network_readings',
+      mockConnections(
+        folded.indexOf(WifiPageItem.security),
+        page: _mockWifiPage,
+      ),
+    ),
+    for (final (name, row) in [
+      ('29_system', 'Language'),
+      ('29_system_health', 'System health'),
+      ('29_system_bottom', 'Reset launcher settings'),
+    ])
+      (
+        name,
+        settings(
+          language: 'fr',
+          categoryIndex: catIndex('System'),
+          onContent: true,
+          rowIndex: rowIndexOf('System', row),
+          screenSize: const Size(2560, 1600),
+          address: '192.168.1.42',
+          system: const SystemInfo(
+            machine: 'Lenovo Legion Go 8APU1',
+            operatingSystem: 'Bazzite 41 · Handheld Deck',
+            kernel: '6.12.9-204.bazzite',
+            uptime: Duration(hours: 4, minutes: 12),
+            diskFreeBytes: 312000000000,
+            diskTotalBytes: 1000000000000,
+          ),
+          health: const [
+            HealthCheckItem(
+              id: 'inputplumber',
+              labelKey: 'InputPlumber',
+              status: HealthStatus.ok,
+            ),
+            HealthCheckItem(
+              id: 'network',
+              labelKey: 'NetworkManager',
+              status: HealthStatus.warning,
+            ),
+          ],
+          change: (settings) => settings.copyWith(language: 'fr'),
+        ),
+      ),
+  ]) {
+    testWidgets(
+      'mockup $name 1280x720',
+      (t) => capture(t, 'mockup_${name}_1280x720', 1280, 720, screen),
     );
   }
   testWidgets(
@@ -2442,7 +3320,7 @@ void main() {
       'settings_application_page_bottom',
       'application sub-page, scrolled to the end',
       applicationsPage(
-        rowIndex: ApplicationField.remove.index,
+        rowIndex: ApplicationField.workingFolder.index,
         subPage: nightjar,
       ),
     ),
@@ -2500,6 +3378,190 @@ void main() {
       ),
     ),
   );
+
+  // The mock-ups of the Library and Applications pages.
+  final mockApplications = [
+    for (final (id, title, badge, source, exec, args) in [
+      (
+        'moonlight',
+        'Moonlight',
+        'PC',
+        'Streaming PC',
+        'flatpak',
+        ['run', 'com.moonlight_stream.Moonlight', '--fullscreen'],
+      ),
+      (
+        'balatro',
+        'Balatro',
+        'Steam',
+        'Deck Verified',
+        'steam',
+        ['-applaunch', '2379780'],
+      ),
+      (
+        'retroarch',
+        'RetroArch',
+        'RA',
+        'Émulation',
+        'flatpak',
+        ['run', 'org.libretro.RetroArch'],
+      ),
+      ('kodi', 'Kodi', 'TV', 'Média', 'flatpak', ['run', 'tv.kodi.Kodi']),
+      (
+        'heroic',
+        'Heroic Launcher',
+        'GOG',
+        'Epic & GOG',
+        'flatpak',
+        ['run', 'com.heroicgameslauncher.hgl'],
+      ),
+      (
+        'firefox',
+        'Firefox',
+        'Web',
+        'Navigateur',
+        'flatpak',
+        ['run', 'org.mozilla.firefox'],
+      ),
+    ])
+      MenuEntry(
+        id: id,
+        title: title,
+        badge: badge,
+        subtitle: source,
+        exec: exec,
+        args: args,
+        icon: '$_coverDir/$id.jpg',
+      ),
+  ];
+  Widget mockLibraryPage(
+    String category, {
+    int rowIndex = 1,
+    SettingsSubPage? subPage,
+    List<InstalledApplication>? installed,
+    LibrarySummary? library,
+  }) => settings(
+    language: 'fr',
+    categoryIndex: catIndex(category),
+    onContent: true,
+    rowIndex: rowIndex,
+    subPage: subPage,
+    applications: mockApplications,
+    installed: installed,
+    screenSize: const Size(1280, 720),
+    gameFolders: const [
+      '/home/deck/Games/PC',
+      '/run/media/mmcblk0p1/SteamLibrary/PC',
+    ],
+    library: library,
+    playTimes: const {
+      'local:moonlight': Duration(hours: 42),
+      'local:balatro': Duration(hours: 64),
+      'local:retroarch': Duration(hours: 18),
+      'local:kodi': Duration(hours: 11),
+      'local:heroic': Duration(hours: 9),
+      'local:firefox': Duration(hours: 6),
+    },
+    change: (s) => s.copyWith(
+      home: s.home.copyWith(
+        favoriteEntries: const [
+          'local:moonlight',
+          'local:balatro',
+          'local:retroarch',
+        ],
+      ),
+    ),
+  );
+  final mockLibrary = LibrarySummary(
+    sources: {
+      CatalogSourceKind.steam: [
+        'Balatro',
+        'Celeste',
+        'Hades',
+        for (var i = 3; i < 14; i++) 'Portal $i',
+      ],
+      CatalogSourceKind.flatpak: const [
+        'Moonlight',
+        'RetroArch',
+        'Kodi',
+        'Heroic',
+        'Firefox',
+        'Spotify',
+      ],
+      CatalogSourceKind.emulation: [for (var i = 0; i < 38; i++) '$i'],
+    },
+    localGames: 13,
+    folderGames: const {
+      '/home/deck/Games/PC': 4,
+      '/run/media/mmcblk0p1/SteamLibrary/PC': 9,
+    },
+    scan: LibraryScanIdle(_kNow.subtract(const Duration(minutes: 2))),
+  );
+  for (final (name, page) in [
+    (
+      'mockup_17_library',
+      mockLibraryPage(
+        'Library',
+        rowIndex: rowIndexOf('Library', 'Steam library'),
+        library: mockLibrary,
+      ),
+    ),
+    (
+      'mockup_17_library_bottom',
+      mockLibraryPage(
+        'Library',
+        rowIndex: rowIndexOf('Library', 'Global game configuration'),
+        library: mockLibrary,
+      ),
+    ),
+    ('mockup_18_applications', mockLibraryPage('Applications')),
+    (
+      'mockup_19_application',
+      mockLibraryPage(
+        'Applications',
+        rowIndex: 0,
+        subPage: const ApplicationSubPage('moonlight', 1),
+      ),
+    ),
+    (
+      'mockup_19_application_bottom',
+      mockLibraryPage(
+        'Applications',
+        rowIndex: ApplicationField.remove.index,
+        subPage: const ApplicationSubPage('moonlight', 1),
+      ),
+    ),
+    (
+      'mockup_20_add_application',
+      mockLibraryPage(
+        'Applications',
+        rowIndex: 0,
+        subPage: const AddApplicationSubPage(0),
+        installed: [
+          found(CatalogSourceKind.flatpak, 'Chiaki-ng'),
+          found(CatalogSourceKind.flatpak, 'Lutris'),
+          found(CatalogSourceKind.flatpak, 'Discord'),
+          found(
+            CatalogSourceKind.flatpak,
+            'Spotify',
+            status: InstalledStatus.automatic,
+          ),
+        ],
+      ),
+    ),
+  ]) {
+    testWidgets(
+      '$name 1280x720',
+      (t) => capture(
+        t,
+        '${name}_1280x720',
+        1280,
+        720,
+        page,
+        covers: [for (final entry in mockApplications) entry.icon!],
+      ),
+    );
+  }
 
   TextEntryState entry(
     TextKeyboardModel keyboard, {
@@ -2605,9 +3667,15 @@ class _OverlayHost extends StatelessWidget {
     this.artwork,
     this.pausedSince,
     this.modal,
+    this.settings = const Settings(),
+    this.mockup = false,
   });
 
+  /// With the readings of the mock-ups' status strip.
+  final bool mockup;
+
   final LauncherModal? modal;
+  final Settings settings;
 
   final String title;
   final Uri? artwork;
@@ -2619,8 +3687,21 @@ class _OverlayHost extends StatelessWidget {
         themeProvider.overrideWithValue(
           LauncherTheme(accent: const Color(0xFF38BDF8)),
         ),
+        settingsProvider.overrideWithValue(settings),
         overlayProvider.overrideWith(_PreviewOverlay.new),
         ..._stripBatteries,
+        if (mockup) ...[
+          networkPortProvider.overrideWithValue(
+            const _FixedNetwork(NetworkWireless(signal: 1)),
+          ),
+          connectivityProvider.overrideWith(
+            () => _MockupConnectivity(
+              const ConnectivityStatus(wifi: true, bluetooth: true),
+            ),
+          ),
+          wireGuardFollowerProvider.overrideWith((ref) {}),
+          wireGuardProvider.overrideWith(() => _MockupTunnels(_tunnels)),
+        ],
         clockProvider.overrideWithValue(() => _kNow),
         modalProvider.overrideWith(() => _FixedModal(modal)),
         guideApplicationIdProvider.overrideWithValue('local:retroarch'),
@@ -2675,8 +3756,21 @@ Widget _homePreview({
   Uri? launchingArtwork,
   List<LaunchRecord> history = const [],
   Map<String, Duration> playTime = const {},
+  String? machine,
+  ConnectivityStatus? connectivity,
+  WireGuardState? tunnels,
 }) => ProviderScope(
   overrides: [
+    if (machine != null)
+      systemInfoProvider.overrideWith((ref) => SystemInfo(machine: machine)),
+    if (connectivity != null)
+      connectivityProvider.overrideWith(
+        () => _MockupConnectivity(connectivity),
+      ),
+    if (tunnels != null) ...[
+      wireGuardFollowerProvider.overrideWith((ref) {}),
+      wireGuardProvider.overrideWith(() => _MockupTunnels(tunnels)),
+    ],
     playTimeStoreProvider.overrideWithValue(MemoryPlayTimeStore(playTime)),
     launchHistoryStoreProvider.overrideWithValue(
       MemoryLaunchHistoryStore.records(history),
@@ -2829,6 +3923,9 @@ class _FixedQuickSettings extends QuickSettingsNotifier {
     profile: 'custom',
     tdp: TdpRange(min: 4, max: 30, current: 15),
     gpuClock: GpuClockRange(min: 800, max: 2700, current: 800, manual: false),
+    cpuCores: CpuCoresRange(min: 2, max: 8, current: 6),
+    cpuBoost: true,
+    smtEnabled: true,
   );
 }
 
@@ -2836,6 +3933,20 @@ class _FixedConnectivity extends ConnectivityNotifier {
   @override
   ConnectivityStatus build() =>
       const ConnectivityStatus(wifi: true, bluetooth: false);
+}
+
+class _MockupConnectivity extends ConnectivityNotifier {
+  _MockupConnectivity(this._status);
+  final ConnectivityStatus _status;
+  @override
+  ConnectivityStatus build() => _status;
+}
+
+class _MockupTunnels extends WireGuardNotifier {
+  _MockupTunnels(this._state);
+  final WireGuardState _state;
+  @override
+  WireGuardState build() => _state;
 }
 
 class _FixedTunnels extends WireGuardNotifier {
@@ -2865,6 +3976,101 @@ const _wifi = WifiReady([
   WifiNetwork(ssid: 'eduroam', bars: 2, security: WifiSecurity.unsupported),
   WifiNetwork(ssid: 'Livebox-A1C0', bars: 1),
 ]);
+
+const _mockWifi = WifiReady([
+  WifiNetwork(
+    ssid: 'Livebox-Fibre-Salon',
+    saved: true,
+    link: ConnectionLink.connected,
+    band: WifiBand.ghz5,
+    bands: {WifiBand.ghz2, WifiBand.ghz5, WifiBand.ghz6},
+    stays: true,
+    signalPercent: 92,
+  ),
+  WifiNetwork(
+    ssid: 'Bazzite-Mesh-6E',
+    saved: true,
+    signalPercent: 81,
+    seenBands: {WifiBand.ghz2, WifiBand.ghz5, WifiBand.ghz6},
+  ),
+  WifiNetwork(
+    ssid: 'iPhone de Thomas',
+    saved: true,
+    signalPercent: 74,
+    seenBands: {WifiBand.ghz2, WifiBand.ghz5},
+  ),
+  WifiNetwork(
+    ssid: 'Livebox-Chambre',
+    signalPercent: 61,
+    seenBands: {WifiBand.ghz2, WifiBand.ghz5},
+  ),
+  WifiNetwork(
+    ssid: 'Freebox-9B24F0',
+    signalPercent: 36,
+    seenBands: {WifiBand.ghz2},
+  ),
+]);
+
+const _mockWifiPage = WifiPage(
+  WifiNetwork(
+    ssid: 'Livebox-Fibre-Salon',
+    saved: true,
+    link: ConnectionLink.connected,
+    band: WifiBand.ghz5,
+    bands: {WifiBand.ghz2, WifiBand.ghz5, WifiBand.ghz6},
+    stays: true,
+  ),
+  details: WifiDetails(
+    signalPercent: 92,
+    band: WifiBand.ghz5,
+    frequencyMhz: 5220,
+    channel: 44,
+    speedMbps: 866,
+    protection: WifiProtection.wpa3,
+    address: '192.168.1.42',
+    gateway: '192.168.1.1',
+    dns: ['192.168.1.1', '1.1.1.1'],
+    accessPoint: 'C4:AD:34:8F:21:9B',
+    hardwareAddress: 'A8:64:F1:2C:90:1E',
+  ),
+);
+
+const _mockTunnels = WireGuardReady([
+  WireGuardTunnel(
+    id: '1',
+    name: 'maison',
+    link: ConnectionLink.connected,
+    address: '10.8.0.2',
+  ),
+  WireGuardTunnel(id: '2', name: 'bureau'),
+]);
+
+const _mockBluetooth = BluetoothReady(
+  scanning: false,
+  devices: [
+    BluetoothDevice(
+      address: 'AA:BB:CC:DD:EE:01',
+      name: 'DualSense Wireless',
+      paired: true,
+      connected: true,
+      batteryPercent: 90,
+    ),
+    BluetoothDevice(
+      address: 'AA:BB:CC:DD:EE:02',
+      name: '8BitDo Ultimate 2C',
+      paired: true,
+    ),
+    BluetoothDevice(
+      address: 'AA:BB:CC:DD:EE:03',
+      name: 'Sony WH-1000XM5',
+      paired: true,
+    ),
+    BluetoothDevice(
+      address: 'AA:BB:CC:DD:EE:04',
+      name: 'Xbox Wireless Controller',
+    ),
+  ],
+);
 
 const _bluetooth = BluetoothReady(
   scanning: false,
@@ -2926,6 +4132,9 @@ class _QuickMenuHost extends StatelessWidget {
         themeProvider.overrideWithValue(LauncherTheme(accent: accent)),
         stringsProvider.overrideWithValue(const AppStrings('fr')),
         quickMenuStateProvider.overrideWithValue(menu),
+        quickValuesReadProvider.overrideWith(_MockupValuesRead.new),
+        systemTogglesProvider.overrideWith(_MockupToggles.new),
+        audioRoutesProvider.overrideWith(_MockupRoutes.new),
         quickPinsProvider.overrideWithValue(ValueList(pins)),
         quickPinObstacleProvider.overrideWith((ref, option) => obstacle),
         missingEnhancementsProvider.overrideWith(() => _FixedMissing(const {})),
@@ -2950,6 +4159,122 @@ class _QuickMenuHost extends StatelessWidget {
       child: const LauncherScopeHost(child: QuickMenu()),
     );
   }
+}
+
+/// The quick menu with the data of its mock-up.
+class _MockupQuickMenuHost extends StatelessWidget {
+  const _MockupQuickMenuHost({required this.menu, required this.accent});
+
+  final QuickMenuState menu;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) => ProviderScope(
+    overrides: [
+      themeProvider.overrideWithValue(LauncherTheme(accent: accent)),
+      stringsProvider.overrideWithValue(const AppStrings('fr')),
+      quickMenuStateProvider.overrideWithValue(menu),
+      quickValuesReadProvider.overrideWith(_MockupValuesRead.new),
+      quickPinsProvider.overrideWithValue(ValueList(const [])),
+      quickPinObstacleProvider.overrideWith((ref, option) => null),
+      missingEnhancementsProvider.overrideWith(() => _FixedMissing(const {})),
+      clockProvider.overrideWithValue(() => _kNow),
+      batteryPortProvider.overrideWithValue(
+        const _FixedBattery(
+          BatteryStatus(
+            percent: 64,
+            remaining: Duration(hours: 2, minutes: 10),
+          ),
+        ),
+      ),
+      quickSettingsProvider.overrideWith(_MockupQuickSettings.new),
+      audioRoutesProvider.overrideWith(_MockupRoutes.new),
+      connectivityProvider.overrideWith(
+        () => _MockupConnectivity(
+          const ConnectivityStatus(wifi: true, bluetooth: true),
+        ),
+      ),
+      networkPortProvider.overrideWithValue(
+        const _FixedNetwork(NetworkWireless(address: '10.8.0.2')),
+      ),
+      wireGuardProvider.overrideWith(_FixedTunnels.new),
+      wireGuardFollowerProvider.overrideWithValue(null),
+      padSensorsProvider.overrideWith(_FixedSensors.new),
+      systemTogglesProvider.overrideWith(_MockupToggles.new),
+      perfMenuProvider.overrideWith(_MockupPerfMenu.new),
+      systemMonitorProvider.overrideWith(_MockupMonitor.new),
+    ],
+    child: const LauncherScopeHost(child: QuickMenu()),
+  );
+}
+
+class _MockupValuesRead extends QuickValuesRead {
+  @override
+  bool build() => true;
+}
+
+class _MockupQuickSettings extends QuickSettingsNotifier {
+  @override
+  QuickSettings build() => const QuickSettings(
+    brightness: .65,
+    volume: .4,
+    profiles: ['low-power', 'balanced', 'performance', 'custom'],
+    profile: 'balanced',
+    tdp: TdpRange(min: 5, max: 30, current: 12),
+    gpuClock: GpuClockRange(min: 600, max: 1600, current: 600, manual: false),
+    cpuBoost: false,
+    smtEnabled: true,
+  );
+}
+
+class _MockupRoutes extends AudioRoutesNotifier {
+  @override
+  List<AudioRoute> build() => const [
+    AudioRoute(id: '1', name: 'Haut-parleurs', isDefault: true),
+    AudioRoute(id: '2', name: 'Casque USB-C', isDefault: false),
+  ];
+}
+
+class _MockupToggles extends SystemTogglesNotifier {
+  @override
+  SystemToggles build() => const SystemToggles(
+    nightMode: ToggleReady(on: false),
+    microphone: ToggleReady(on: true),
+    hdr: ToggleReady(on: false),
+  );
+}
+
+class _MockupPerfMenu extends PerfMenuNotifier {
+  @override
+  PerfMenuState build() => const PerfMenuState(
+    display: DisplayPerfState(
+      fpsLimit: 60,
+      refreshRate: 60,
+      screenRates: [60, 144],
+      scalingFilter: ScalingFilter.linear,
+      sharpness: 2,
+      vrs: VrsMode.off,
+    ),
+    overlay: PerfOverlayLevel.off,
+    overlayAvailable: true,
+    appId: 'local:moonlight',
+    appTitle: 'Moonlight',
+    hasOverride: true,
+  );
+}
+
+class _MockupMonitor extends SystemMonitorNotifier {
+  @override
+  SystemTelemetry? build() => SystemTelemetry(
+    cpuPercent: 24,
+    corePercents: const [43, 32, 76, 56, 22, 50, 65, 27],
+    gpuPercent: 46,
+    vramUsedBytes: (2.1 * 1024 * 1024 * 1024).round(),
+    vramTotalBytes: 6 * 1024 * 1024 * 1024,
+    cpuTempC: 54,
+    gpuTempC: 51,
+    apuPowerWatts: 11.8,
+  );
 }
 
 class _FixedSystemMonitor extends SystemMonitorNotifier {

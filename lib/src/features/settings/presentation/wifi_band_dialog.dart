@@ -26,16 +26,15 @@ class WifiBandDialog extends ConsumerWidget {
     final strings = context.launcher.strings;
     return ModalConfirmDialog<WifiBand>(
       panelKey: const ValueKey('wifi-band-dialog'),
-      icon: Icons.wifi,
+      icon: LucideIcons.wifi,
       title: strings.wifiBandOf(network.ssid),
       message: strings.text(
         'Keep to one band if the connection drops when the machine changes '
         'band. The Wi-Fi is cut for a few seconds.',
       ),
       choices: network.bandChoices,
-      iconOf: (band) => band == network.band
-          ? Icons.radio_button_checked
-          : Icons.radio_button_unchecked,
+      iconOf: (band) =>
+          band == network.band ? LucideIcons.circleDot : LucideIcons.circle,
       labelOf: (band) => strings.text(band.label),
       cancelLabel: strings.text('Cancel'),
       confirmLabel: strings.text('OK'),

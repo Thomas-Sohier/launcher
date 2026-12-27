@@ -3,23 +3,24 @@
 
 import 'package:flutter/widgets.dart';
 import 'package:launcher_ui/src/theme/launcher_colors.dart';
+import 'package:launcher_ui/src/theme/launcher_radii.dart';
+import 'package:launcher_ui/src/theme/launcher_surfaces.dart';
 
 @immutable
 class ModalStyle {
-  const ModalStyle(this.unit, this.colors);
+  const ModalStyle(this.unit, this.colors, this._radii, this._surfaces);
 
   final double unit;
   final LauncherColors colors;
+  final LauncherRadii _radii;
+  final LauncherSurfaces _surfaces;
 
-  static const double referenceHeight = 1080;
+  /// One pixel of the 1280x720 mock-ups.
+  double get _px => mockupPixel * unit;
+  double get _hairline => _px.clamp(1.0, 3.0);
 
-  /// Unit of a modal given the screen [height] and the interface size chosen
-  /// by the user.
   /// Scale a centred dialog grows from as it comes in.
   double get entranceScale => .96;
-
-  static double unitFor(double height, double uiScale) =>
-      (height / referenceHeight).clamp(.7, 1.6) * uiScale;
 
   /// [unit], or less so that a panel of [designHeight] fits the screen
   /// [height].
@@ -33,30 +34,49 @@ class ModalStyle {
 
   // --- Panel ----------------------------------------------------------------
 
-  double get panelWidth => 620 * unit;
+  /// A dialog, and a narrow one (Power, confirmations).
+  double get panelWidth => 448 * _px;
+  double get narrowPanelWidth => 384 * _px;
 
   /// The quick menu's side panel, wide enough for the left tab rail and rows.
   double get sidePanelWidth => 620 * 1.24 * unit;
 
   /// Header of a panel: icon, title (and subtitle).
   EdgeInsets get headerPadding =>
-      EdgeInsets.symmetric(horizontal: 40 * unit, vertical: 30 * unit);
+      EdgeInsets.symmetric(horizontal: 20 * _px, vertical: 16 * _px);
 
   /// Footer of a panel holding the controller hints.
   EdgeInsets get footerPadding =>
       EdgeInsets.symmetric(horizontal: 40 * unit, vertical: 30 * unit * .7);
 
+  /// Sigma of the blur a dialog lays over what is behind it.
+  double get backdropBlur => 8 * _px;
+
+  /// Bar closing a centred dialog, with its hints on the right.
+  double get dialogFooterHeight => 40 * _px;
+  EdgeInsets get dialogFooterPadding =>
+      EdgeInsets.symmetric(horizontal: 22 * _px);
+  double get dialogHintGap => 28 * _px;
+
+  /// Around the rows of a dialog, and between two of them.
+  double get dialogInset => 16 * _px;
+  double get dialogRowGap => 8 * _px;
+
   /// Message under the header of a dialog.
   EdgeInsets get messagePadding =>
-      EdgeInsets.symmetric(horizontal: 40 * unit, vertical: 30 * unit * .8);
+      EdgeInsets.symmetric(horizontal: 20 * _px, vertical: 14 * _px);
 
   /// Gap between a panel's last row (or the header rule) and its edges.
   double get itemInset => 14 * unit;
 
   /// Glyph in a panel header.
-  double get headerIconSize => 30 * unit * 1.6;
-  double get headerIconGap => 34 * unit * .6;
-  double get titleGap => 6 * unit;
+  double get headerIconSize => 18 * _px;
+  double get headerIconGap => 10 * _px;
+  double get titleGap => 2 * _px;
+
+  /// Cover leading the Options header.
+  double get headerCoverSize => 48 * _px;
+  double get headerCoverGap => 14 * _px;
 
   /// Scrolling text of a dialog (release notes): its height, short enough for
   /// a 720p screen, and what one press of the d-pad moves.
@@ -69,45 +89,28 @@ class ModalStyle {
 
   // --- Items ----------------------------------------------------------------
 
-  double get itemHeight => 84 * unit;
-  double get itemIconSize => 30 * unit;
-  double get itemIconGap => 34 * unit * .7;
+  double get itemIconSize => 16 * _px;
+  double get itemIconGap => 10 * _px;
 
   /// Space around a focus-framed row.
   EdgeInsets get itemMargin =>
-      EdgeInsets.symmetric(horizontal: 14 * unit, vertical: 14 * unit * .3);
-
-  /// Inside a row of fixed height.
-  EdgeInsets get itemPadding => EdgeInsets.symmetric(horizontal: 34 * unit);
+      EdgeInsets.symmetric(horizontal: 16 * _px, vertical: 4 * _px);
 
   /// Gap between buttons in the hints row.
   double get hintGap => 34 * unit;
 
   /// A "label: value" line of the Options details view.
   EdgeInsets get detailLinePadding =>
-      EdgeInsets.symmetric(horizontal: 34 * unit, vertical: 14 * unit * .35);
-  double get detailLabelWidth => 620 * unit * .3;
+      EdgeInsets.symmetric(horizontal: 14 * _px, vertical: 4 * _px);
+  double get detailLabelWidth => 120 * _px;
+  EdgeInsets get detailBoxPadding => EdgeInsets.symmetric(vertical: 10 * _px);
+  EdgeInsets get detailRuleMargin =>
+      EdgeInsets.symmetric(horizontal: 14 * _px, vertical: 6 * _px);
+  EdgeInsets get codePadding =>
+      EdgeInsets.symmetric(horizontal: 10 * _px, vertical: 6 * _px);
 
   // --- Quick menu -----------------------------------------------------------
 
-  /// Compact header: everything below must fit a 720p screen.
-  EdgeInsets get quickHeaderPadding =>
-      EdgeInsets.fromLTRB(26 * unit, 10 * unit, 26 * unit, 10 * unit);
-  double get quickHeaderIconSize => 34 * unit;
-
-  /// Matches [quickHeaderPadding] horizontally so cards align cleanly with the
-  /// header, while keeping vertical clearance below the header rule.
-  EdgeInsets get quickBodyPadding =>
-      EdgeInsets.fromLTRB(26 * unit, 16 * unit, 26 * unit, 12 * unit);
-
-  /// Around a focus-framed quick row: leaves room for the outer focus halo.
-  EdgeInsets get quickRowMargin =>
-      EdgeInsets.symmetric(horizontal: 22 * unit, vertical: 6 * unit);
-  EdgeInsets get quickRowPadding =>
-      EdgeInsets.symmetric(horizontal: 16 * unit, vertical: 5 * unit);
-
-  /// Height of the line holding icon, label and value.
-  double get quickLineHeight => 36 * unit;
   double get quickRowIconSize => 24 * unit;
   double get quickRowIconGap => 14 * unit;
 
@@ -121,26 +124,10 @@ class ModalStyle {
 
   /// Compact 1-line horizontal pill tiles (radios, controller sensors).
   double get tileHeight => 42 * unit;
-  double get tileIconSize => 20 * unit;
-  EdgeInsets get tilePadding => EdgeInsets.symmetric(horizontal: 10 * unit);
   double get tileGap => 10 * unit;
-  double get tileLabelGap => 7 * unit;
 
-  /// Vertical separation between logical groups in the quick menu.
-  double get quickGroupGap => 8 * unit;
-
-  /// Width of the label column left of the segmented control.
-  double get modeLabelWidth => 112 * unit;
   double get segmentHeight => 34 * unit;
   EdgeInsets get segmentTrackPadding => EdgeInsets.all(3 * unit);
-
-  /// Minimum and maximum widths of a picker value, so the chevrons stay stable
-  /// without stealing width from the row label.
-  double get pickerValueWidth => 116 * unit;
-  double get pickerValueMaxWidth => 200 * unit;
-  EdgeInsets get pickerPillPadding =>
-      EdgeInsets.symmetric(horizontal: 6 * unit, vertical: 3 * unit);
-  double get pickerChevronSize => 22 * unit;
 
   /// Compact toggle switch inside a quick menu row.
   double get quickToggleWidth => 48 * unit;
@@ -148,86 +135,41 @@ class ModalStyle {
   double get quickToggleInset => 3 * unit;
   double get quickToggleKnobSize => quickToggleHeight - quickToggleInset * 2;
 
-  EdgeInsets get sectionPadding =>
-      EdgeInsets.fromLTRB(26 * unit, 12 * unit, 26 * unit, 8 * unit);
-
-  /// Compact header strip for the game/default profile and resource usage.
-  EdgeInsets get quickProfilePadding =>
-      EdgeInsets.fromLTRB(26 * unit, 10 * unit, 26 * unit, 6 * unit);
-
-  /// Card wrapping standalone info/warnings in sub-menus or Graphics tab.
-  EdgeInsets get quickInfoMargin =>
-      EdgeInsets.fromLTRB(22 * unit, 4 * unit, 22 * unit, 8 * unit);
-  EdgeInsets get quickInfoPadding =>
-      EdgeInsets.symmetric(horizontal: 16 * unit, vertical: 9 * unit);
-
-  /// Full-width recessed section wrapping expanded Advanced or Graphics engine
-  /// controls.
-  EdgeInsets get quickAdvancedMargin => EdgeInsets.only(top: 8 * unit);
-  EdgeInsets get quickAdvancedPadding =>
-      EdgeInsets.symmetric(vertical: 8 * unit);
-  EdgeInsets get quickAdvancedRuleMargin =>
-      EdgeInsets.symmetric(horizontal: 22 * unit, vertical: 6 * unit);
-
-  /// Active pipeline micro-bar at the top of the Graphics tab.
-  EdgeInsets get quickPipelineMargin =>
-      EdgeInsets.fromLTRB(22 * unit, 0, 22 * unit, 10 * unit);
-  EdgeInsets get quickPipelinePadding =>
-      EdgeInsets.symmetric(horizontal: 14 * unit, vertical: 8 * unit);
-  double get quickPipelineGap => 8 * unit;
-  double get quickPipelineArrowSize => 18 * unit;
-
-  /// Spacing inside a graphics engine accordion header (title + role subtitle).
-  double get quickAccordionSubtitleGap => 2 * unit;
-  double get quickAccordionSummaryGap => 10 * unit;
+  double get quickPipelineArrowSize => 12 * _px;
 
   /// The game's consumption, under its profile header.
   EdgeInsets get usagePadding => EdgeInsets.only(top: 4 * unit);
   EdgeInsets get chipPadding =>
       EdgeInsets.symmetric(horizontal: 12 * unit, vertical: 2 * unit);
 
-  /// The collapsed brightness / volume / radios summary.
-  EdgeInsets get summaryPadding =>
-      EdgeInsets.fromLTRB(22 * unit, 0, 22 * unit, 8 * unit);
-  EdgeInsets get summaryPillPadding =>
-      EdgeInsets.symmetric(horizontal: 16 * unit, vertical: 8 * unit);
-  double get summaryIconSize => 20 * unit;
-  double get summaryGap => 20 * unit;
-
   // --- Guide panel ----------------------------------------------------------
 
-  /// Sleek left-docked Guide drawer width (~31–35 % of 16:9 / 16:10 screens).
-  double get guidePanelWidth => 600 * unit;
+  /// Left drawer: 38 % of [screenWidth], within the mock-up's bounds.
+  double guidePanelWidth(double screenWidth) =>
+      (screenWidth * .38).clamp(320 * _px, 440 * _px);
 
-  /// Tighter than a dialog: six rows and the header fit a 720-unit screen
-  /// (interface at 150 % on the Legion Go).
-  EdgeInsets get guideHeaderPadding =>
-      EdgeInsets.symmetric(horizontal: 28 * unit, vertical: 20 * unit);
-  EdgeInsets get guideBodyPadding =>
-      EdgeInsets.symmetric(horizontal: 28 * unit, vertical: 20 * unit);
+  EdgeInsets get guideHeaderPadding => EdgeInsets.all(16 * _px);
+  EdgeInsets get guideBodyPadding => EdgeInsets.all(16 * _px);
   EdgeInsets get guideFooterPadding =>
-      EdgeInsets.symmetric(horizontal: 28 * unit);
-  double get guideFooterHeight => 58 * unit;
-  double get guideHeaderGap => 18 * unit;
-  double get guideRowGap => 10 * unit;
-  double get guideDividerGap => 12 * unit;
-  EdgeInsets get guideRowPadding =>
-      EdgeInsets.symmetric(horizontal: 18 * unit, vertical: 14 * unit);
-  double get guideItemHeight => 72 * unit;
+      EdgeInsets.symmetric(horizontal: 22 * _px);
+  double get guideFooterHeight => 40 * _px;
+  double get guideHeaderGap => 14 * _px;
+  double get guideRowGap => 8 * _px;
 
-  /// Cover of the paused application in the header, and its icon fallback.
-  double get coverSize => 76 * unit;
-  double get coverIconSize => 46 * unit;
+  /// Around the rule between two groups of rows.
+  double get guideDividerGap => 12 * _px;
+
+  /// Cover of the paused application in the header.
+  double get coverSize => 56 * _px;
+  double get coverRadius => _radii.lg;
+  BorderRadius get coverCorners => _radii.borderLg;
 
   /// Translucent left drawer surface with crisp right hairline divider and
   /// soft elevation shadow.
   BoxDecoration get guideDrawer => BoxDecoration(
     color: colors.bgDrawer,
     border: Border(
-      right: BorderSide(
-        color: colors.borderHairline,
-        width: unit.clamp(1.0, 2.0),
-      ),
+      right: BorderSide(color: colors.borderHairline, width: _hairline),
     ),
     boxShadow: [
       BoxShadow(
@@ -239,38 +181,21 @@ class ModalStyle {
   );
 
   /// Subtle hairline border framing the paused cover thumbnail.
-  BoxDecoration get guideCoverFrame => BoxDecoration(
-    borderRadius: BorderRadius.circular(10 * unit),
-    border: Border.all(
-      color: colors.borderHairline,
-      width: unit.clamp(1.0, 2.0),
-    ),
-  );
-
-  /// Action row inside the Guide drawer: dark translucent card without an
-  /// interior box-shadow bleed (focus outline is painted cleanly outside by
-  /// [FocusFrame]).
-  BoxDecoration guideRow({required bool focused}) => BoxDecoration(
-    color: focused ? colors.cardHover : colors.cardIdle,
-    borderRadius: BorderRadius.circular(10 * unit),
-    border: focused
-        ? null
-        : Border.all(color: colors.borderSubtle, width: unit.clamp(1.0, 2.0)),
-  );
+  BoxDecoration get guideCoverFrame => _surfaces.surfaceOutline(coverCorners);
 
   // --- In-game status strip -------------------------------------------------
 
-  EdgeInsets get stripPadding =>
-      EdgeInsets.symmetric(horizontal: 28 * unit, vertical: 13 * unit);
-  double get stripGap => 20 * unit;
-  double get stripGlyphSize => 20 * unit;
+  double get stripHeight => 36 * _px;
+  EdgeInsets get stripPadding => EdgeInsets.symmetric(horizontal: 16 * _px);
+  double get stripGap => 10 * _px;
+  double get stripGlyphSize => 14 * _px;
+  double get stripBatterySize => 16 * _px;
 
-  /// Clock and battery figures: [base] at the strip's size.
-  TextStyle stripText(TextStyle base) => base.copyWith(fontSize: 20 * unit);
+  /// The clock: [base] at the strip's size.
+  TextStyle stripClock(TextStyle base) => base.copyWith(fontSize: 12 * _px);
 
   /// Rows of the "switch game" list, led by a cover.
-  double get coverRowHeight => 104 * unit;
-  double get coverRowSize => 76 * unit;
+  double get coverRowSize => 40 * _px;
 
   // --- Toast ----------------------------------------------------------------
 
@@ -292,23 +217,33 @@ class ModalStyle {
 
   // --- Quick menu tabs & performance monitor --------------------------------
 
-  double get quickRailWidth => 62 * unit;
-  double get quickRailButtonSize => 44 * unit;
-  double get quickRailIconSize => 22 * unit;
-  double get quickRailGap => 12 * unit;
-  EdgeInsets get quickRailPadding => EdgeInsets.symmetric(vertical: 14 * unit);
+  /// The drawer: 42 % of the screen, at most 500 px of the mock-up.
+  double quickDrawerWidth(double screenWidth) =>
+      (screenWidth * .42).clamp(0, 500 * _px);
+  EdgeInsets get quickContentPadding =>
+      EdgeInsets.symmetric(horizontal: 16 * _px, vertical: 14 * _px);
+
+  /// Between the header, the sections and the rules around them.
+  double get quickBlockGap => 14 * _px;
+  double get quickFooterHeight => 40 * _px;
+  EdgeInsets get quickFooterPadding =>
+      EdgeInsets.symmetric(horizontal: 18 * _px);
+  double get quickPipelineIconSize => 14 * _px;
+  double get quickPipelineItemGap => 6 * _px;
+  EdgeInsets get quickAccordionBodyPadding => EdgeInsets.all(10 * _px);
+  double get quickRailWidth => 52 * _px;
+  double get quickRailButtonSize => 40 * _px;
+  double get quickRailIconSize => 18 * _px;
+  double get quickRailGap => 10 * _px;
+  EdgeInsets get quickRailPadding => EdgeInsets.symmetric(vertical: 10 * _px);
   EdgeInsets get quickRailShoulderPadding =>
-      EdgeInsets.symmetric(horizontal: 8 * unit, vertical: 4 * unit);
-  EdgeInsets get quickTabsMargin =>
-      EdgeInsets.fromLTRB(22 * unit, 0, 22 * unit, 12 * unit);
-  double get quickTabHeight => 34 * unit;
-  EdgeInsets get perfCardPadding => EdgeInsets.all(16 * unit);
-  EdgeInsets get perfBodyPadding =>
-      EdgeInsets.fromLTRB(22 * unit, 0, 22 * unit, 12 * unit);
-  double get perfCardGap => 12 * unit;
-  double get perfLineGap => 8 * unit;
-  double get perfCoreBarHeight => 34 * unit;
-  double get perfCoreBarGap => 4 * unit;
+      EdgeInsets.symmetric(horizontal: 6 * _px, vertical: 2 * _px);
+  EdgeInsets get perfCardPadding => EdgeInsets.all(10 * _px);
+  double get perfLineGap => 6 * _px;
+  double get perfCoreBarHeight => 20 * _px;
+  double get perfCoreBarGap => 4 * _px;
+  double get perfCoreBarOpacity => .78;
+  double get perfTelemetryIconSize => 12 * _px;
 
   // --- Motion ---------------------------------------------------------------
 }

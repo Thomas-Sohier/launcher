@@ -17,8 +17,8 @@ class PowerConfirmDialog extends ConsumerWidget {
   const PowerConfirmDialog({super.key});
 
   static const _icons = <PowerConfirmChoice, IconData>{
-    PowerConfirmChoice.cancel: Icons.undo_rounded,
-    PowerConfirmChoice.confirm: Icons.power_settings_new_rounded,
+    PowerConfirmChoice.cancel: LucideIcons.rotateCcw,
+    PowerConfirmChoice.confirm: LucideIcons.power,
   };
 
   static const _cancelLabel = 'Cancel';
@@ -51,7 +51,7 @@ class PowerConfirmDialog extends ConsumerWidget {
             : 'The machine will restart. The launcher follows.',
       ),
       choices: PowerConfirmChoice.values,
-      iconOf: (choice) => _icons[choice] ?? Icons.circle_outlined,
+      iconOf: (choice) => _icons[choice] ?? LucideIcons.circle,
       // The confirm row names the action: "Yes, restart" beats a bare "Yes"
       // when the panel is read from the couch.
       labelOf: (choice) => strings.text(

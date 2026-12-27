@@ -56,11 +56,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('A is labelled Start on a tile with X and Y hints', (
+  testWidgets('A is labelled Play on a tile with X and Y hints', (
     tester,
   ) async {
     await pumpHome(tester);
-    expect(find.text('Démarrer'), findsOneWidget);
+    expect(find.text('Lancer'), findsOneWidget);
     expect(find.text('Reprendre'), findsNothing);
     expect(find.text('Options'), findsOneWidget);
     expect(find.text('Favori'), findsOneWidget);
@@ -97,7 +97,7 @@ void main() {
       ],
     );
     expect(tester.takeException(), isNull);
-    expect(find.text('Démarrer'), findsOneWidget);
+    expect(find.text('Lancer'), findsOneWidget);
     expect(find.text('Options'), findsOneWidget);
     expect(find.text('Favori'), findsOneWidget);
   });

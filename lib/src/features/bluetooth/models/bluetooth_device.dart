@@ -12,6 +12,7 @@ class BluetoothDevice {
     this.connected = false,
     this.trusted = false,
     this.isGamepad = false,
+    this.isAudio = false,
     this.batteryPercent,
   });
 
@@ -21,6 +22,9 @@ class BluetoothDevice {
   final bool connected;
   final bool trusted;
   final bool isGamepad;
+
+  /// Headphones, headset or speaker.
+  final bool isAudio;
   final int? batteryPercent;
 
   BluetoothDevice copyWith({
@@ -30,6 +34,7 @@ class BluetoothDevice {
     bool? connected,
     bool? trusted,
     bool? isGamepad,
+    bool? isAudio,
     Object? batteryPercent = _unset,
   }) {
     return BluetoothDevice(
@@ -39,6 +44,7 @@ class BluetoothDevice {
       connected: connected ?? this.connected,
       trusted: trusted ?? this.trusted,
       isGamepad: isGamepad ?? this.isGamepad,
+      isAudio: isAudio ?? this.isAudio,
       batteryPercent: identical(batteryPercent, _unset)
           ? this.batteryPercent
           : batteryPercent as int?,
@@ -55,6 +61,7 @@ class BluetoothDevice {
           other.connected == connected &&
           other.trusted == trusted &&
           other.isGamepad == isGamepad &&
+          other.isAudio == isAudio &&
           other.batteryPercent == batteryPercent;
 
   @override
@@ -65,6 +72,7 @@ class BluetoothDevice {
     connected,
     trusted,
     isGamepad,
+    isAudio,
     batteryPercent,
   );
 

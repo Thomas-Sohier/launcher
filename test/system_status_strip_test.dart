@@ -82,7 +82,7 @@ void main() {
     await pump(tester);
     expect(find.text('15:07'), findsOneWidget);
     expect(find.textContaining('%'), findsNothing);
-    expect(find.byIcon(Icons.sports_esports_rounded), findsNothing);
+    expect(find.byIcon(LucideIcons.gamepad2), findsNothing);
     now = DateTime(2026, 10, 22, 15, 8);
     await tester.pump(const Duration(seconds: 30));
     expect(find.text('15:08'), findsOneWidget);
@@ -100,7 +100,7 @@ void main() {
       ),
     );
     expect(find.text('64 % · 2 h 10'), findsOneWidget);
-    expect(find.byIcon(Icons.bolt), findsNothing);
+    expect(find.byIcon(LucideIcons.zap), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await pump(
       tester,
@@ -112,7 +112,7 @@ void main() {
       language: 'fr',
     );
     expect(find.text('30 % · 45 min'), findsOneWidget);
-    expect(find.byIcon(Icons.bolt), findsOneWidget);
+    expect(find.byIcon(LucideIcons.zap), findsOneWidget);
     expect(
       find.bySemanticsLabel('Batterie 30 %, En charge, pleine dans 45 min'),
       findsOneWidget,
@@ -139,7 +139,9 @@ void main() {
       ],
     );
     expect(tester.takeException(), isNull);
-    expect(find.byIcon(Icons.sports_esports_rounded), findsNWidgets(4));
+    // One gamepad for the four charges.
+    expect(find.byIcon(LucideIcons.gamepad2), findsOneWidget);
+    expect(find.text('50'), findsNWidgets(4));
     await tester.pumpWidget(const SizedBox());
   });
 }

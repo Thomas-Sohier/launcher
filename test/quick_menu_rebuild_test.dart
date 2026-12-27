@@ -97,7 +97,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Toggle'), findsOneWidget);
+    expect(find.text('Help'), findsNothing);
 
     final rebuilt = <String, int>{};
     debugOnRebuildDirtyWidget = (element, _) {
@@ -105,11 +105,12 @@ void main() {
       rebuilt[type] = (rebuilt[type] ?? 0) + 1;
     };
     addTearDown(() => debugOnRebuildDirtyWidget = null);
-    modal.show(const QuickMenuState(selected: QuickRow.performance));
+    // A row with a help bubble.
+    modal.show(const QuickMenuState(selected: QuickRow.tdp));
     await tester.pump();
     debugOnRebuildDirtyWidget = null;
 
-    expect(find.text('Toggle'), findsNothing);
+    expect(find.text('Help'), findsOneWidget);
     expect(rebuilt['QuickMenu'], isNull);
     expect(rebuilt['ModalPanel'], isNull);
     expect(rebuilt['QuickToggleTiles'], isNull);

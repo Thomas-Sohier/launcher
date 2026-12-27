@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
@@ -454,11 +455,19 @@ void main() {
     final nav = container.listen(settingsNavProvider, (_, _) {});
     addTearDown(nav.close);
     shell.openSettings();
-    // Library is the fifth category; "Game folders" is row 4.
-    await press([...List.filled(4, NavKey.down), NavKey.right]);
-    await press(List.filled(2, NavKey.down));
+    final folders = kSettingsSchema
+        .firstWhere((c) => c.title == 'Library')
+        .rows
+        .indexWhere((r) => r.label == 'Game folders');
+    while (nav.read().category.title != 'Library') {
+      await press([NavKey.down]);
+    }
+    await press([NavKey.right]);
+    while (nav.read().rowIndex != folders) {
+      await press([NavKey.down]);
+    }
     await press([NavKey.a]);
-    expect(nav.read().subPage, const GameFoldersSubPage(4));
+    expect(nav.read().subPage, GameFoldersSubPage(folders));
     expect(nav.read().rowIndex, 0);
 
     // Add a folder… → /home/kiosk → Games → Use this folder.
@@ -471,6 +480,20 @@ void main() {
     ]);
     expect(container.read(filePanelProvider), isNull);
     expect(nav.read().rowIndex, 1);
+
+    // The bin asks too, from the finger.
+    shell.touch(
+      const TouchItem(
+        TouchArea.settingsRow,
+        RemoveFolderTouch('/home/kiosk/Games'),
+      ),
+    );
+    expect(
+      container.read(modalProvider),
+      isA<RemoveConfirmState>().having((s) => s.id, 'id', '/home/kiosk/Games'),
+    );
+    await press([NavKey.b]);
+    expect(container.read(settingsProvider).sources.gameFolders, hasLength(1));
 
     // A on the folder asks first; cancel is the default.
     await press([NavKey.a]);
@@ -490,6 +513,6 @@ void main() {
     await press([NavKey.b]);
     expect(nav.read().subPage, isNull);
     expect(nav.read().onContent, isTrue);
-    expect(nav.read().rowIndex, 4);
+    expect(nav.read().rowIndex, folders);
   });
 }

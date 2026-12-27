@@ -16,17 +16,19 @@ import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 // --- Constantes statiques (aucun rebuild, 0 allocation mémoire) ---------------
 
 const Map<DockAction, IconData> _dockIcons = {
-  DockAction.library: Icons.apps_rounded,
-  DockAction.controllers: Icons.sports_esports_rounded,
-  DockAction.settings: Icons.settings_rounded,
-  DockAction.desktop: Icons.desktop_windows_rounded,
-  DockAction.power: Icons.power_settings_new_rounded,
+  DockAction.library: LucideIcons.layoutGrid,
+  DockAction.controllers: LucideIcons.gamepad2,
+  DockAction.settings: LucideIcons.settings,
+  DockAction.quickMenu: LucideIcons.slidersHorizontal,
+  DockAction.desktop: LucideIcons.monitor,
+  DockAction.power: LucideIcons.power,
 };
 
 const Map<DockAction, String> _dockLabels = {
   DockAction.library: 'Library',
   DockAction.controllers: 'Controllers',
   DockAction.settings: 'System Settings',
+  DockAction.quickMenu: 'Quick menu',
   DockAction.desktop: 'Desktop',
   DockAction.power: 'Power',
 };
@@ -55,7 +57,7 @@ class Dock extends StatelessWidget {
                 child: _DockButton(
                   index: i,
                   action: actions[i],
-                  icon: _dockIcons[actions[i]] ?? Icons.circle_outlined,
+                  icon: _dockIcons[actions[i]] ?? LucideIcons.circle,
                   label: strings.text(_dockLabels[actions[i]] ?? ''),
                   metrics: metrics,
                 ),
@@ -109,7 +111,6 @@ class _DockButton extends ConsumerWidget {
               child: FocusFrame(
                 active: isHighlighted,
                 circle: true,
-                lift: style.focus.dockLift,
                 child: DecoratedBox(
                   decoration: home.dockDisc,
                   child: Icon(

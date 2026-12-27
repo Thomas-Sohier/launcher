@@ -1,14 +1,15 @@
-// Clock and batteries at the top of the in-game side panels.
+// Clock, links and batteries at the top of the in-game side panels.
 //
 // Mount it under `LauncherScope` and `LauncherStyleScope.modal`. It takes the
-// width it is given; whatever is absent (no controller, no battery, unknown
-// remaining time) is simply not drawn.
+// width it is given; whatever is absent (no tunnel, no controller, no battery,
+// unknown remaining time) is simply not drawn.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
 import 'package:switch_launcher/src/features/battery/presentation/battery_indicators.dart';
+import 'package:switch_launcher/src/features/network/presentation/network_indicators.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
@@ -29,8 +30,10 @@ class SystemStatusStrip extends ConsumerWidget {
     final style = context.style;
     final modal = style.modal;
     final strings = context.launcher.strings;
-    final text = modal.stripText(style.home.status);
-    return Padding(
+    // Each optional item brings its own gap, on the left.
+    final gap = EdgeInsets.only(left: modal.stripGap);
+    return Container(
+      height: modal.stripHeight,
       padding: modal.stripPadding,
       child: Row(
         children: [
@@ -41,28 +44,35 @@ class SystemStatusStrip extends ConsumerWidget {
               return Semantics(
                 label: strings.labelled('Time', clock),
                 excludeSemantics: true,
-                child: Text(clock, style: text),
+                child: Text(clock, style: modal.stripClock(style.home.status)),
               );
             },
           ),
-          SizedBox(width: modal.stripGap),
           Expanded(
-            // A last resort: four controllers and a long remaining time fit
-            // at scale 1, a large system font would shrink rather than clip.
+            // A last resort: a large system font would shrink rather than clip.
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerRight,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  ActiveTunnel(
+                    size: modal.stripGlyphSize,
+                    showName: false,
+                    padding: gap,
+                  ),
+                  ActiveNetwork(size: modal.stripGlyphSize, padding: gap),
+                  ActiveBluetooth(size: modal.stripGlyphSize, padding: gap),
                   if (controllers.isNotEmpty)
-                    ControllerBatteriesRow(
-                      batteries: controllers,
-                      size: modal.stripGlyphSize,
+                    Padding(
+                      padding: gap,
+                      child: ControllerBatteriesRow(
+                        batteries: controllers,
+                        size: modal.stripGlyphSize,
+                      ),
                     ),
-                  if (controllers.isNotEmpty && battery != null)
-                    SizedBox(width: modal.stripGap),
-                  if (battery != null) _machine(context, battery),
+                  if (battery != null)
+                    Padding(padding: gap, child: _machine(context, battery)),
                 ],
               ),
             ),
@@ -85,8 +95,7 @@ class SystemStatusStrip extends ConsumerWidget {
         : strings.batteryTime(remaining);
     return OwnBatteryIndicator(
       status: battery,
-      size: style.modal.stripGlyphSize,
-      textStyle: style.modal.stripText(style.home.status),
+      size: style.modal.stripBatterySize,
       label: time == null ? percent : '$percent · $time',
       semanticsLabel: [
         '${strings.text('Battery')} $percent',

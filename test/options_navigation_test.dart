@@ -5,12 +5,15 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/input/navigation_input_region.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
+import 'package:switch_launcher/src/app/shell/shell_mode.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
+import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
+import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/app_instance.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
@@ -18,6 +21,7 @@ import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 import 'support/lifecycle_fakes.dart';
 
@@ -103,11 +107,17 @@ void main() {
     shell.navigate(NavKey.x);
     final opened = container.read(optionsMenuProvider);
     expect(opened?.node.id, 'local:one');
-    expect(opened?.selected, OptionsRow.configure);
+    expect(opened?.selected, OptionsRow.play);
     expect(opened?.canClose, isFalse);
 
-    shell.navigate(NavKey.down);
-    expect(container.read(optionsMenuProvider)?.selected, OptionsRow.details);
+    for (final row in [
+      OptionsRow.configure,
+      OptionsRow.favorite,
+      OptionsRow.details,
+    ]) {
+      shell.navigate(NavKey.down);
+      expect(container.read(optionsMenuProvider)?.selected, row);
+    }
 
     shell.navigate(NavKey.down);
     expect(container.read(optionsMenuProvider)?.selected, OptionsRow.remove);
@@ -130,8 +140,9 @@ void main() {
     final shell = container.read(shellControllerProvider.notifier);
 
     shell.navigate(NavKey.x);
-    shell.navigate(NavKey.down);
-    shell.navigate(NavKey.down);
+    for (var i = 0; i < 4; i++) {
+      shell.navigate(NavKey.down);
+    }
     expect(container.read(optionsMenuProvider)?.selected, OptionsRow.remove);
     shell.navigate(NavKey.a);
     await pumpEventQueue();
@@ -147,13 +158,71 @@ void main() {
     expect(ids, ['local:two']);
   });
 
+  test('Favourite pins the tile, then unpins it, and the menu stays', () async {
+    final (container, recorder, _) = await setUpShell();
+    final shell = container.read(shellControllerProvider.notifier);
+
+    shell.navigate(NavKey.x);
+    shell.navigate(NavKey.down);
+    shell.navigate(NavKey.down);
+    shell.navigate(NavKey.a);
+    await pumpEventQueue();
+    expect(container.read(favoriteEntryIdsProvider), {'local:one'});
+    expect(container.read(optionsMenuProvider), isNotNull);
+
+    shell.navigate(NavKey.a);
+    await pumpEventQueue();
+    expect(container.read(favoriteEntryIdsProvider), isEmpty);
+    expect(recorder.saved, hasLength(2));
+  });
+
+  test('Game profile opens the configuration of that very tile', () async {
+    final (container, _, _) = await setUpShell();
+    final shell = container.read(shellControllerProvider.notifier);
+
+    shell.navigate(NavKey.right);
+    shell.navigate(NavKey.x);
+    shell.navigate(NavKey.down);
+    shell.navigate(NavKey.a);
+    await pumpEventQueue();
+    expect(container.read(optionsMenuProvider), isNull);
+    expect(container.read(shellControllerProvider), ShellMode.gameConfig);
+    expect(container.read(gameConfigNavProvider).mode.game?.id, 'local:two');
+  });
+
+  test('Play resumes the retained session, as A on its tile', () async {
+    const session = CatalogApplicationAdapter(
+      namespace: 'local',
+      sourceId: 'two',
+      source: CatalogSource(kind: CatalogSourceKind.manual),
+      title: 'Two',
+      launchSpec: ApplicationLaunchSpec(executable: 'two'),
+    );
+    final controller = _RetainedController(session: session);
+    final (container, _, _) = await setUpShell(controller: controller);
+    final shell = container.read(shellControllerProvider.notifier);
+
+    shell.navigate(NavKey.x);
+    shell.navigate(NavKey.a);
+    expect(controller.resumeCalls, 1);
+    expect(container.read(optionsMenuProvider), isNull);
+
+    // Another application asks before closing it.
+    shell.navigate(NavKey.right);
+    shell.navigate(NavKey.x);
+    shell.navigate(NavKey.a);
+    expect(container.read(modalProvider), isA<SessionSwitchState>());
+  });
+
   test('the details panel is read-only and B returns to the rows', () async {
     final (container, _, _) = await setUpShell();
     final shell = container.read(shellControllerProvider.notifier);
 
     shell.navigate(NavKey.x);
-    shell.navigate(NavKey.down); // Informations
-    shell.navigate(NavKey.a); // Informations
+    for (var i = 0; i < 3; i++) {
+      shell.navigate(NavKey.down);
+    }
+    shell.navigate(NavKey.a); // Technical details
     expect(container.read(optionsMenuProvider)?.detailsVisible, isTrue);
     // The selection cannot move inside the panel.
     shell.navigate(NavKey.down);
@@ -182,7 +251,9 @@ void main() {
     expect(opened?.canClose, isTrue);
 
     // A now drives the modal: moving to Details opens details instead of resuming.
-    shell.navigate(NavKey.down); // Informations
+    for (var i = 0; i < 3; i++) {
+      shell.navigate(NavKey.down);
+    }
     shell.navigate(NavKey.a);
     expect(container.read(optionsMenuProvider)?.detailsVisible, isTrue);
     expect(controller.resumeCalls, 0);

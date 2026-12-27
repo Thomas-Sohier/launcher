@@ -4,6 +4,7 @@
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/input/game_config_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_actions.dart';
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
@@ -15,15 +16,18 @@ import 'package:switch_launcher/src/features/diagnostics/application/log_viewer_
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/connection_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_row_draft.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/models/wifi_band_state.dart';
 import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/providers/diagnostics_providers.dart';
+import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
 class SettingsInput extends ShellInput {
   SettingsInput(super.ref, this._routes)
@@ -44,7 +48,19 @@ class SettingsInput extends ShellInput {
     }
 
     if (nav.subPage is GameConfigSubPage) {
-      return _gameConfig.handle(key, onBack: notifier.closeSubPage);
+      return _gameConfig.handle(
+        key,
+        host: GameConfigHost(onBack: notifier.closeSubPage),
+      );
+    }
+    if (nav.onContent && nav.subPage == null && nav.category.embedsGameConfig) {
+      return _gameConfig.handle(
+        key,
+        host: GameConfigHost(
+          onBack: notifier.backToSidebar,
+          onSidebar: notifier.backToSidebar,
+        ),
+      );
     }
 
     if (nav.subPage is LogViewerSubPage) {
@@ -118,7 +134,7 @@ class SettingsInput extends ShellInput {
               case ActivityStatsSubPage():
                 sfx(SoundEffect.boundary);
               case ConnectionsSubPage(:final list):
-                _activateConnection(list, rowIndex);
+                _activateConnection(_connection(list, rowIndex));
               case WifiNetworkSubPage(:final ssid):
                 _activateWifiPage(ssid, rowIndex);
               case SubMenuSubPage():
@@ -135,6 +151,13 @@ class SettingsInput extends ShellInput {
           subPage: ConnectionsSubPage(:final list),
         )) {
           _openWifiPage(_connection(list, rowIndex));
+        } else if (nav.row?.slot case final slot?) {
+          _openWifiPage(ref.read(connectionsHubProvider)[slot]);
+        } else if (nav.cursor case ContentCursor(
+          subPage: null,
+        ) when nav.category.listsApplications) {
+          sfx(SoundEffect.section);
+          ref.read(applicationFilterProvider.notifier).next();
         }
       case NavKey.y:
         switch (nav.cursor) {
@@ -147,14 +170,24 @@ class SettingsInput extends ShellInput {
             :final rowIndex,
             subPage: ConnectionsSubPage(:final list),
           ):
-            _forgetConnection(list, rowIndex);
+            _forgetConnection(_connection(list, rowIndex));
           case ContentCursor(subPage: AddApplicationSubPage()):
             _browseApplication();
           case ContentCursor(subPage: HealthSubPage()):
             sfx(SoundEffect.select);
             run(ref.read(systemHealthProvider.notifier).refresh());
+          case ContentCursor(:final rowIndex, subPage: null)
+              when nav.category.listsApplications:
+            final entry = _application(rowIndex);
+            sfx(
+              entry != null && notifier.openApplicationProfile(entry.id)
+                  ? SoundEffect.select
+                  : SoundEffect.boundary,
+            );
           default:
-            break;
+            if (nav.row?.slot case final slot?) {
+              _forgetConnection(ref.read(connectionsHubProvider)[slot]);
+            }
         }
       case NavKey.b:
         sfx(SoundEffect.back);
@@ -215,6 +248,20 @@ class SettingsInput extends ShellInput {
   }
 
   void _activateRow(RowDef? row) {
+    if (row?.slot case final slot?) {
+      return _activateConnection(ref.read(connectionsHubProvider)[slot]);
+    }
+    // Dimmed with its reason: nothing to do here.
+    if (row?.unavailable?.call(ref.read(settingsViewProvider)) != null) {
+      return sfx(SoundEffect.boundary);
+    }
+    if (row?.machineEditor case final editor?) {
+      sfx(SoundEffect.select);
+      final position = editor.position(ref.read(settingsViewProvider));
+      _machineOrigin = position;
+      ref.read(settingsNavProvider.notifier).startEditing(position);
+      return;
+    }
     if (row != null && row.isSubMenu) {
       sfx(SoundEffect.select);
       ref.read(settingsNavProvider.notifier).openSubMenu();
@@ -246,8 +293,12 @@ class SettingsInput extends ShellInput {
         _routes.openControllers();
       case SettingsRowAction.openGameConfig:
         sfx(SoundEffect.select);
-        ref.read(gameConfigNavProvider.notifier).openGlobal();
+        ref.read(gameConfigNavProvider.notifier)
+          ..openGlobal()
+          ..enterContent();
         ref.read(settingsNavProvider.notifier).openGameConfig();
+      case SettingsRowAction.toggleAirplane when !_airplaneConfirmed():
+        break;
       case final action?:
         sfx(SoundEffect.select);
         // SettingsActions owns persistence and learning side effects.
@@ -255,6 +306,25 @@ class SettingsInput extends ShellInput {
       case null:
         sfx(SoundEffect.boundary);
     }
+  }
+
+  Duration? _airplaneAskedAt;
+  static const _airplaneConfirmWindow = Duration(seconds: 4);
+
+  /// Airplane mode cuts a Bluetooth controller off: turning it on takes a
+  /// second press, as in the quick menu.
+  bool _airplaneConfirmed() {
+    if (ref.read(connectivityProvider).airplane != false) return true;
+    final now = ref.read(monotonicClockProvider)();
+    final askedAt = _airplaneAskedAt;
+    if (askedAt != null && now - askedAt < _airplaneConfirmWindow) {
+      _airplaneAskedAt = null;
+      return true;
+    }
+    _airplaneAskedAt = now;
+    sfx(SoundEffect.move);
+    say('Press A again to enable Airplane mode (turns off Bluetooth)');
+    return false;
   }
 
   /// An installed application is added and the list stays, to add another; the
@@ -282,15 +352,15 @@ class SettingsInput extends ShellInput {
       ref.read(settingsNavProvider.notifier).openAddApplication();
       return;
     }
-    final entry = ref
-        .read(configProvider)
-        .value
-        ?.allEntries
-        .elementAtOrNull(index - 1);
-    if (entry != null) {
+    if (_application(index) case final entry?) {
       ref.read(settingsNavProvider.notifier).openApplication(entry.id);
     }
   }
+
+  /// The application on row [index] of the list; null on "Add…".
+  MenuEntry? _application(int index) => index == 0
+      ? null
+      : ref.read(configProvider).value?.allEntries.elementAtOrNull(index - 1);
 
   /// Row 0 adds a game folder, the others ask before forgetting theirs.
   void _activateFolderRow(int index) {
@@ -305,17 +375,14 @@ class SettingsInput extends ShellInput {
         .gameFolders
         .elementAtOrNull(index - 1);
     if (folder != null) {
-      modal.show(
-        RemoveConfirmState(RemoveTarget.gameFolder, folder, name: folder),
-      );
+      ref.read(settingsActionsProvider).askRemoveGameFolder(folder);
     }
   }
 
   ConnectionEntry? _connection(ConnectionList list, int index) =>
       ref.read(connectionEntriesProvider(list)).elementAtOrNull(index);
 
-  void _activateConnection(ConnectionList list, int index) {
-    final entry = _connection(list, index);
+  void _activateConnection(ConnectionEntry? entry) {
     if (entry == null || connectionActionLabel(entry) == null) {
       return sfx(SoundEffect.boundary);
     }
@@ -336,7 +403,7 @@ class SettingsInput extends ShellInput {
   void _activateWifiPage(String ssid, int index) {
     final page = ref.read(wifiPageProvider(ssid));
     final item = page?.items.elementAtOrNull(index);
-    if (page == null || page.actionLabel(item) == null) {
+    if (page == null || item == null || page.actionLabel(item) == null) {
       return sfx(SoundEffect.boundary);
     }
     final network = page.network;
@@ -344,12 +411,29 @@ class SettingsInput extends ShellInput {
     sfx(SoundEffect.select);
     final actions = ref.read(connectionActionsProvider);
     switch (item) {
+      case WifiPageItem.link:
+        run(actions.toggleWifi(network));
       case WifiPageItem.band:
         modal.show(WifiBandState.of(network));
       case WifiPageItem.stays:
         run(actions.toggleWifiStays(network));
-      default:
-        run(actions.toggleWifi(network));
+      case WifiPageItem.help:
+        ref.read(wifiHelpOpenProvider.notifier).toggle();
+      case WifiPageItem.autoConnect:
+        run(actions.toggleWifiAutoConnect(network));
+      case WifiPageItem.reconnect:
+        run(actions.reconnectWifi(network));
+      case WifiPageItem.forget:
+      case WifiPageItem.signal:
+      case WifiPageItem.frequency:
+      case WifiPageItem.speed:
+      case WifiPageItem.security:
+      case WifiPageItem.address:
+      case WifiPageItem.gateway:
+      case WifiPageItem.dns:
+      case WifiPageItem.accessPoint:
+      case WifiPageItem.hardwareAddress:
+        break;
     }
   }
 
@@ -364,8 +448,7 @@ class SettingsInput extends ShellInput {
   }
 
   /// Y asks before forgetting a saved network, device or tunnel.
-  void _forgetConnection(ConnectionList list, int index) {
-    final entry = _connection(list, index);
+  void _forgetConnection(ConnectionEntry? entry) {
     if (entry == null || !entry.canForget) return sfx(SoundEffect.boundary);
     _askForget(entry);
   }
@@ -415,7 +498,9 @@ class SettingsInput extends ShellInput {
             .read(settingsNavProvider.notifier)
             .startEditing(row.editor!.position(entry));
       case ApplicationRowKind.toggle:
-        run(actions.toggleApplicationFullscreen(id));
+        run(actions.toggleApplication(id, row.field));
+      case ApplicationRowKind.profile:
+        ref.read(settingsNavProvider.notifier).openApplicationProfile(id);
       case ApplicationRowKind.remove:
         modal.show(
           RemoveConfirmState(RemoveTarget.application, id, name: entry.title),
@@ -435,19 +520,39 @@ class SettingsInput extends ShellInput {
 
   /// A row holds the focus: ←/→ move the value by a step, L/R by a large one
   /// (numbers only), A saves it and B puts the saved value back.
+  /// Value of a level of the machine when its row was entered: B restores it.
+  int? _machineOrigin;
+
+  /// A level of the machine follows the arrows; other rows wait for A.
+  void _follow(RowDef? row, {int? position}) {
+    if (row?.machine == null || row!.look != RowLook.slider) return;
+    final next = position ?? ref.read(settingsNavProvider).editValue;
+    if (next != null) {
+      ref.read(settingsRowDraftProvider.notifier).put(row, next);
+    }
+  }
+
+  void _adjust(SettingsNavState nav, int direction, {bool large = false}) {
+    final moved = ref
+        .read(settingsNavProvider.notifier)
+        .adjust(direction, large: large);
+    cursor(moved: moved);
+    if (moved) _follow(nav.row);
+  }
+
   void _edit(NavKey key, SettingsNavState nav, int value) {
     final notifier = ref.read(settingsNavProvider.notifier);
     switch (key) {
       case NavKey.left:
-        cursor(moved: notifier.adjust(-1));
+        _adjust(nav, -1);
       case NavKey.right:
-        cursor(moved: notifier.adjust(1));
+        _adjust(nav, 1);
       case NavKey.l:
       case NavKey.minus:
-        cursor(moved: notifier.adjust(-1, large: true));
+        _adjust(nav, -1, large: true);
       case NavKey.r:
       case NavKey.plus:
-        cursor(moved: notifier.adjust(1, large: true));
+        _adjust(nav, 1, large: true);
       case NavKey.a:
         sfx(SoundEffect.select);
         notifier.stopEditing();
@@ -460,11 +565,19 @@ class SettingsInput extends ShellInput {
             actions.saveApplicationEdit(id, kApplicationRows[rowIndex], value),
           );
         } else if (nav.row case final row?) {
-          run(actions.saveEdit(row, value));
+          if (row.machine != null && row.look == RowLook.slider) {
+            // Already applied, or about to be.
+            run(ref.read(settingsRowDraftProvider.notifier).flush());
+          } else {
+            run(actions.saveEdit(row, value));
+          }
         }
       case NavKey.b:
         sfx(SoundEffect.back);
         notifier.stopEditing();
+        if (_machineOrigin case final origin? when origin != value) {
+          _follow(nav.row, position: origin);
+        }
       default:
         sfx(SoundEffect.boundary);
     }
@@ -532,11 +645,8 @@ class FileBrowserInput extends ShellInput {
         if (ref.read(settingsNavProvider).subPage is AddApplicationSubPage) {
           nav.closeSubPage();
         }
-        final state = ref.read(settingsNavProvider);
-        final entries = ref.read(configProvider).value?.allEntries ?? const [];
-        final at = entries.indexWhere((e) => e.id == manualEntryId(path));
-        if (state.subPage == null && state.category.listsApplications) {
-          nav.moveTo(at + 1);
+        if (ref.read(settingsNavProvider).category.listsApplications) {
+          nav.showApplication(manualEntryId(path));
         }
       case FolderPicker.applicationFile:
         await actions.replaceApplicationFile(panel.target!, path);

@@ -106,6 +106,11 @@ class _Wifi implements WifiPort {
   Future<void> setStays(String ssid, {required bool stays}) =>
       _do('stays $ssid $stays');
   @override
+  Future<void> setAutoConnect(String ssid, {required bool on}) =>
+      _do('auto $ssid $on');
+  @override
+  Future<void> reconnect(String ssid) => _do('reconnect $ssid');
+  @override
   Future<void> dispose() async {}
 }
 
@@ -116,7 +121,7 @@ class _WireGuard implements WireGuardPort {
 
   void _link(String id, ConnectionLink link) => live.value = WireGuardReady([
     for (final t in live.value.tunnels)
-      if (t.id == id) WireGuardTunnel(id: id, name: t.name, link: link) else t,
+      if (t.id == id) t.withLink(link) else t,
   ]);
 
   @override
@@ -208,6 +213,9 @@ class _Radios extends UnsupportedConnectivity {
   @override
   Future<void> setBluetooth({required bool on}) async =>
       live.value = live.value.copyWith(bluetooth: on);
+  @override
+  Future<void> setAirplaneMode({required bool on}) async =>
+      live.value = ConnectivityStatus(wifi: !on, bluetooth: !on);
 }
 
 class _Library extends LinuxGameLibrary {
@@ -279,7 +287,18 @@ class _Harness {
     await openSettings();
     container
         .read(settingsNavProvider.notifier)
-        .selectRow(nav.category.rows.indexWhere((r) => r.label == list.title));
+        .selectRow(
+          nav.category.rows.indexWhere(
+            (r) =>
+                r.action ==
+                switch (list) {
+                  ConnectionList.wifi => SettingsRowAction.openWifiNetworks,
+                  ConnectionList.bluetooth =>
+                    SettingsRowAction.openBluetoothDevices,
+                  ConnectionList.wireGuard => SettingsRowAction.openWireGuard,
+                },
+          ),
+        );
     container.listen(connectionCursorProvider(list), (_, _) {});
     await press([NavKey.a]);
     expect(nav.subPage, isA<ConnectionsSubPage>());
@@ -290,6 +309,14 @@ class _Harness {
       shell.navigate(key);
       await pumpEventQueue();
     }
+  }
+
+  /// Down the page until the row [label].
+  Future<void> goTo(String label) async {
+    for (var i = 0; i < 40 && nav.row?.label != label; i++) {
+      await press([NavKey.down]);
+    }
+    expect(nav.row?.label, label);
   }
 
   SettingsNavState get nav => container.read(settingsNavProvider);
@@ -348,6 +375,154 @@ void main() {
       expect(h.wireGuard.live.isFollowed, isFalse);
       expect(h.radios.live.isFollowed, isFalse);
     });
+  });
+
+  group('the page itself', () {
+    const used = WifiNetwork(
+      ssid: 'Home',
+      saved: true,
+      link: ConnectionLink.connected,
+    );
+    const work = WifiNetwork(ssid: 'Work', saved: true);
+
+    Future<void> open() async {
+      h.wifi.live.value = const WifiReady([used, work, _cafe]);
+      await h.openSettings();
+      h.container.listen(connectionsHubCursorProvider, (_, _) {});
+      await pumpEventQueue();
+      h.wifi.calls.clear();
+    }
+
+    ConnectionEntry? held() =>
+        h.container.read(connectionsHubProvider)[h.nav.row!.slot!];
+
+    test('A on the network in use opens its page, B comes back', () async {
+      await open();
+      await h.goTo('Network in use');
+      expect(h.hints, ['A Details', 'Y Forget', 'B Back']);
+      await h.press([NavKey.a]);
+      expect(h.nav.subPage, isA<WifiNetworkSubPage>());
+      expect(h.wifi.calls, isEmpty, reason: 'nothing is cut');
+      await h.press([NavKey.b]);
+      expect(h.nav.subPage, isNull);
+      expect(h.nav.row!.label, 'Network in use');
+    });
+
+    test('A connects to the framed network, X opens it, Y forgets', () async {
+      await open();
+      await h.goTo('Nearby network 0');
+      expect(h.hints, ['A Connect', 'X Details', 'Y Forget', 'B Back']);
+      await h.press([NavKey.a]);
+      expect(h.wifi.calls, ['connect Work null']);
+      await h.press([NavKey.y, NavKey.down, NavKey.a]);
+      expect(h.wifi.calls.last, 'forget Work');
+      await h.press([NavKey.x]);
+      expect(h.nav.subPage, isA<WifiNetworkSubPage>());
+      await h.press([NavKey.b, NavKey.down, NavKey.a]);
+      expect(h.wifi.calls.last, 'connect Cafe null');
+    });
+
+    test('the cursor follows its network, and skips empty places', () async {
+      await open();
+      await h.goTo('Nearby network 1');
+      expect((held()! as WifiEntry).network.ssid, 'Cafe');
+      h.wifi.live.value = const WifiReady([used, _cafe]);
+      await pumpEventQueue();
+      expect(h.nav.row!.label, 'Nearby network 0');
+      expect((held()! as WifiEntry).network.ssid, 'Cafe');
+      await h.press([NavKey.down]);
+      expect(h.nav.row!.label, 'WireGuard');
+      await h.press([NavKey.up]);
+      h.wifi.live.value = const WifiOff();
+      await pumpEventQueue();
+      expect(h.nav.row, isNotNull);
+      expect(h.nav.row!.slot, isNull);
+    });
+
+    test('Refresh searches', () async {
+      await open();
+      await h.goTo('Refresh');
+      await h.press([NavKey.a]);
+      expect(h.wifi.calls, ['scan']);
+    });
+
+    test('Bluetooth devices connect from here', () async {
+      h.bluetooth.live.value = const BluetoothReady(
+        scanning: false,
+        devices: [BluetoothDevice(address: 'AA', name: 'Pad', paired: true)],
+      );
+      await open();
+      await h.goTo('Bluetooth device 0');
+      await h.press([NavKey.a]);
+      expect(h.bluetooth.calls, ['connect AA']);
+    });
+
+    test('airplane mode asks for a second press, then a single one', () async {
+      await open();
+      await h.goTo('Airplane mode');
+      await h.press([NavKey.a]);
+      expect(h.radios.live.value.airplane, isFalse);
+      expect(h.toast, startsWith('Press A again to enable Airplane mode'));
+      await h.press([NavKey.a]);
+      expect(h.radios.live.value.airplane, isTrue);
+      await h.press([NavKey.a]);
+      expect(h.radios.live.value.airplane, isFalse);
+    });
+
+    test('airplane mode is greyed on a machine without it', () async {
+      h.radios.live.value = ConnectivityStatus.unavailable;
+      await open();
+      await h.goTo('Airplane mode');
+      await h.press([NavKey.a, NavKey.a]);
+      expect(h.radios.live.value, ConnectivityStatus.unavailable);
+      expect(h.nav.row!.unavailable!(h.view), 'Unavailable');
+    });
+
+    test('one tunnel gives way to the other', () async {
+      h.wireGuard.live.value = const WireGuardReady([
+        WireGuardTunnel(id: 'a', name: 'home', link: ConnectionLink.connected),
+        WireGuardTunnel(id: 'b', name: 'work'),
+      ]);
+      await open();
+      await h.goTo('WireGuard');
+      await h.press([NavKey.a, NavKey.right, NavKey.a]);
+      expect(h.wireGuard.calls, ['disconnect a', 'connect b']);
+      expect(h.toast, 'Connected to “work”');
+      await h.press([NavKey.a, NavKey.left, NavKey.b]);
+      expect(h.wireGuard.calls, hasLength(2), reason: 'cancelled');
+      await h.press([NavKey.a, NavKey.left, NavKey.left, NavKey.a]);
+      expect(h.wireGuard.calls.last, 'disconnect b');
+    });
+
+    test('no tunnel: the row says so and does nothing', () async {
+      await open();
+      await h.goTo('WireGuard');
+      expect(h.nav.row!.unavailable!(h.view), 'No tunnel set up');
+      await h.press([NavKey.a]);
+      expect(h.nav.editValue, isNull);
+    });
+  });
+
+  test('resetting the interface asks first, from the controller', () async {
+    h.shell.openSettings();
+    h.container.listen(settingsViewProvider, (_, _) {});
+    h.container
+        .read(settingsNavProvider.notifier)
+        .selectCategory(kSettingsSchema.indexWhere((c) => c.title == 'System'));
+    await h.press([NavKey.a]);
+    await h.goTo('Reset launcher settings');
+    await h.press([NavKey.a]);
+    expect(
+      h.container.read(modalProvider),
+      isA<RemoveConfirmState>().having(
+        (s) => s.target,
+        'target',
+        RemoveTarget.interfaceSettings,
+      ),
+    );
+    await h.press([NavKey.a]);
+    expect(h.container.read(modalProvider), isNull);
+    expect(h.toast, isNull, reason: 'cancel comes first');
   });
 
   group('Wi-Fi networks', () {
@@ -425,6 +600,13 @@ void main() {
       WifiPageItem? item() {
         final page = h.container.read(wifiPageProvider('Home'));
         return page?.items.elementAtOrNull(h.nav.rowIndex!);
+      }
+
+      Future<void> goTo(WifiPageItem wanted) async {
+        for (var i = 0; i < 20 && item() != wanted; i++) {
+          await h.press([NavKey.down]);
+        }
+        expect(item(), wanted);
       }
 
       Future<void> open() async {
@@ -510,7 +692,7 @@ void main() {
 
       test('forgetting it, once confirmed, goes back to the list', () async {
         await open();
-        await h.press([NavKey.down, NavKey.down, NavKey.down]);
+        await goTo(WifiPageItem.forget);
         await h.press([NavKey.a, NavKey.a]);
         expect(h.wifi.calls, ['scan'], reason: 'cancel comes first');
         await h.press([NavKey.a, NavKey.down, NavKey.a]);
@@ -534,8 +716,7 @@ void main() {
       test('the readings do nothing, and keep the cursor', () async {
         h.wifi.details.value = details;
         await open();
-        await h.press(List.filled(5, NavKey.down));
-        expect(item(), WifiPageItem.address);
+        await goTo(WifiPageItem.address);
         expect(h.hints, ['B Back']);
         await h.press([NavKey.a, NavKey.x, NavKey.y]);
         expect(h.wifi.calls, ['scan']);
@@ -548,7 +729,46 @@ void main() {
         expect(item(), WifiPageItem.address);
         h.wifi.details.value = const WifiDetails();
         await pumpEventQueue();
-        expect(item(), WifiPageItem.forget);
+        // Its row is gone: the nearest one.
+        expect(item(), isNotNull);
+      });
+
+      test('joined by itself or not, as its profile says', () async {
+        await open();
+        await goTo(WifiPageItem.autoConnect);
+        expect(h.hints, ['A Change', 'B Back']);
+        await h.press([NavKey.a]);
+        expect(h.wifi.calls.last, 'auto Home false');
+        h.wifi.live.value = const WifiReady([
+          WifiNetwork(ssid: 'Home', saved: true, autoConnect: false),
+        ]);
+        await pumpEventQueue();
+        await goTo(WifiPageItem.autoConnect);
+        await h.press([NavKey.a]);
+        expect(h.wifi.calls.last, 'auto Home true');
+      });
+
+      test('reassociates without cutting it, only when in use', () async {
+        await open();
+        await goTo(WifiPageItem.reconnect);
+        await h.press([NavKey.a]);
+        expect(h.wifi.calls, ['scan', 'reconnect Home']);
+        h.wifi.live.value = const WifiReady([_home]);
+        await pumpEventQueue();
+        expect(item(), WifiPageItem.reconnect);
+        await h.press([NavKey.a]);
+        expect(h.wifi.calls, ['scan', 'reconnect Home'], reason: 'greyed');
+      });
+
+      test('unfolds the explanation, folded again next time', () async {
+        await open();
+        await goTo(WifiPageItem.help);
+        expect(h.hints, ['A Show', 'B Back']);
+        await h.press([NavKey.a]);
+        expect(h.container.read(wifiHelpOpenProvider), isTrue);
+        expect(h.hints, ['A Hide', 'B Back']);
+        await h.press([NavKey.b, NavKey.a]);
+        expect(h.container.read(wifiHelpOpenProvider), isFalse);
       });
 
       test('no band to choose with an adapter of a single one', () {
@@ -560,6 +780,9 @@ void main() {
         expect(const WifiPage(one).items, [
           WifiPageItem.link,
           WifiPageItem.stays,
+          WifiPageItem.help,
+          WifiPageItem.autoConnect,
+          WifiPageItem.reconnect,
           WifiPageItem.forget,
         ]);
         // An imposed band can always be lifted.

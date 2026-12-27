@@ -4,6 +4,8 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_ui/launcher_ui.dart' show TouchArea, TouchItem;
+import 'package:switch_launcher/src/app/shell/input/quick_menu_input.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/domain/gamepad_target.dart';
@@ -31,6 +33,8 @@ import 'package:switch_launcher/src/features/quick_menu/application/quick_settin
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
+import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_port.dart';
+import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_provider.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
@@ -43,6 +47,7 @@ import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/level_osd_provider.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
+import 'package:switch_launcher/src/providers/system_toggles_providers.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/level_osd.dart';
@@ -258,6 +263,31 @@ class _EmptyDisplay extends _Display {
   Future<DisplayPerfState> read() async => const DisplayPerfState();
 }
 
+class _VrsDisplay extends _Display {
+  final vrsCalls = <VrsMode>[];
+  @override
+  Future<DisplayPerfState> read() async =>
+      const DisplayPerfState(vrs: VrsMode.off);
+  @override
+  Future<void> setVrs(VrsMode m) async => vrsCalls.add(m);
+}
+
+class _Toggles implements SystemTogglesPort {
+  final on = <SystemToggle>{};
+  final calls = <String>[];
+  bool fail = false;
+
+  @override
+  Future<SystemToggleState> read(SystemToggle toggle) async =>
+      ToggleReady(on: on.contains(toggle));
+  @override
+  Future<void> write(SystemToggle toggle, {required bool on}) async {
+    if (fail) throw SystemToggleException(toggle, 'refused');
+    calls.add('${toggle.name}:$on');
+    on ? this.on.add(toggle) : this.on.remove(toggle);
+  }
+}
+
 class _Overlay implements PerfOverlayPort {
   final calls = <String>[];
   @override
@@ -378,6 +408,7 @@ void main() {
     ControllerProfilePort? pad,
     bool autoHomePowerSave = true,
     Duration Function()? clock,
+    SystemTogglesPort? toggles,
   }) async {
     final input = ManualInputService();
     await input.start([]);
@@ -391,6 +422,8 @@ void main() {
         displayPerfPortProvider.overrideWithValue(display ?? _Display()),
         perfOverlayPortProvider.overrideWithValue(overlay ?? _Overlay()),
         quickDelayProvider.overrideWithValue((_) async {}),
+        if (toggles != null)
+          systemTogglesPortProvider.overrideWithValue(toggles),
         if (pad != null) controllerProfilePortProvider.overrideWithValue(pad),
         if (sounds != null) soundEffectsProvider.overrideWithValue(sounds),
         if (allEngines)
@@ -440,6 +473,8 @@ void main() {
   }
 
   // Performance tab: Y jumps to performance, then tdp, then fpsLimit.
+  // Controls tab: brightness, volume, audio output, then the radios.
+  const toRadios = [NavKey.down, NavKey.down, NavKey.down];
   const toFps = [NavKey.y, NavKey.down, NavKey.down];
 
   test('rows move, left/right call the port, up wraps', () async {
@@ -449,7 +484,7 @@ void main() {
     expect(c.read(quickMenuProvider), QuickRow.volume);
     expect(port.calls, ['b:0.55', 'v:0.35']);
     await press(shell, [NavKey.up, NavKey.up]);
-    expect(c.read(quickMenuProvider), QuickRow.volume);
+    expect(c.read(quickMenuProvider), QuickRow.touchpad);
   });
 
   test('Y jumps to the profile, L and R switch between tabs', () async {
@@ -477,62 +512,67 @@ void main() {
     expect(c.read(quickMenuProvider), QuickRow.performance);
   });
 
-  test('advanced rows are hidden closed in quickLines', () {
-    const settings = QuickSettings(
-      brightness: 0.5,
-      volume: 0.4,
-      profiles: ['low-power', 'balanced', 'performance'],
-      profile: 'balanced',
-      tdp: TdpRange(min: 4, max: 30, current: 15),
-    );
+  List<QuickItem> items(
+    QuickMenuTab tab,
+    QuickMachine machine, {
+    bool advancedOpen = false,
+  }) => [
+    for (final line in quickTabLines(
+      quickTabSections(
+        QuickMenuState(tab: tab, advancedOpen: advancedOpen),
+        machine,
+        subMenus: const {},
+      ),
+    ))
+      ...line,
+  ];
+
+  test('the extra rows are folded, and only there when they work', () {
     const machine = QuickMachine(
-      settings: settings,
-      perf: PerfMenuState(
-        display: DisplayPerfState(
-          fpsLimit: 0,
-          scalingFilter: ScalingFilter.linear,
-        ),
-        overlayAvailable: true,
+      settings: QuickSettings(
+        cpuCores: CpuCoresRange(min: 2, max: 16, current: 8),
       ),
     );
-    final closed = quickLines(machine, advancedOpen: false);
-    expect(closed.expand((line) => line), isNot(contains(QuickRow.tdp)));
-    expect(closed.last, [QuickRow.advanced]);
-
-    final open = quickLines(machine, advancedOpen: true);
-    expect(open.expand((line) => line), contains(QuickRow.tdp));
-    expect(open.expand((line) => line), contains(QuickRow.scalingFilter));
-
-    final perf = quickPerformanceLines(machine);
-    expect(perf, [
-      [QuickRow.performance],
-      [QuickRow.tdp],
-      [QuickRow.fpsLimit],
-    ]);
+    final closed = items(QuickMenuTab.performance, machine);
+    expect(closed.last, QuickRow.advanced);
+    expect(closed, isNot(contains(QuickRow.cpuCores)));
+    final open = items(QuickMenuTab.performance, machine, advancedOpen: true);
+    expect(open.last, QuickRow.cpuCores);
+    expect(open, isNot(contains(QuickRow.epp)));
+    expect(
+      items(QuickMenuTab.performance, const QuickMachine()),
+      isNot(contains(QuickRow.advanced)),
+    );
   });
 
-  test('hidden rows are absent, blocked rows stay with a reason', () {
-    const radios = ConnectivityStatus(wifi: true);
-    const settings = QuickSettings(volume: .4, profiles: ['balanced']);
-    const perf = PerfMenuState(overlayAvailable: true);
+  test('a row of the design stays, with the reason it does nothing', () {
     const machine = QuickMachine(
-      settings: settings,
-      perf: perf,
-      radios: radios,
+      settings: QuickSettings(volume: .4, profiles: ['balanced']),
+      perf: PerfMenuState(overlayAvailable: true),
+      radios: ConnectivityStatus(wifi: true),
     );
-    final lines = quickLines(machine, advancedOpen: true);
-    expect(lines, [
-      [QuickRow.volume],
-      [QuickRow.wifi, QuickRow.airplane],
-      [QuickRow.performance],
-      [QuickRow.overlay],
-    ]);
-    // Present, but unreadable for now.
-    for (final row in [QuickRow.performance, QuickRow.overlay]) {
-      expect(rowBlockedReason(row, settings, perf), isNotNull);
-      expect(machine.enabled(row), isFalse);
+    // Same rows as on a machine that can do nothing.
+    for (final tab in QuickMenuTab.values) {
+      expect(items(tab, machine), items(tab, const QuickMachine()));
     }
-    expect(quickLines(const QuickMachine(), advancedOpen: false), isEmpty);
+    expect(machine.enabled(QuickRow.volume), isTrue);
+    expect(machine.enabled(QuickRow.wifi), isTrue);
+    for (final row in [
+      QuickRow.brightness,
+      QuickRow.bluetooth,
+      QuickRow.nightLight,
+      QuickRow.microphone,
+      QuickRow.hdr,
+      QuickRow.vibrance,
+      QuickRow.refreshRate,
+      QuickRow.halfRateShading,
+      // Present, but unreadable for now.
+      QuickRow.performance,
+      QuickRow.overlay,
+    ]) {
+      expect(machine.blockedReason(row), isNotNull, reason: row.name);
+      expect(machine.enabled(row), isFalse, reason: row.name);
+    }
   });
 
   test('sharpness only exists with FSR or NIS', () {
@@ -582,7 +622,7 @@ void main() {
   test('the radio line: left/right move between tiles, A toggles', () async {
     final radios = _Radios();
     final (c, _, shell) = await setUp(radios: radios);
-    await press(shell, [NavKey.quickMenu, NavKey.down, NavKey.down]);
+    await press(shell, [NavKey.quickMenu, ...toRadios]);
     expect(c.read(quickMenuProvider), QuickRow.wifi);
     await press(shell, [NavKey.right, NavKey.a]);
     expect(c.read(quickMenuProvider), QuickRow.bluetooth);
@@ -591,7 +631,7 @@ void main() {
     expect(c.read(quickMenuProvider), QuickRow.airplane);
     expect(radios.calls, ['bt:false']);
     await press(shell, [NavKey.down]);
-    expect(c.read(quickMenuProvider), QuickRow.brightness);
+    expect(c.read(quickMenuProvider), QuickRow.wireGuard);
   });
 
   test('enabling airplane mode requires a second A within 4 s', () async {
@@ -600,8 +640,7 @@ void main() {
     final (c, _, shell) = await setUp(radios: radios, clock: () => now);
     await press(shell, [
       NavKey.quickMenu,
-      NavKey.down,
-      NavKey.down,
+      ...toRadios,
       NavKey.right,
       NavKey.right,
     ]);
@@ -627,8 +666,7 @@ void main() {
     final (c, _, shell) = await setUp(radios: radios, clock: () => now);
     await press(shell, [
       NavKey.quickMenu,
-      NavKey.down,
-      NavKey.down,
+      ...toRadios,
       NavKey.right,
       NavKey.right,
     ]);
@@ -649,8 +687,7 @@ void main() {
     final (c, _, shell) = await setUp(radios: radios);
     await press(shell, [
       NavKey.quickMenu,
-      NavKey.down,
-      NavKey.down,
+      ...toRadios,
       NavKey.right,
       NavKey.right,
       NavKey.a,
@@ -678,8 +715,7 @@ void main() {
       final (c, _, shell) = await setUp(radios: radios);
       await press(shell, [
         NavKey.quickMenu,
-        NavKey.down,
-        NavKey.down,
+        ...toRadios,
         NavKey.right,
         NavKey.right,
         NavKey.a,
@@ -778,9 +814,12 @@ void main() {
     await press(shell, [NavKey.quickMenu, NavKey.y, NavKey.right]);
     await press(shell, [NavKey.down, NavKey.right]); // tdp
     await press(shell, [NavKey.down, NavKey.right]); // fps
-    await press(shell, [NavKey.down, NavKey.right]); // gpu
+    await press(shell, [NavKey.down]); // refresh rate, unknown here
+    await press(shell, [NavKey.down, NavKey.a]); // manual gpu clock
     // Graphics tab: filter, sharpness, stats.
-    await press(shell, [NavKey.l, NavKey.right]); // filter (nearest -> fsr)
+    await press(shell, [NavKey.l]);
+    expect(c.read(quickMenuProvider), QuickRow.scalingFilter);
+    await press(shell, [NavKey.right]); // filter (nearest -> fsr)
     await press(shell, [NavKey.down, NavKey.right]); // sharpness
     await press(shell, [NavKey.down, NavKey.right]); // stats
     expect(overlay.calls, ['fps']);
@@ -804,7 +843,10 @@ void main() {
       addTearDown(ctrl.dispose);
       shell.navigate(NavKey.quickMenu);
       await pumpEventQueue();
-      shell.navigate(NavKey.y);
+      // On a game Y changes the profile: the tab is reached with L.
+      shell.navigate(NavKey.l);
+      expect(c.read(quickMenuProvider), QuickRow.scope);
+      shell.navigate(NavKey.down); // mode
       shell.navigate(NavKey.down); // TDP
       shell.navigate(NavKey.down); // FPS limit
       shell.navigate(NavKey.right);
@@ -939,7 +981,7 @@ void main() {
     expect((await c.read(perfProfilesProvider.future)).global.isEmpty, isTrue);
   });
 
-  test('manual TDP tweak on Home overrides home power-save', () async {
+  test('a TDP tweak on the home starts from what the player had', () async {
     final (c, port, shell) = await setUp(port: _Port(custom: true));
     await pumpEventQueue();
     final applier = c.read(perfProfileApplierProvider);
@@ -952,7 +994,8 @@ void main() {
     expect(c.read(quickMenuProvider), QuickRow.tdp);
     shell.navigate(NavKey.right);
     await pumpEventQueue();
-    expect(port.calls.last, 't:9');
+    // 15 W before the power-save lowered it to 8 W.
+    expect(port.calls.last, 't:16');
 
     // Le réglage fait à la main n'est pas repris en quittant l'accueil.
     port.calls.clear();
@@ -1090,6 +1133,7 @@ void main() {
             const QuickMenuState(
               tab: QuickMenuTab.performance,
               selected: QuickRow.cpuCores,
+              advancedOpen: true,
             ),
           );
       shell.navigate(NavKey.left);
@@ -1099,32 +1143,22 @@ void main() {
     },
   );
 
-  test('TDP is promoted directly under Performance in custom mode', () {
-    const customSettings = QuickSettings(
+  test('the TDP stays under the mode, whatever the mode', () {
+    const custom = QuickSettings(
       profiles: ['balanced', 'custom'],
       profile: 'custom',
       tdp: TdpRange(min: 5, max: 30, current: 18),
       gpuClock: GpuClockRange(min: 800, max: 2700, current: 1500, manual: true),
     );
-    final linesSimple = quickLines(
-      const QuickMachine(settings: customSettings),
-      advancedOpen: false,
-    );
-    expect(linesSimple, [
-      [QuickRow.performance],
-      [QuickRow.tdp],
-      [QuickRow.advanced],
-    ]);
-
-    final balancedSettings = customSettings.copyWith(profile: 'balanced');
-    final linesBalanced = quickLines(
-      QuickMachine(settings: balancedSettings),
-      advancedOpen: false,
-    );
-    expect(linesBalanced, [
-      [QuickRow.performance],
-      [QuickRow.advanced],
-    ]);
+    for (final settings in [custom, custom.copyWith(profile: 'balanced')]) {
+      expect(
+        items(
+          QuickMenuTab.performance,
+          QuickMachine(settings: settings),
+        ).take(3),
+        [QuickRow.scope, QuickRow.performance, QuickRow.tdp],
+      );
+    }
   });
 
   test('the gyro mode wraps around, saved and applied at once', () async {
@@ -1138,6 +1172,7 @@ void main() {
           const QuickMenuState(
             tab: QuickMenuTab.performance,
             selected: QuickRow.gyroMode,
+            advancedOpen: true,
           ),
         );
     for (final (key, mode) in [
@@ -1184,12 +1219,18 @@ void main() {
     await pumpEventQueue();
     expect(own(), global.copyWith(sensitivityPercent: 175, invertY: true));
 
+    // Y gives back one line at a time; the last one drops the own gyro.
+    shell.navigate(NavKey.y);
+    await pumpEventQueue();
+    expect(own(), global.copyWith(sensitivityPercent: 175));
+
+    nav.focusItem((i) => i is GameConfigGyroSensitivityItem);
     shell.navigate(NavKey.y);
     await pumpEventQueue();
     expect(own(), isNull);
   });
 
-  test('a graphics tab without rows acts on nothing', () async {
+  test('dimmed rows are walked but act on nothing', () async {
     final sounds = _Sounds();
     final (c, port, shell) = await setUp(
       sounds: sounds,
@@ -1198,36 +1239,158 @@ void main() {
     );
     shell.navigate(NavKey.quickMenu);
     await pumpEventQueue();
-    // A row of the performance tab that has a help bubble.
-    const start = QuickMenuState(
-      tab: QuickMenuTab.performance,
-      selected: QuickRow.tdp,
-    );
-    c.read(modalProvider.notifier).show(start);
-    shell.navigate(NavKey.l);
-    final empty = c.read(modalProvider);
+    await press(shell, [NavKey.r]);
+    expect(c.read(quickMenuStateProvider)!.tab, QuickMenuTab.graphics);
     port.calls.clear();
-
-    for (final key in [
-      NavKey.up,
-      NavKey.down,
-      NavKey.left,
-      NavKey.right,
-      NavKey.a,
-      NavKey.plus,
-      NavKey.minus,
-    ]) {
-      sounds.played.clear();
-      shell.navigate(key);
-      await pumpEventQueue();
-      expect(sounds.played, [SoundEffect.boundary], reason: key.name);
-      expect(c.read(modalProvider), empty, reason: key.name);
+    final seen = <QuickItem>[];
+    for (var i = 0; i < 6; i++) {
+      seen.add(c.read(quickMenuProvider)!);
+      for (final key in [NavKey.left, NavKey.right, NavKey.a]) {
+        sounds.played.clear();
+        await press(shell, [key]);
+        expect(sounds.played, [SoundEffect.boundary], reason: '${seen.last}');
+        expect(c.read(quickMenuProvider), seen.last);
+      }
+      await press(shell, [NavKey.down]);
     }
+    expect(seen.toSet(), {
+      QuickSectionToggle.optiscaler,
+      QuickSectionToggle.mako,
+      QuickRow.scalingFilter,
+      QuickRow.overlay,
+      QuickRow.hdr,
+      QuickRow.vibrance,
+    });
     expect(port.calls, isEmpty);
-
-    shell.navigate(NavKey.r);
-    expect(c.read(modalProvider), start);
+    expect(c.read(toastProvider), isNull);
   });
+
+  test('the scope puts a profile in force, and Y does the same', () async {
+    final ctrl = _Running();
+    final display = _Display();
+    final (c, _, shell) = await setUp(controller: ctrl, display: display);
+    addTearDown(ctrl.dispose);
+    await press(shell, [NavKey.quickMenu, NavKey.l]);
+    expect(c.read(perfMenuProvider).scope, PerfScope.game);
+    await press(shell, [NavKey.down, NavKey.down, NavKey.down, NavKey.right]);
+    expect(display.calls.last, 'fps:30');
+
+    // The default profile: the game's is set aside, not lost.
+    await press(shell, [NavKey.y]);
+    expect(c.read(perfMenuProvider).scope, PerfScope.defaults);
+    expect(c.read(perfMenuProvider).targetAppId, isNull);
+    expect(display.calls.last, 'fps:0');
+    var profiles = await c.read(perfProfilesProvider.future);
+    expect(profiles.apps['steam:1']?.enabled, isFalse);
+    expect(profiles.apps['steam:1']?.fpsLimit, 30);
+    // A setting now goes to the default profile.
+    await press(shell, [NavKey.down, NavKey.down, NavKey.right]);
+    profiles = await c.read(perfProfilesProvider.future);
+    expect(profiles.apps['steam:1']?.fpsLimit, 30);
+
+    await press(shell, [NavKey.y]);
+    profiles = await c.read(perfProfilesProvider.future);
+    expect(c.read(perfMenuProvider).scope, PerfScope.game);
+    expect(profiles.apps['steam:1']?.enabled, isTrue);
+    expect(display.calls.last, 'fps:30');
+  });
+
+  test('the refresh rate steps through the rates of the screen', () async {
+    final display = _Display(ScalingFilter.linear, 0, const [60, 144], 60);
+    final (c, _, shell) = await setUp(
+      display: display,
+      autoHomePowerSave: false,
+    );
+    await press(shell, [NavKey.quickMenu, ...toFps, NavKey.down]);
+    expect(c.read(quickMenuProvider), QuickRow.refreshRate);
+    await press(shell, [NavKey.right, NavKey.right, NavKey.left, NavKey.left]);
+    expect(display.refreshCalls, [144, 60, 0]);
+    final global = (await c.read(perfProfilesProvider.future)).global;
+    expect(global.refreshRate, 0);
+  });
+
+  test('half-rate shading is written and recorded', () async {
+    final display = _VrsDisplay();
+    final (c, _, shell) = await setUp(display: display);
+    await press(shell, [NavKey.quickMenu, NavKey.y]);
+    c
+        .read(modalProvider.notifier)
+        .show(
+          const QuickMenuState(
+            tab: QuickMenuTab.performance,
+            selected: QuickRow.halfRateShading,
+          ),
+        );
+    await press(shell, [NavKey.a]);
+    expect(display.vrsCalls, [VrsMode.x2]);
+    final global = (await c.read(perfProfilesProvider.future)).global;
+    expect(global.vrs, VrsMode.x2);
+  });
+
+  test('night light, microphone and HDR reach the system', () async {
+    final toggles = _Toggles();
+    final (c, _, shell) = await setUp(toggles: toggles);
+    await press(shell, [NavKey.quickMenu]);
+    void at(QuickMenuTab tab, QuickRow row) => c
+        .read(modalProvider.notifier)
+        .show(QuickMenuState(tab: tab, selected: row));
+    at(QuickMenuTab.controls, QuickRow.nightLight);
+    await press(shell, [NavKey.a]);
+    at(QuickMenuTab.controls, QuickRow.microphone);
+    await press(shell, [NavKey.a]);
+    at(QuickMenuTab.graphics, QuickRow.hdr);
+    await press(shell, [NavKey.a]);
+    expect(toggles.calls, ['nightMode:true', 'microphone:true', 'hdr:true']);
+
+    toggles.fail = true;
+    await press(shell, [NavKey.a]);
+    expect(c.read(toastProvider)?.severity, ToastSeverity.error);
+    expect(c.read(toastProvider)?.message, contains('refused'));
+    expect(c.read(systemTogglesProvider).hdr, const ToggleReady(on: true));
+  });
+
+  test('a sliding finger writes the level it stops on, once', () {
+    fakeAsync((async) {
+      late ProviderContainer c;
+      late _Port port;
+      late ShellController shell;
+      setUp().then((r) => (c, port, shell) = r);
+      async.flushMicrotasks();
+      shell.navigate(NavKey.quickMenu);
+      async.flushMicrotasks();
+      port.calls.clear();
+      void slide(double level) => shell.touch(
+        TouchItem(TouchArea.choice, QuickLevel(QuickRow.volume, level)),
+      );
+      slide(.5);
+      async.elapse(const Duration(milliseconds: 50));
+      slide(.6);
+      expect(c.read(quickSettingsProvider).volume, .6);
+      expect(c.read(quickMenuProvider), QuickRow.volume);
+      expect(port.calls, isEmpty);
+      slide(.73);
+      async.elapse(QuickMenuInput.slideSettle);
+      expect(port.calls.where((call) => call.startsWith('v:')), ['v:0.73']);
+    });
+  });
+
+  test(
+    'a touched segment is set directly, without the steps between',
+    () async {
+      final display = _Display();
+      final (c, _, shell) = await setUp(display: display);
+      await press(shell, [NavKey.quickMenu, NavKey.r]);
+      shell.touch(
+        const TouchItem(
+          TouchArea.choice,
+          QuickChoice(QuickRow.scalingFilter, ScalingFilter.nis),
+        ),
+      );
+      await pumpEventQueue();
+      expect(display.calls, ['filter:nis']);
+      expect(c.read(quickMenuProvider), QuickRow.scalingFilter);
+    },
+  );
 
   group('what each key does', () {
     // Keys absent from a column do nothing, not even a sound.
@@ -1239,8 +1402,12 @@ void main() {
     const graphics = QuickMenuState(
       tab: QuickMenuTab.graphics,
       selected: QuickSectionToggle.mako,
+      expandedGraphics: QuickSubMenu.mako,
     );
-    const performance = QuickMenuState(tab: QuickMenuTab.performance);
+    const performance = QuickMenuState(
+      tab: QuickMenuTab.performance,
+      selected: QuickRow.scope,
+    );
     final contexts = <String, (QuickMenuState, Map<NavKey, String>)>{
       'help bubble': (
         help,
@@ -1255,14 +1422,14 @@ void main() {
       'controls': (
         controls,
         {
-          NavKey.up: 'volume !move',
+          NavKey.up: 'touchpad !move',
           NavKey.down: 'volume !move',
           NavKey.left: '!move b:0.45',
           NavKey.right: '!move b:0.55',
           NavKey.x: boundary,
           NavKey.y: 'performance tab:performance !section',
           NavKey.l: 'performance tab:performance !section',
-          NavKey.r: 'section:mako tab:graphics !section',
+          NavKey.r: 'section:optiscaler tab:graphics !section',
           NavKey.plus: boundary,
           NavKey.minus: boundary,
           NavKey.b: close,
@@ -1272,7 +1439,7 @@ void main() {
       'graphics': (
         graphics,
         {
-          NavKey.up: 'overlay !move',
+          NavKey.up: 'section:optiscaler !move',
           NavKey.down: 'pin:mako !move',
           NavKey.left: 'engine !section',
           NavKey.right: boundary,
@@ -1291,7 +1458,7 @@ void main() {
         graphics.at(const QuickPin(makoLoad)),
         {
           NavKey.up: 'section:mako !move',
-          NavKey.down: 'pin:mako_output !move',
+          NavKey.down: 'scalingFilter !move',
           NavKey.left: '!move',
           NavKey.right: '!move',
           NavKey.a: '!move',
@@ -1310,8 +1477,8 @@ void main() {
             .at(QuickSectionToggle.graphicsExperts)
             .copyWith(expandedGraphics: QuickSubMenu.optiscaler),
         {
-          NavKey.up: 'pin:optiscaler_show_fps !move',
-          NavKey.down: 'scalingFilter !move',
+          NavKey.up: 'pin:optiscaler_ratio !move',
+          NavKey.down: 'section:mako !move',
           NavKey.left: boundary,
           NavKey.right: 'experts !section',
           NavKey.a: 'experts !section',
@@ -1328,15 +1495,15 @@ void main() {
       'performance': (
         performance,
         {
-          NavKey.up: 'fpsLimit !move',
+          NavKey.up: 'halfRateShading !move',
           NavKey.down: 'performance !move',
           NavKey.left: boundary,
           NavKey.right: boundary,
           NavKey.a: boundary,
           NavKey.x: boundary,
           NavKey.y: 'performance !move',
-          NavKey.l: 'section:mako tab:graphics !section',
-          NavKey.r: 'tab:controls !section',
+          NavKey.l: 'section:optiscaler tab:graphics !section',
+          NavKey.r: 'brightness tab:controls !section',
           NavKey.plus: boundary,
           NavKey.minus: boundary,
           NavKey.b: close,
@@ -1405,34 +1572,30 @@ void main() {
     // Single engine detected: auto-opens OptiScaler even with default expanded.
     final collapsed = quickGraphicsLines(const {QuickSubMenu.optiscaler});
     expect(collapsed.first, [QuickSectionToggle.optiscaler]);
-    expect(collapsed.last, [QuickSectionToggle.graphicsExperts]);
-    expect(collapsed.length, 6); // header + 4 essentials + experts toggle
+    expect(collapsed.last, [QuickSectionToggle.mako]); // not installed
+    expect(collapsed.length, 5); // header + 2 options + experts + header
 
     final expanded = quickGraphicsLines(const {
       QuickSubMenu.optiscaler,
     }, expertsOpen: true);
-    expect(expanded.length, 11); // header + 4 essentials + toggle + 5 experts
+    expect(expanded.length, 12); // 7 experts more
 
     // Both engines detected: only one accordion opens at a time.
     const both = {QuickSubMenu.mako, QuickSubMenu.optiscaler};
-    final makoOpen = quickGraphicsLines(both);
-    expect(makoOpen.first, [QuickSectionToggle.mako]);
-    expect(makoOpen.last, [QuickSectionToggle.optiscaler]);
-    expect(makoOpen.length, 6); // mako header + 4 mako options + opti header
+    final optiOpen = quickGraphicsLines(both);
+    expect(optiOpen.first, [QuickSectionToggle.optiscaler]);
+    expect(optiOpen.last, [QuickSectionToggle.mako]);
+    expect(optiOpen.length, 5);
 
-    final optiOpen = quickGraphicsLines(
-      both,
-      expanded: QuickSubMenu.optiscaler,
-    );
-    expect(optiOpen.first, [QuickSectionToggle.mako]);
-    expect(optiOpen[1], [QuickSectionToggle.optiscaler]);
-    expect(optiOpen.last, [QuickSectionToggle.graphicsExperts]);
-    expect(optiOpen.length, 7); // mako header + opti header + 4 + experts
+    final makoOpen = quickGraphicsLines(both, expanded: QuickSubMenu.mako);
+    expect(makoOpen.first, [QuickSectionToggle.optiscaler]);
+    expect(makoOpen[1], [QuickSectionToggle.mako]);
+    expect(makoOpen.length, 5); // two headers + 2 options + experts
 
     final allClosed = quickGraphicsLines(both, expanded: null);
     expect(allClosed, [
-      [QuickSectionToggle.mako],
       [QuickSectionToggle.optiscaler],
+      [QuickSectionToggle.mako],
     ]);
   });
 }

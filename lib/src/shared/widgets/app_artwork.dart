@@ -14,6 +14,7 @@ class AppArtwork extends StatelessWidget {
     this.width,
     this.height,
     this.borderRadius,
+    this.overlay,
     this.fit = BoxFit.cover,
   }) : filePath = null;
 
@@ -25,6 +26,7 @@ class AppArtwork extends StatelessWidget {
     this.width,
     this.height,
     this.borderRadius,
+    this.overlay,
     this.fit = BoxFit.cover,
   }) : artwork = null,
        filePath = path;
@@ -37,6 +39,9 @@ class AppArtwork extends StatelessWidget {
   final double? height;
   final BorderRadius? borderRadius;
   final Widget fallback;
+
+  /// Drawn over the picture, never over [fallback].
+  final Widget? overlay;
   final BoxFit fit;
 
   /// File path of a catalogue [artwork] URI; null without one.
@@ -60,6 +65,7 @@ class AppArtwork extends StatelessWidget {
     child: ArtworkImage(
       image: fileImage(_resolve(context)),
       fallback: fallback,
+      overlay: overlay,
       width: width,
       height: height,
       borderRadius: borderRadius,

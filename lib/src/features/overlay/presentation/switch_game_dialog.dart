@@ -35,11 +35,11 @@ class SwitchGameDialog extends ConsumerWidget {
     return ModalPanel(
       panelKey: const ValueKey('switch-game-dialog'),
       header: ModalHeader(
-        icon: Icons.swap_horiz_rounded,
+        icon: LucideIcons.arrowLeftRight,
         title: strings.text('Switch game'),
       ),
       body: [
-        SizedBox(height: modal.itemInset),
+        SizedBox(height: modal.dialogInset - modal.itemMargin.top),
         for (final (index, application) in candidates.indexed)
           Touchable(
             target: TouchItem(TouchArea.choice, index),
@@ -72,10 +72,9 @@ class _CandidateRow extends ConsumerWidget {
         title: application.title,
         artwork: application.artwork,
         size: modal.coverRowSize,
-        borderRadius: style.radii.borderSmall,
+        borderRadius: style.radii.borderMd,
       ),
       label: application.title,
-      height: modal.coverRowHeight,
       highlighted: highlighted,
     );
   }

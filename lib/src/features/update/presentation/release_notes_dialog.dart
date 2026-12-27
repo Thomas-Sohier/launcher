@@ -25,7 +25,7 @@ class ReleaseNotesDialog extends ConsumerWidget {
                 return ModalPanel(
                   panelKey: const ValueKey('release-notes-dialog'),
                   header: ModalHeader(
-                    icon: Icons.system_update_alt_rounded,
+                    icon: LucideIcons.hardDriveDownload,
                     title: strings.updateNotesTitle(update.version),
                   ),
                   body: [

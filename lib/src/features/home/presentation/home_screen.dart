@@ -5,14 +5,11 @@
 // Pure presentation — all input handling and lifecycle live in the shell
 // (main.dart) and AppController.
 
-import 'dart:math' as math;
-
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/home/models/home_layout.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
-import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/widgets/app_artwork.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -32,8 +29,8 @@ class HomeScreen extends StatelessWidget {
   final Widget Function(ResponsiveMetrics) dockBuilder;
   final Widget Function(ResponsiveMetrics) footerBuilder;
 
-  /// What fills the empty band between the row and the dock (the last launch),
-  /// drawn only when the screen leaves room for it.
+  /// The quiet line at the bottom of the stage (the last launch), drawn only
+  /// when the screen leaves room for it under the dock.
   final Widget Function(ResponsiveMetrics) bandBuilder;
 
   /// The status bar, built by a host that listens to the network and battery
@@ -60,61 +57,21 @@ class HomeScreen extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              _background(context.launcher),
+              Builder(builder: _background),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(height: metrics.safeInset * 0.5),
                   Padding(
                     padding: EdgeInsets.symmetric(
                       horizontal: metrics.safeInset,
                     ),
                     child: statusBuilder(metrics),
                   ),
-                  // The home stage centers the title band, tile row, optional
-                  // last-launch caption, and dock between the top bar and the
-                  // footer. An open folder is a grid instead: it fills the
-                  // centre band and hides the dock.
+                  // The home stage centres the title band, the row and the dock
+                  // between the top bar and the footer. An open folder is a
+                  // grid instead: it fills the stage and hides the dock.
                   if (folder == null)
-                    Expanded(
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final statusSize = context.style.home.statusSize;
-                          final rowHeight =
-                              metrics.titleBandHeight + metrics.tileHeight;
-                          final room =
-                              constraints.maxHeight -
-                              rowHeight -
-                              metrics.dockHeight;
-                          final showBand = room >= statusSize * 3;
-                          final dockGap = math.min(
-                            math.max(0.0, room),
-                            metrics.dockGap * 1.8,
-                          );
-                          return Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              SizedBox(
-                                height: rowHeight,
-                                child: tilesBuilder(metrics),
-                              ),
-                              if (showBand)
-                                Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: metrics.safeInset,
-                                    vertical: statusSize * 0.85,
-                                  ),
-                                  child: Center(child: bandBuilder(metrics)),
-                                )
-                              else if (dockGap > 0)
-                                SizedBox(height: dockGap),
-                              dockBuilder(metrics),
-                            ],
-                          );
-                        },
-                      ),
-                    )
+                    Expanded(child: _stage(context, metrics))
                   else
                     Expanded(child: tilesBuilder(metrics)),
                   footerBuilder(metrics),
@@ -127,8 +84,42 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _background(LauncherScope scope) {
-    final colors = scope.theme.colors;
+  Widget _stage(BuildContext context, ResponsiveMetrics metrics) =>
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final home = context.style.home;
+          final rowHeight = metrics.titleBandHeight + metrics.tileHeight;
+          final group = rowHeight + metrics.dockTopGap + metrics.dockHeight;
+          // Under the dock, once the stage is centred.
+          final below = (constraints.maxHeight - group) / 2;
+          return Stack(
+            children: [
+              Positioned.fill(
+                bottom: home.stageBottomPadding,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(height: rowHeight, child: tilesBuilder(metrics)),
+                    SizedBox(height: metrics.dockTopGap),
+                    dockBuilder(metrics),
+                  ],
+                ),
+              ),
+              if (below >= home.lastLaunchRoom)
+                Positioned(
+                  left: metrics.rowStart,
+                  right: metrics.rowStart,
+                  bottom: home.lastLaunchBottom,
+                  child: Center(child: bandBuilder(metrics)),
+                ),
+            ],
+          );
+        },
+      );
+
+  Widget _background(BuildContext context) {
+    final colors = context.style.colors;
     final bg = layout.background;
     final base = bg != null && bg.isNotEmpty
         ? AppArtwork.path(
@@ -141,16 +132,7 @@ class HomeScreen extends StatelessWidget {
       children: [
         base,
         IgnorePointer(
-          child: DecoratedBox(
-            decoration: ShapeDecoration(
-              shape: const RoundedRectangleBorder(),
-              gradient: RadialGradient(
-                center: Alignment.topCenter,
-                radius: 0.9,
-                colors: [colors.accentSoft, Colors.transparent],
-              ),
-            ),
-          ),
+          child: DecoratedBox(decoration: context.style.home.ambientWash),
         ),
       ],
     );

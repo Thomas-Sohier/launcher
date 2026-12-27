@@ -35,7 +35,7 @@ class HelpBubblePanel extends StatelessWidget {
         return ModalPanel(
           panelKey: const ValueKey('help-bubble'),
           header: ModalHeader(
-            icon: Icons.help_outline_rounded,
+            icon: LucideIcons.circleQuestionMark,
             title: strings.text(help.title),
           ),
           body: [

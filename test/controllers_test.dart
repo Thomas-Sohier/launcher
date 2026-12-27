@@ -13,6 +13,7 @@ import 'package:switch_launcher/src/features/controllers/application/legion_go_b
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_container.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
+import 'package:switch_launcher/src/features/settings/presentation/settings_preview.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -67,7 +68,7 @@ class _FakeBluetoothPort implements BluetoothPort {
 }
 
 void main() {
-  test('buildControllersItems deduplicates matched connected BT devices', () {
+  test('a connected Bluetooth controller is in both lists', () {
     const inputPad = InputDeviceInfo(
       eventPath: '/dev/input/event12',
       name: 'Xbox Wireless Controller',
@@ -98,6 +99,7 @@ void main() {
     expect(items, [
       const ConnectedControllerItem(inputPad, bluetooth: btConnected),
       const BluetoothActionItem(),
+      const BluetoothDeviceItem(btConnected),
       const BluetoothDeviceItem(btPaired),
     ]);
   });
@@ -165,6 +167,7 @@ void main() {
     'the cursor stays on its device when the list is sorted again',
     () async {
       final input = ManualInputService();
+      await input.start([]);
       const near = BluetoothDevice(
         address: 'AA',
         name: 'Near',
@@ -206,6 +209,16 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(nav.currentItem(), const BluetoothDeviceItem(near));
 
+      // Connected: it joins the controllers, the cursor stays on its card.
+      final connected = near.copyWith(paired: true, connected: true);
+      input.setDevices(const [
+        InputDeviceInfo(eventPath: 'manual:a', name: 'Near', isGamepad: true),
+      ]);
+      bt.emit(BluetoothReady(devices: [connected, paired], scanning: true));
+      await Future<void>.delayed(Duration.zero);
+      expect(nav.currentItem(), BluetoothDeviceItem(connected));
+      input.setDevices(const []);
+
       // Gone: the cursor keeps its place, on what is left.
       bt.emit(BluetoothReady(devices: [paired], scanning: true));
       await Future<void>.delayed(Duration.zero);
@@ -223,6 +236,7 @@ void main() {
           strings: const AppStrings('en'),
           assetsRoot: '',
           child: const ControllersPage(
+            fixedStatus: SettingsBarStatus(),
             devices: [
               InputDeviceInfo(
                 eventPath: 'manual:pad',
@@ -251,6 +265,7 @@ void main() {
           strings: const AppStrings('en'),
           assetsRoot: '',
           child: ControllersPage(
+            fixedStatus: const SettingsBarStatus(),
             devices: const [],
             bluetoothState: const BluetoothPoweredOff(),
             onSelect: (_) {},
@@ -396,6 +411,7 @@ void main() {
             strings: const AppStrings('en'),
             assetsRoot: '',
             child: const ControllersPage(
+              fixedStatus: SettingsBarStatus(),
               devices: [builtin],
               unmatchedBatteries: [leftJoyCon, rightJoyCon],
             ),
@@ -404,16 +420,11 @@ void main() {
       );
 
       expect(find.text('Legion Go'), findsOneWidget);
-      expect(find.text('Emulating: DualSense'), findsOneWidget);
-      expect(find.text('Built-in'), findsOneWidget);
-      expect(
-        find.text('$legionGoLeftControllerName · Attached'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('$legionGoRightControllerName · Wireless'),
-        findsOneWidget,
-      );
+      // The controller the games see, beside how this one is connected.
+      expect(find.text('DualSense'), findsOneWidget);
+      expect(find.text('Built-in controller'), findsOneWidget);
+      expect(find.text('Left controller'), findsOneWidget);
+      expect(find.text('Right controller · Wireless'), findsOneWidget);
       // Must not be duplicated as standalone unmatched cards.
       expect(find.text(legionGoLeftControllerName), findsNothing);
       expect(find.text(legionGoRightControllerName), findsNothing);

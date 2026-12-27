@@ -4,11 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/features/catalog/application/installed_applications.dart';
 import 'package:switch_launcher/src/features/diagnostics/presentation/health_page.dart';
 import 'package:switch_launcher/src/features/diagnostics/presentation/log_viewer_page.dart';
+import 'package:switch_launcher/src/features/game_config/application/game_config_hints.dart';
+import 'package:switch_launcher/src/features/game_config/presentation/game_config_view.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
-import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/games/presentation/file_panel_view.dart';
 import 'package:switch_launcher/src/features/profile/presentation/activity_stats_page.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_hints.dart';
@@ -16,30 +16,21 @@ import 'package:switch_launcher/src/features/settings/application/settings_provi
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/presentation/application_page.dart';
 import 'package:switch_launcher/src/features/settings/presentation/connection_pages.dart';
+import 'package:switch_launcher/src/features/settings/presentation/connections_hub_section.dart';
 import 'package:switch_launcher/src/features/settings/presentation/controllers_hub_section.dart';
-import 'package:switch_launcher/src/features/settings/presentation/game_config_view.dart';
 import 'package:switch_launcher/src/features/settings/presentation/library_hub_section.dart';
 import 'package:switch_launcher/src/features/settings/presentation/library_pages.dart';
-import 'package:switch_launcher/src/features/settings/presentation/power_display_hub_section.dart';
-import 'package:switch_launcher/src/features/settings/presentation/settings_row_tile.dart';
+import 'package:switch_launcher/src/features/settings/presentation/settings_frame.dart';
+import 'package:switch_launcher/src/features/settings/presentation/settings_preview.dart';
+import 'package:switch_launcher/src/features/settings/presentation/settings_rows.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_sections.dart';
 import 'package:switch_launcher/src/features/settings/presentation/system_hub_section.dart';
 import 'package:switch_launcher/src/features/settings/presentation/wifi_network_page.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
-import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/providers/update_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
-/// The page frozen in one state, for previews.
-typedef SettingsPreview = ({
-  SettingsNavState nav,
-  SettingsView view,
-  Settings settings,
-  FilePanel? browser,
-  List<ConnectionEntry>? connections,
-  WifiPage? wifiPage,
-  List<InstalledApplication>? installed,
-});
+export 'package:switch_launcher/src/features/settings/presentation/settings_preview.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, this.preview});
@@ -55,16 +46,15 @@ class SettingsPage extends StatelessWidget {
         final style = context.style;
         return LayoutBuilder(
           builder: (context, constraints) {
-            final sidebarWidth = SettingsStyle.sidebarWidthFor(
-              constraints.maxWidth,
-            );
+            final sidebarWidth = style.settings.sidebarWidth;
             return ColoredBox(
               color: style.colors.background,
               child: SafeArea(
                 child: Column(
                   children: [
-                    _SettingsTopBar(
+                    SettingsTopBar(
                       title: context.launcher.strings.text('System Settings'),
+                      fixedStatus: preview?.status,
                     ),
                     Expanded(
                       // Stretched: the content pane fills the height and its
@@ -84,7 +74,10 @@ class SettingsPage extends StatelessWidget {
                             color: style.colors.divider,
                           ),
                           Expanded(
-                            child: _SettingsContentHost(preview: preview),
+                            child: ColoredBox(
+                              color: style.settings.detailPane,
+                              child: _SettingsContentHost(preview: preview),
+                            ),
                           ),
                         ],
                       ),
@@ -151,7 +144,9 @@ class _SettingsContentHost extends ConsumerWidget {
               ApplicationSubPage() => ApplicationPage(
                 key: ValueKey(entry!.id),
                 fixedNav: fixed,
+                fixedPlayTimes: preview?.playTimes,
                 entry: entry,
+                settings: settings,
               ),
               AddApplicationSubPage() => AddApplicationList(
                 fixedNav: fixed,
@@ -159,6 +154,7 @@ class _SettingsContentHost extends ConsumerWidget {
               ),
               GameFoldersSubPage() => GameFoldersList(
                 fixedNav: fixed,
+                fixedSummary: preview?.library,
                 folders: settings.sources.gameFolders,
               ),
               ConnectionsSubPage(:final list) => ConnectionsList(
@@ -171,34 +167,9 @@ class _SettingsContentHost extends ConsumerWidget {
                 fixedPage: preview?.wifiPage,
                 ssid: ssid,
               ),
-              GameConfigSubPage() => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.only(
-                      left: context.style.settings.contentPadding.left,
-                      right: context.style.settings.contentPadding.right,
-                      top: context.style.settings.contentPadding.top,
-                    ),
-                    child: ConsoleCategoryHeading(
-                      icon: kSettingsSchema[category].icon,
-                      title: context.launcher.strings.text(
-                        kSettingsSchema[category].title,
-                      ),
-                      subtitle: settingsCategorySubtitle(
-                        kSettingsSchema[category].title,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: GameConfigView(
-                      games: [
-                        for (final app in structure.applications)
-                          GameConfigScopeEntry(id: app.id, label: app.title),
-                      ],
-                    ),
-                  ),
-                ],
+              GameConfigSubPage() => _GameConfigPane(
+                category: kSettingsSchema.firstWhere((c) => c.embedsGameConfig),
+                fixedNav: fixed,
               ),
               ActivityStatsSubPage() => ActivityStatsPage(
                 parentTitle: context.launcher.strings.text(
@@ -229,41 +200,18 @@ class _SettingsContentHost extends ConsumerWidget {
                 structure: structure,
                 settings: settings,
               ),
-              null when kSettingsSchema[category].embedsGameConfig => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.only(
-                      left: context.style.settings.contentPadding.left,
-                      right: context.style.settings.contentPadding.right,
-                      top: context.style.settings.contentPadding.top,
-                    ),
-                    child: ConsoleCategoryHeading(
-                      icon: kSettingsSchema[category].icon,
-                      title: context.launcher.strings.text(
-                        kSettingsSchema[category].title,
-                      ),
-                      subtitle: settingsCategorySubtitle(
-                        kSettingsSchema[category].title,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: GameConfigView(
-                      games: [
-                        for (final app in structure.applications)
-                          GameConfigScopeEntry(id: app.id, label: app.title),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+              null when kSettingsSchema[category].embedsGameConfig =>
+                _GameConfigPane(
+                  category: kSettingsSchema[category],
+                  fixedNav: fixed,
+                ),
               null when kSettingsSchema[category].listsApplications =>
                 ApplicationsList(
                   fixedNav: fixed,
                   category: kSettingsSchema[category],
                   applications: structure.applications,
-                  favoriteEntries: settings.home.favoriteEntries,
+                  home: settings.home,
+                  fixedPlayTimes: preview?.playTimes,
                 ),
               null => _SettingsContentPane(
                 preview: preview,
@@ -281,6 +229,27 @@ class _SettingsContentHost extends ConsumerWidget {
   }
 }
 
+class _GameConfigPane extends ConsumerWidget {
+  const _GameConfigPane({required this.category, required this.fixedNav});
+
+  final CatDef category;
+
+  /// Navigation frozen for previews; null follows [settingsNavProvider].
+  final SettingsNavState? fixedNav;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => GameConfigEmbeddedView(
+    active:
+        fixedNav?.onContent ??
+        ref.watch(settingsNavProvider.select((n) => n.onContent)),
+    heading: ConsoleCategoryHeading(
+      icon: category.icon,
+      title: context.launcher.strings.text(category.label),
+      subtitle: settingsCategorySubtitle(category.title),
+    ),
+  );
+}
+
 class _SettingsHintHost extends ConsumerWidget {
   const _SettingsHintHost({required this.preview});
 
@@ -288,27 +257,31 @@ class _SettingsHintHost extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // A preview has no ProviderScope, and most often no sub-page either.
-    final subPage = preview != null
-        ? preview!.nav.subPage
-        : ref.watch(settingsNavProvider.select((n) => n.subPage));
-    if (subPage is GameConfigSubPage) return const SizedBox.shrink();
-    return _SettingsHintBar(
+    return SettingsFooterBar(
       hints: switch (preview) {
-        final preview? => settingsHints(
+        final preview? when !onGameConfig(preview.nav) => settingsHints(
           preview.nav,
           preview.view.structure,
           preview.settings,
           context.launcher.strings,
-          connection: preview.connections?.elementAtOrNull(
-            preview.nav.rowIndex ?? 0,
-          ),
+          connection: switch (preview.nav.row?.slot) {
+            final slot? => ConnectionsHub.of(
+              preview.view.wifi,
+              preview.view.bluetooth,
+            )[slot],
+            null => preview.connections?.elementAtOrNull(
+              preview.nav.rowIndex ?? 0,
+            ),
+          },
           wifiPage: preview.wifiPage,
           installed: preview.installed?.elementAtOrNull(
             preview.nav.rowIndex ?? 0,
           ),
+          unavailable: preview.nav.row?.unavailable?.call(preview.view) != null,
         ),
         null => ref.watch(settingsHintsProvider),
+        // Its cursor lives in its own providers, even in a preview.
+        _ => ref.watch(gameConfigHintsProvider),
       },
     );
   }
@@ -450,7 +423,7 @@ class _SidebarCategory extends ConsumerWidget {
     return Touchable(
       target: TouchItem(TouchArea.settingsCategory, index),
       child: SidebarItem(
-        title: context.launcher.strings.text(category.title),
+        title: context.launcher.strings.text(category.label),
         icon: category.icon,
         isCurrent: current,
         dimmed: dimmed,
@@ -593,339 +566,59 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
     final parentRow = _parentRow;
     final rows = _rows;
     final strings = context.launcher.strings;
-    final selectable = selectableRowIndexesIn(
-      rows,
-      widget.settings,
-      widget.structure.capabilities,
-      browsable: _browsable,
-    );
     if (_rowKeys.length != rows.length) {
       _rowKeys = List.generate(rows.length, (_) => GlobalKey());
     }
     final storageKey = parentRow == null
         ? 'settings-category-${widget.categoryIndex}'
         : 'settings-submenu-${widget.categoryIndex}-${widget.parentRowIndex}';
-    return Scrollbar(
+    return LauncherScrollbar(
       controller: _scrollController,
       child: SingleChildScrollView(
         // Where the category or sub-menu was scrolled to survives navigation.
         key: PageStorageKey(storageKey),
         controller: _scrollController,
         padding: context.style.settings.contentPadding,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ConsoleCategoryHeading(
-              icon: cat.icon,
-              parent: parentRow == null ? null : strings.text(cat.title),
-              title: strings.text(parentRow?.label ?? cat.title),
-              subtitle: parentRow == null
-                  ? settingsCategorySubtitle(cat.title)
-                  : null,
+        child: SettingsRowsScope(
+          rows: rows,
+          rowKeys: _rowKeys,
+          structure: widget.structure,
+          settings: widget.settings,
+          preview: widget.preview,
+          child: SettingsColumn(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ConsoleCategoryHeading(
+                  icon: cat.icon,
+                  parent: parentRow == null ? null : strings.text(cat.label),
+                  title: strings.text(parentRow?.label ?? cat.label),
+                  subtitle: parentRow == null
+                      ? settingsCategorySubtitle(cat.title)
+                      : null,
+                ),
+                if (parentRow == null && cat.title == 'Connections')
+                  const ConnectionsHubSection()
+                else if (parentRow == null && cat.title == 'Library')
+                  const LibraryHubSection()
+                else if (parentRow == null && cat.title == 'Controllers')
+                  const ControllersHubSection()
+                else if (parentRow == null && cat.title == 'System')
+                  const SystemHubSection()
+                else if (parentRow != null &&
+                    cat.title == 'System' &&
+                    parentRow.label == 'System information')
+                  const SystemInfoSubMenuSection()
+                else if (parentRow == null && cat.title == 'Profile')
+                  const ProfileSection()
+                else
+                  const SettingsRows(),
+              ],
             ),
-            if (parentRow == null && cat.title == 'Connections')
-              ConnectionsHubSection(
-                fixedView: widget.preview?.view,
-                fixedSelectedRow: widget.preview?.nav.rowIndex,
-              )
-            else if (parentRow == null && cat.title == 'Library')
-              LibraryHubSection(
-                settings: widget.settings,
-                rows: rows,
-                rowKeys: _rowKeys,
-                fixedView: widget.preview?.view,
-                fixedSelectedRow: widget.preview?.nav.rowIndex,
-              )
-            else if (parentRow == null && cat.title == 'Controllers')
-              ControllersHubSection(
-                settings: widget.settings,
-                rows: rows,
-                rowKeys: _rowKeys,
-                capabilities: widget.structure.capabilities,
-                fixedView: widget.preview?.view,
-                fixedSelectedRow: widget.preview?.nav.rowIndex,
-                fixedEditValue: widget.preview?.nav.editValue,
-              )
-            else if (parentRow == null && cat.title == 'Power & display')
-              PowerDisplayHubSection(
-                settings: widget.settings,
-                rows: rows,
-                rowKeys: _rowKeys,
-                fixedView: widget.preview?.view,
-                fixedSelectedRow: widget.preview?.nav.rowIndex,
-                fixedEditValue: widget.preview?.nav.editValue,
-              )
-            else if (parentRow == null && cat.title == 'System')
-              SystemHubSection(
-                settings: widget.settings,
-                rows: rows,
-                rowKeys: _rowKeys,
-                fixedView: widget.preview?.view,
-                fixedSelectedRow: widget.preview?.nav.rowIndex,
-                fixedEditValue: widget.preview?.nav.editValue,
-              )
-            else if (parentRow != null &&
-                cat.title == 'System' &&
-                parentRow.label == 'System information')
-              SystemInfoSubMenuSection(
-                settings: widget.settings,
-                rows: rows,
-                rowKeys: _rowKeys,
-                fixedView: widget.preview?.view,
-                fixedSelectedRow: widget.preview?.nav.rowIndex,
-              )
-            else ...[
-              if (parentRow == null && cat.title == 'Profile')
-                ProfileHeaderCard(
-                  userName: widget.settings.user.name,
-                  activityStats:
-                      widget.preview?.view.activityStats ??
-                      ref.read(settingsViewProvider).activityStats,
-                  titleCount: widget.structure.applications.length,
-                  machineName: widget.preview != null
-                      ? widget.preview!.view.system.machine
-                      : ref.read(settingsViewProvider).system.machine,
-                ),
-              if (parentRow == null && cat.title == 'Audio')
-                const AudioOutputSection(),
-              for (var rowIndex = 0; rowIndex < rows.length; rowIndex++)
-                if (isRowVisibleInList(
-                      rows,
-                      rowIndex,
-                      widget.structure.capabilities,
-                    ) &&
-                    // Profile renders the grouped "Statistiques d'activité"
-                    // card below without duplicating the Activity row above it.
-                    !(parentRow == null &&
-                        cat.title == 'Profile' &&
-                        (rows[rowIndex].label == 'Activity' ||
-                            rows[rowIndex].label == 'Activity statistics')) &&
-                    // Audio output section already renders the "Interface"
-                    // heading together with the microphone toggle.
-                    !(parentRow == null &&
-                        cat.title == 'Audio' &&
-                        rows[rowIndex].isSectionHeading) &&
-                    // Appearance swatch grid includes its own section heading.
-                    !(parentRow == null &&
-                        cat.title == 'Appearance' &&
-                        rows[rowIndex].isSectionHeading) &&
-                    // Home status bar & dock controls are rendered inline below.
-                    !(parentRow == null &&
-                        cat.title == 'Home' &&
-                        (rows[rowIndex].label == 'Screen elements' ||
-                            rows[rowIndex].label == 'Status bar' ||
-                            rows[rowIndex].label == 'Desktop button')))
-                  KeyedSubtree(
-                    key: _rowKeys[rowIndex],
-                    child: _SettingRowHost(
-                      preview: widget.preview,
-                      rows: rows,
-                      rowIndex: rowIndex,
-                      selectable: selectable.contains(rowIndex),
-                      structure: widget.structure,
-                      settings: widget.settings,
-                    ),
-                  ),
-              if (parentRow == null && cat.title == 'Appearance')
-                const AppearanceDisplaySection(),
-              if (parentRow == null && cat.title == 'Profile')
-                Builder(
-                  builder: (_) {
-                    final activityIdx = rows.indexWhere(
-                      (r) => r.label == 'Activity statistics',
-                    );
-                    return ProfileSessionSection(
-                      activityStats:
-                          widget.preview?.view.activityStats ??
-                          ref.read(settingsViewProvider).activityStats,
-                      activityRowIndex: activityIdx >= 0 ? activityIdx : null,
-                      activityRowKey:
-                          activityIdx >= 0 && activityIdx < _rowKeys.length
-                          ? _rowKeys[activityIdx]
-                          : null,
-                      fixedSelectedRow: widget.preview?.nav.rowIndex,
-                      onOpenActivityStats: widget.preview != null
-                          ? null
-                          : () => ref
-                                .read(settingsNavProvider.notifier)
-                                .openActivityStats(),
-                    );
-                  },
-                ),
-              if (parentRow == null && cat.title == 'Home')
-                HomeStatusBarControlsSection(
-                  settings: widget.settings,
-                  onUpdateSettings: widget.preview != null
-                      ? null
-                      : (next) => ref
-                            .read(configProvider.notifier)
-                            .saveSettings(next),
-                ),
-            ],
-          ],
+          ),
         ),
       ),
     );
-  }
-}
-
-/// One row: subscribes only to whether it holds the cursor, to the value being
-/// edited when it does, and to the reading it shows, so moving the cursor,
-/// adjusting a stepper or a late reading rebuilds the rows concerned and
-/// nothing else.
-class _SettingRowHost extends ConsumerWidget {
-  const _SettingRowHost({
-    required this.preview,
-    required this.rows,
-    required this.rowIndex,
-    required this.selectable,
-    required this.structure,
-    required this.settings,
-  });
-
-  final SettingsPreview? preview;
-  final List<RowDef> rows;
-  final int rowIndex;
-  final bool selectable;
-  final SettingsStructure structure;
-  final Settings settings;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final def = rows[rowIndex];
-    final strings = context.launcher.strings;
-    if (def.isSectionHeading) {
-      return Padding(
-        padding: EdgeInsets.only(
-          top: context.style.surfaces.consoleSectionGap,
-          bottom: context.style.surfaces.consoleRowGap,
-        ),
-        child: ConsoleSectionLabel(strings.text(def.label)),
-      );
-    }
-    final fixed = preview?.nav;
-    final (isSelected, editValue) = fixed != null
-        ? (fixed.rowIndex == rowIndex, fixed.editValue)
-        : ref.watch(
-            settingsNavProvider.select((n) {
-              final selected = n.rowIndex == rowIndex;
-              return (selected, selected ? n.editValue : null);
-            }),
-          );
-    RowDef? next;
-    for (var i = rowIndex + 1; i < rows.length; i++) {
-      if (isRowVisibleInList(rows, i, structure.capabilities)) {
-        next = rows[i];
-        break;
-      }
-    }
-    (String, bool?) read(SettingsView view) => (
-      def.value?.call(view, settings, strings) ?? '',
-      def.switchState(view, settings),
-    );
-    // The System information rows report the display the kiosk runs on: only
-    // the screen knows its size.
-    final screenSize =
-        MediaQuery.sizeOf(context) * MediaQuery.devicePixelRatioOf(context);
-    final (reading, on) = switch (preview) {
-      final preview? => read(preview.view),
-      null => ref.watch(
-        settingsViewProvider.select((v) => read(v.withScreenSize(screenSize))),
-      ),
-    };
-    final effectiveSettings =
-        preview == null && def.label == 'Virtual controller'
-        ? settings.copyWith(
-            targetGamepad: ref.watch(globalTargetGamepadProvider),
-          )
-        : settings;
-    final tile = SettingRowTile(
-      def: def,
-      isSelected: isSelected,
-      on: on,
-      settings: effectiveSettings,
-      value: switch (def.editor) {
-        final editor? => editor.label(
-          effectiveSettings,
-          editor.position(effectiveSettings),
-          strings,
-        ),
-        null => reading,
-      },
-      editValue: isSelected ? editValue : null,
-      enabled: def.isEnabled(effectiveSettings),
-      showRule: next != null && !next.isSectionHeading,
-      onAccentSelected: preview != null
-          ? null
-          : (color) => ref
-                .read(configProvider.notifier)
-                .saveSettings(effectiveSettings.copyWith(accent: color)),
-      onSliderChanged: preview != null
-          ? null
-          : (value) {
-              if (def.label == 'Interface size') {
-                final stepped = (value / 5).round() * 5;
-                ref
-                    .read(configProvider.notifier)
-                    .saveSettings(
-                      effectiveSettings.copyWith(
-                        uiScale: stepped.clamp(85, 125) / 100,
-                      ),
-                    );
-              } else if (def.label == 'Effect volume') {
-                final stepped = (value / 5).round() * 5;
-                ref
-                    .read(configProvider.notifier)
-                    .saveSettings(
-                      effectiveSettings.copyWith(
-                        sound: effectiveSettings.sound.copyWith(
-                          volume: stepped.clamp(5, 100) / 100,
-                        ),
-                      ),
-                    );
-              }
-            },
-      onToggleTap: preview != null || def.toggle == null
-          ? null
-          : () => ref
-                .read(configProvider.notifier)
-                .saveSettings(
-                  def.toggle!.apply(
-                    effectiveSettings,
-                    on: !def.toggle!.read(effectiveSettings),
-                  ),
-                ),
-      onStepDelta: preview != null || def.editor == null
-          ? null
-          : (delta) {
-              final editor = def.editor!;
-              final current = editor.position(effectiveSettings);
-              final nextPos = (current + delta).clamp(
-                editor.min(effectiveSettings),
-                editor.max(effectiveSettings),
-              );
-              ref
-                  .read(configProvider.notifier)
-                  .saveSettings(editor.write(effectiveSettings, nextPos));
-            },
-      onTileShapeChanged: preview != null
-          ? null
-          : (ratio) => ref
-                .read(configProvider.notifier)
-                .saveSettings(
-                  effectiveSettings.copyWith(
-                    home: effectiveSettings.home.copyWith(
-                      tileAspectRatio: ratio,
-                    ),
-                  ),
-                ),
-    );
-    return selectable
-        ? Touchable(
-            target: TouchItem(TouchArea.settingsRow, rowIndex),
-            child: tile,
-          )
-        : tile;
   }
 }
 
@@ -948,7 +641,7 @@ class _LearningOverlay extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                Icons.gamepad_outlined,
+                LucideIcons.gamepad2,
                 color: style.colors.accent,
                 size: settings.learningIconSize,
               ),
@@ -971,100 +664,5 @@ class _LearningOverlay extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-class _SettingsTopBar extends StatelessWidget {
-  const _SettingsTopBar({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = context.style;
-    final colors = style.colors;
-    final surfaces = style.surfaces;
-    return Container(
-      height: style.settings.headerHeight * .56,
-      padding: EdgeInsets.symmetric(
-        horizontal: style.settings.headerHorizontalPadding * .5,
-      ),
-      decoration: surfaces.headerBar,
-      child: Row(
-        children: [
-          Icon(
-            Icons.settings_outlined,
-            size: surfaces.consoleIconSize,
-            color: colors.accent,
-          ),
-          SizedBox(width: surfaces.consoleInlineGap),
-          Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: style.text.consoleTopBarTitle,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SettingsHintBar extends StatelessWidget {
-  const _SettingsHintBar({required this.hints});
-
-  final List<SettingsHint> hints;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = context.style;
-    final surfaces = style.surfaces;
-    final gap = SizedBox(width: style.settings.footerHintGap * .75);
-    return Container(
-      height: style.settings.footerHeight * .56,
-      padding: EdgeInsets.symmetric(
-        horizontal: style.settings.footerHorizontalPadding * .5,
-      ),
-      decoration: surfaces.footerBar,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          for (final (index, hint) in hints.indexed) ...[
-            if (index > 0) gap,
-            _ConsoleHintItem(button: hint.button, label: hint.label),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _ConsoleHintItem extends StatelessWidget {
-  const _ConsoleHintItem({required this.button, required this.label});
-
-  final String button;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = context.style;
-    final item = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ConsoleGlyph(label: button),
-        SizedBox(width: style.surfaces.consoleSmallGap * 1.5),
-        ContentSwitcher(
-          value: label,
-          direction: 0,
-          from: .25,
-          child: Text(label, style: style.text.consoleRowDescription),
-        ),
-      ],
-    );
-    final key = navKeyForHint(button);
-    if (key == null) return item;
-    return Touchable(target: TouchKey(key), child: item);
   }
 }

@@ -1,13 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
+import 'package:switch_launcher/src/app/shell/shell_mode.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
+import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/close_game_state.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
@@ -64,16 +68,27 @@ class _Paused extends AppController {
       );
 
   final bool closeFails;
+
+  /// The session could not be kept at the launcher.
+  bool retainFails = false;
   final calls = <String>[];
   bool _closed = false;
+  bool _retained = false;
+  final _signals = StreamController<ControllerSignal>.broadcast();
+
+  @override
+  Stream<ControllerSignal> get onSignal => _signals.stream;
 
   @override
   AppInstance? get active => _closed ? null : pausedInstance(_running);
   @override
   bool get hasActive => !_closed;
   @override
-  GuideSessionState get guideState =>
-      _closed ? GuideSessionState.closed : GuideSessionState.open;
+  GuideSessionState get guideState => _closed
+      ? GuideSessionState.closed
+      : _retained
+      ? GuideSessionState.retained
+      : GuideSessionState.open;
   @override
   LifecycleState get state => LifecycleState.paused;
   @override
@@ -86,7 +101,13 @@ class _Paused extends AppController {
   @override
   Future<void> returnToSession() async => calls.add('resume');
   @override
-  Future<void> retainSessionAtLauncher() async => calls.add('retain');
+  Future<void> retainSessionAtLauncher() async {
+    calls.add('retain');
+    if (retainFails) return;
+    _retained = true;
+    _signals.add(ControllerSignal.home);
+  }
+
   @override
   Future<bool> openQuickMenu() async {
     calls.add('openQuickMenu');
@@ -291,12 +312,34 @@ void main() {
   for (final (name, open) in [
     ('the game profile row', NavKey.a),
     ('Y', NavKey.y),
-    ('the quick-menu button', NavKey.quickMenu),
   ]) {
-    test('$name opens the game profile above the Guide', () async {
+    test('$name opens the configuration of the running game', () async {
       await setUpGuide();
       c.read(overlayProvider.notifier).show(OverlayChoice.gameProfile);
       await press(open);
+      // The game stays paused at the launcher, the page is its own.
+      expect(controller.calls, ['retain']);
+      expect(c.read(shellControllerProvider), ShellMode.gameConfig);
+      expect(c.read(gameConfigNavProvider).mode.game?.id, _running.id);
+      expect(row(), isNull);
+      await press(NavKey.b);
+      expect(c.read(shellControllerProvider), ShellMode.home);
+    });
+  }
+
+  test('a session that cannot be kept opens no configuration', () async {
+    await setUpGuide();
+    controller.retainFails = true;
+    await press(NavKey.y);
+    expect(c.read(shellControllerProvider), ShellMode.home);
+  });
+
+  test(
+    'the quick-menu button opens the game profile above the Guide',
+    () async {
+      await setUpGuide();
+      c.read(overlayProvider.notifier).show(OverlayChoice.gameProfile);
+      await press(NavKey.quickMenu);
       expect(c.read(quickMenuProvider)?.inProfile, isTrue);
       expect(row(), OverlayChoice.gameProfile);
       await press(NavKey.b);
@@ -304,8 +347,8 @@ void main() {
       expect(row(), OverlayChoice.gameProfile);
       // The window and the isolation belong to the Guide: untouched.
       expect(controller.calls, isEmpty);
-    });
-  }
+    },
+  );
 
   test('touch selects a row, then activates it', () async {
     await setUpGuide();

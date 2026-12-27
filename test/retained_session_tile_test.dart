@@ -94,7 +94,7 @@ void main() {
     expect(find.text('En pause'), findsOneWidget);
     // A resumes it, whatever the cursor underneath was on.
     expect(find.text('Reprendre'), findsOneWidget);
-    expect(find.text('Démarrer'), findsNothing);
+    expect(find.text('Lancer'), findsNothing);
   });
 
   testWidgets('away from the session tile, A starts (after asking)', (
@@ -108,7 +108,7 @@ void main() {
     container.read(focusProvider.notifier).right();
     await tester.pumpAndSettle();
 
-    expect(find.text('Démarrer'), findsOneWidget);
+    expect(find.text('Lancer'), findsOneWidget);
     expect(find.text('Reprendre'), findsNothing);
     // The session keeps its tile and its indicator.
     expect(
@@ -125,7 +125,7 @@ void main() {
       find.byKey(const ValueKey('retained-session-indicator')),
       findsNothing,
     );
-    expect(find.text('Démarrer'), findsOneWidget);
+    expect(find.text('Lancer'), findsOneWidget);
   });
 }
 

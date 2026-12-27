@@ -56,6 +56,9 @@ class LinuxWireGuard implements WireGuardPort {
             WireGuardTunnel(
               id: profile.uuid,
               name: profile.id,
+              address: nmAddresses(
+                profile.settings['ipv4']?['address-data'],
+              ).firstOrNull,
               link: profile.link,
             ),
         ]),

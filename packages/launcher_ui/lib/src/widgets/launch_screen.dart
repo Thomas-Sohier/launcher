@@ -12,6 +12,7 @@ import 'dart:ui' as ui;
 import 'package:launcher_ui/src/theme/launch_style.dart';
 import 'package:launcher_ui/src/theme/launcher_motion.dart';
 import 'package:launcher_ui/src/theme/launcher_style.dart';
+import 'package:launcher_ui/src/theme/lucide_icons.dart';
 import 'package:launcher_ui/src/widgets/controller_hints.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -270,7 +271,7 @@ class _LaunchScreenState extends State<LaunchScreen> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
-                                      Icons.check_circle_rounded,
+                                      LucideIcons.circleCheck,
                                       size: launch.messageIconSize,
                                       color: style.colors.accent,
                                     ),
@@ -407,6 +408,7 @@ class _LaunchProgressBarState extends State<LaunchProgressBar>
         size: Size(launch.progressWidth, launch.progressHeight),
         painter: _ProgressPainter(
           position: _controller,
+          curve: context.motion.smooth,
           segment: launch.progressSegment,
           track: launch.progressTrack,
           color: style.colors.accent,
@@ -419,6 +421,7 @@ class _LaunchProgressBarState extends State<LaunchProgressBar>
 class _ProgressPainter extends CustomPainter {
   _ProgressPainter({
     required this.position,
+    required this.curve,
     required this.segment,
     required this.track,
     required this.color,
@@ -426,6 +429,7 @@ class _ProgressPainter extends CustomPainter {
 
   /// 0: the segment is about to enter on the left; 1: it has left on the right.
   final Animation<double> position;
+  final Curve curve;
   final double segment;
   final Color track;
   final Color color;
@@ -438,7 +442,7 @@ class _ProgressPainter extends CustomPainter {
       ..drawRRect(bounds, Paint()..color = track)
       ..clipRRect(bounds);
     final length = size.width * segment;
-    final eased = Curves.easeInOut.transform(position.value);
+    final eased = curve.transform(position.value);
     final left = eased * (size.width + length) - length;
     canvas.drawRRect(
       RRect.fromRectAndRadius(
@@ -451,6 +455,7 @@ class _ProgressPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ProgressPainter oldDelegate) =>
+      oldDelegate.curve != curve ||
       oldDelegate.segment != segment ||
       oldDelegate.track != track ||
       oldDelegate.color != color;

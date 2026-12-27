@@ -26,8 +26,8 @@ class CloseGameDialog extends ConsumerWidget {
       message: strings.text('Unsaved progress will be lost.'),
       choices: CloseGameChoice.values,
       iconOf: (choice) => switch (choice) {
-        CloseGameChoice.cancel => Icons.undo_rounded,
-        CloseGameChoice.close => Icons.stop_circle_outlined,
+        CloseGameChoice.cancel => LucideIcons.rotateCcw,
+        CloseGameChoice.close => LucideIcons.circleStop,
       },
       labelOf: (choice) => strings.text(switch (choice) {
         CloseGameChoice.cancel => 'Cancel',

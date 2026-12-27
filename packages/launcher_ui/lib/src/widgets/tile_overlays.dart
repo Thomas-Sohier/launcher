@@ -1,6 +1,7 @@
 // Small pills drawn over a tile, driven by `HomeStyle` tokens.
 
 import 'package:launcher_ui/src/theme/launcher_style.dart';
+import 'package:launcher_ui/src/theme/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 class TileBadge extends StatelessWidget {
@@ -16,10 +17,7 @@ class TileBadge extends StatelessWidget {
       decoration: home.badge(size),
       child: Padding(
         padding: home.badgePadding(size),
-        child: Text(
-          text,
-          style: home.pillText(size, letterSpacing: size * .04),
-        ),
+        child: Text(text, style: home.pillText(size, spaced: true)),
       ),
     );
   }
@@ -45,7 +43,7 @@ class SessionIndicator extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons.pause_rounded,
+              LucideIcons.pause,
               color: style.colors.accent,
               size: home.sessionIconSize(size),
             ),

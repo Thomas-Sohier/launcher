@@ -90,11 +90,24 @@ class _FakeSource implements NetworkManagerSource {
     String? band,
     List<int>? bssid,
     int? active,
+    bool? autoConnect,
+    String? address,
   }) {
     final path = '$nmPath/Settings/$id';
     tree[path] = {nmProfile: <String, Object?>{}};
     profileSettings[path] = {
-      'connection': {'type': type, 'id': id, 'uuid': 'uuid-$id'},
+      'connection': {
+        'type': type,
+        'id': id,
+        'uuid': 'uuid-$id',
+        'autoconnect': ?autoConnect,
+      },
+      if (address != null)
+        'ipv4': {
+          'address-data': [
+            {'address': address, 'prefix': 32},
+          ],
+        },
       if (ssid != null)
         '802-11-wireless': {
           'ssid': utf8.encode(ssid),
@@ -130,6 +143,10 @@ class _FakeSource implements NetworkManagerSource {
     final address = place.accessPoint?.map((b) => b.toRadixString(16));
     calls.add('place $profile ${place.band} ${address?.join(':')}');
   }
+
+  @override
+  Future<void> setAutoConnect(String profile, {required bool on}) async =>
+      calls.add('auto $profile $on');
 
   @override
   Stream<void> get changes => _changes.stream;
@@ -234,18 +251,33 @@ void main() {
           WifiNetwork(
             ssid: 'Used',
             bars: 1,
+            signalPercent: 10,
             saved: true,
             link: ConnectionLink.connected,
             bands: {WifiBand.ghz5},
+            seenBands: {WifiBand.ghz5},
           ),
           WifiNetwork(
             ssid: 'Saved',
             bars: 1,
+            signalPercent: 10,
             saved: true,
             bands: {WifiBand.ghz5},
+            seenBands: {WifiBand.ghz5},
           ),
-          WifiNetwork(ssid: 'Alpha', bars: 2, bands: {WifiBand.ghz5}),
-          WifiNetwork(ssid: 'Zoo', bands: {WifiBand.ghz5}),
+          WifiNetwork(
+            ssid: 'Alpha',
+            bars: 2,
+            signalPercent: 45,
+            bands: {WifiBand.ghz5},
+            seenBands: {WifiBand.ghz5},
+          ),
+          WifiNetwork(
+            ssid: 'Zoo',
+            signalPercent: 90,
+            bands: {WifiBand.ghz5},
+            seenBands: {WifiBand.ghz5},
+          ),
         ]);
       },
     );
@@ -372,7 +404,13 @@ void main() {
     test('the details of the network in use, and of another', () async {
       source
         ..accessPoint('1', 'Home', strength: 90, frequency: 6375)
-        ..accessPoint('2', 'Home', strength: 62, rsn: 0x500)
+        ..accessPoint(
+          '2',
+          'Home',
+          strength: 62,
+          rsn: 0x500,
+          address: '02:00:00:4F:2A:B4',
+        )
         ..accessPoint('3', 'Away', strength: 40, frequency: 2462)
         ..tree['$nmPath/IP4Config/7'] = {
           nmIp4Config: {
@@ -402,6 +440,7 @@ void main() {
         address: '192.0.2.5',
         gateway: '192.0.2.1',
         dns: ['192.0.2.1', '192.0.2.2'],
+        accessPoint: '02:00:00:4F:2A:B4',
         hardwareAddress: '02:00:00:00:00:01',
       );
       expect(await wifi.watchDetails('Home').first, used);
@@ -580,6 +619,61 @@ void main() {
       ]);
     });
 
+    test('connecting by itself is read from and written to profiles', () async {
+      source
+        ..accessPoint('1', 'Home')
+        ..accessPoint('2', 'Away')
+        ..profile('h', '802-11-wireless', ssid: 'Home')
+        ..profile('h2', '802-11-wireless', ssid: 'Home', autoConnect: false)
+        ..profile('a', '802-11-wireless', ssid: 'Away', autoConnect: false);
+      final read = {for (final n in await networks()) n.ssid: n.autoConnect};
+      expect(read, {'Home': true, 'Away': false});
+      await wifi.setAutoConnect('Home', on: false);
+      await wifi.setAutoConnect('Away', on: true);
+      expect(source.calls, [
+        'auto $nmPath/Settings/h false',
+        'auto $nmPath/Settings/a true',
+      ]);
+      await expectLater(
+        wifi.setAutoConnect('Nowhere', on: true),
+        _says('This network is not saved'),
+      );
+    });
+
+    test('joining again activates the profile in use, never cuts it', () async {
+      source
+        ..accessPoint('1', 'Home', used: true)
+        ..profile('h', '802-11-wireless', ssid: 'Home', active: _activated)
+        ..profile('a', '802-11-wireless', ssid: 'Away');
+      await wifi.reconnect('Home');
+      expect(source.calls, ['activate $nmPath/Settings/h on $_wlan']);
+      await expectLater(
+        wifi.reconnect('Away'),
+        _says('Connect to this network first'),
+      );
+      source.outcome = 4;
+      await expectLater(
+        wifi.reconnect('Home'),
+        _says('Could not connect to this network'),
+      );
+    });
+
+    test('only the automatic connection of a profile changes', () {
+      final profile = DBusDict(DBusSignature('s'), DBusSignature('a{sv}'), {
+        const DBusString('connection'): DBusDict.stringVariant({
+          'id': const DBusString('Home'),
+          'autoconnect': const DBusBoolean(false),
+        }),
+        const DBusString('802-11-wireless'): DBusDict.stringVariant({
+          'band': const DBusString('a'),
+        }),
+      });
+      expect(decodeDBusInterfaces(withAutoConnect(profile, on: true)), {
+        'connection': {'id': 'Home', 'autoconnect': true},
+        '802-11-wireless': {'band': 'a'},
+      });
+    });
+
     test('only the band and the access point of a profile change', () {
       final profile = DBusDict(DBusSignature('s'), DBusSignature('a{sv}'), {
         const DBusString('connection'): DBusDict.stringVariant({
@@ -641,7 +735,7 @@ void main() {
     test('lists the tunnels only, and follows them', () async {
       source
         ..profile('work', 'wireguard')
-        ..profile('Home', 'wireguard', active: _activated)
+        ..profile('Home', 'wireguard', active: _activated, address: '10.8.0.2')
         ..profile('wifi', '802-11-wireless', ssid: 'x');
       final seen = StreamIterator(tunnels.watch());
       await seen.moveNext();
@@ -651,6 +745,7 @@ void main() {
           WireGuardTunnel(
             id: 'uuid-Home',
             name: 'Home',
+            address: '10.8.0.2',
             link: ConnectionLink.connected,
           ),
           WireGuardTunnel(id: 'uuid-work', name: 'work'),

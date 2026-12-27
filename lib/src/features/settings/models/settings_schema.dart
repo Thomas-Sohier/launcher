@@ -1,3 +1,4 @@
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/app_version.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
@@ -14,15 +15,36 @@ import 'package:switch_launcher/src/features/catalog/models/library_filter.dart'
 import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
 import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
+import 'package:switch_launcher/src/features/settings/models/connections_hub.dart';
 import 'package:switch_launcher/src/features/settings/models/machine_capabilities.dart';
+import 'package:switch_launcher/src/features/settings/models/machine_values.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_row_action.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_view.dart';
+import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_port.dart';
 import 'package:switch_launcher/src/features/update/models/app_update.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/editing/row_editor.dart';
 
 typedef RowValue =
     String Function(SettingsView v, Settings s, AppStrings strings);
+
+/// How the control of a row is drawn. [auto] follows its kind: a switch, a
+/// stepper `‹ value ›`, or a line that opens or runs something.
+enum RowLook {
+  auto,
+
+  /// Number: a level the finger drags.
+  slider,
+
+  /// Choice: every option side by side; a stepper past [maxSegments].
+  segments,
+
+  /// Accent: a grid of colours.
+  swatches;
+
+  static const maxSegments = 4;
+}
 
 class RowDef {
   const RowDef(
@@ -43,8 +65,27 @@ class RowDef {
     this.needs,
     this.subRows = const [],
     this.browsableSubPage = false,
-  });
+    this.look = RowLook.auto,
+    this.icon,
+    this.machine,
+    this.machineEditor,
+    this.unavailable,
+    this.divided = true,
+    this.title,
+    this.underSwitch,
+    this.slot,
+  }) : assert(machine == null || machineEditor != null);
+
+  /// Names the row in the code; displayed too without a [title].
   final String label;
+
+  /// What is displayed when it is not [label] (an AppStrings key).
+  final String? title;
+
+  String get displayLabel => title ?? label;
+
+  /// On a section heading: drawn at the end of its line, a summary of the
+  /// section.
   final RowValue? value;
   final SettingsRowAction? action;
 
@@ -69,8 +110,50 @@ class RowDef {
   /// effects); null means always.
   final bool Function(Settings settings)? enabledWhen;
 
+  /// A detail of the switch above: absent while this is false, and boxed with
+  /// its neighbours that have one while it holds.
+  final bool Function(Settings settings)? underSwitch;
+
+  /// Place of a network or device on the Connections page: the row only exists
+  /// while something takes it, and does what that thing allows.
+  final HubSlot? slot;
+
   /// The row exists only on machines that pass this; null means all.
   final bool Function(MachineCapabilities machine)? needs;
+
+  final RowLook look;
+
+  /// Drawn before the label.
+  final IconData? icon;
+
+  /// A value the machine keeps and how it is set, as [editor] does for the
+  /// configuration. A [RowLook.slider] applies while the arrows move it.
+  final MachineSetting? machine;
+  final RowEditor<SettingsView>? machineEditor;
+
+  /// Why the machine cannot do it now (an AppStrings key), null when it can.
+  /// The row stays in place, dimmed with the reason, takes the cursor, and A
+  /// only plays the boundary sound.
+  final String? Function(SettingsView view)? unavailable;
+
+  /// On a section heading: a rule separates it from what comes before.
+  final bool divided;
+
+  /// Flipped by a press, without entering the row.
+  bool get isSwitch =>
+      toggle != null ||
+      switch (action) {
+        SettingsRowAction.toggleChargeLimit ||
+        SettingsRowAction.toggleWifi ||
+        SettingsRowAction.toggleBluetooth ||
+        SettingsRowAction.toggleAirplane ||
+        SettingsRowAction.toggleNightMode ||
+        SettingsRowAction.toggleMicrophoneMute ||
+        SettingsRowAction.toggleHdr ||
+        SettingsRowAction.toggleTouchpad ||
+        SettingsRowAction.toggleGyroscope => true,
+        _ => false,
+      };
 
   /// Nested rows opened in a declarative sub-menu when this row is activated.
   final List<RowDef> subRows;
@@ -86,7 +169,9 @@ class RowDef {
       needs?.call(machine) ?? true;
 
   /// Whether the row is active under [settings].
-  bool isEnabled(Settings settings) => enabledWhen?.call(settings) ?? true;
+  bool isEnabled(Settings settings) =>
+      (enabledWhen?.call(settings) ?? true) &&
+      (underSwitch?.call(settings) ?? true);
 
   /// Colour shown before the value (accent row).
   final Color Function(Settings settings)? swatch;
@@ -100,6 +185,17 @@ class RowDef {
     SettingsRowAction.toggleChargeLimit => view.chargeLimit == ChargeLimit.on,
     SettingsRowAction.toggleWifi => view.radios.wifi,
     SettingsRowAction.toggleBluetooth => view.radios.bluetooth,
+    SettingsRowAction.toggleAirplane => view.radios.airplane,
+    SettingsRowAction.toggleNightMode => _toggleOn(
+      view.machine.toggles.nightMode,
+    ),
+    // The row mutes; the system says whether the microphone is live.
+    SettingsRowAction.toggleMicrophoneMute =>
+      view.machine.toggles.microphone == const ToggleReady(on: false),
+    SettingsRowAction.toggleHdr => _toggleOn(view.machine.toggles.hdr),
+    SettingsRowAction.toggleTouchpad => view.machine.sensors.touchpad ?? false,
+    SettingsRowAction.toggleGyroscope =>
+      view.machine.sensors.gyroscope ?? false,
     _ => toggle?.read(settings),
   };
 
@@ -111,7 +207,13 @@ class RowDef {
 
   /// Informational rows and section headings are skipped by controller focus.
   bool get isSelectable =>
-      (action != null || editor != null || toggle != null || isSubMenu) &&
+      (action != null ||
+          editor != null ||
+          machineEditor != null ||
+          unavailable != null ||
+          toggle != null ||
+          slot != null ||
+          isSubMenu) &&
       !isSectionHeading;
 
   /// Indexes of [subRows] that can take controller focus under [settings].
@@ -125,6 +227,8 @@ class RowDef {
     browsable: browsableSubPage,
   );
 }
+
+bool _toggleOn(SystemToggleState state) => state == const ToggleReady(on: true);
 
 /// Whether row [index] in [rows] should be rendered on [machine]. A section
 /// heading is shown only when at least one non-heading row before the next
@@ -169,11 +273,17 @@ class CatDef {
     this.browsable = false,
     this.listsApplications = false,
     this.embedsGameConfig = false,
-  });
+    String? label,
+  }) : label = label ?? title;
 
   /// Sidebar zone label (AppStrings key).
   final String zone;
+
+  /// Names the category in the code; [label] is what is displayed.
   final String title;
+
+  /// AppStrings key.
+  final String label;
   final IconData icon;
   final List<RowDef> rows;
 
@@ -204,19 +314,26 @@ class CatDef {
 
 const settingsAccentChoices = <({String label, Color color})>[
   (label: 'Cyan Bazzite', color: Color(0xFF38BDF8)),
-  (label: 'Glacier Blue', color: Color(0xFF60A5FA)),
+  (label: 'Steam Blue', color: Color(0xFF60A5FA)),
   (label: 'Emerald', color: Color(0xFF34D399)),
   (label: 'Amber', color: Color(0xFFFBBF24)),
   (label: 'Coral', color: Color(0xFFFB7185)),
-  (label: 'Deck Violet', color: Color(0xFFA78BFA)),
+  (label: 'Violet', color: Color(0xFFA78BFA)),
 ];
 
+/// Another ratio written in the configuration is kept and shown as it is.
 const settingsTileRatioChoices = <({String label, double ratio})>[
-  (label: '16:9', ratio: 16 / 9),
-  (label: '3:2', ratio: 3 / 2),
-  (label: '4:3', ratio: 4 / 3),
   (label: 'Square', ratio: 1),
+  (label: 'Portrait', ratio: 3 / 4),
+  (label: 'Wide', ratio: 16 / 9),
 ];
+
+String _tileRatioLabel(double ratio) {
+  for (final (width, height) in const [(4, 3), (3, 2), (2, 3), (21, 9)]) {
+    if ((ratio - width / height).abs() < .01) return '$width:$height';
+  }
+  return ratio.toStringAsFixed(2);
+}
 
 String percentLabel(int percent, AppStrings strings) => '$percent %';
 
@@ -224,9 +341,11 @@ String screenOffLabel(int minutes, AppStrings strings) =>
     minutes == 0 ? strings.text('Never') : '$minutes min';
 
 String lowBatteryWarningLabel(int percent, AppStrings strings) =>
-    percent == 0 ? strings.text('Off') : '$percent %';
+    percent == 0 ? strings.text('Warning off') : '$percent %';
 
-String ecoFpsLabel(int fps, AppStrings strings) => '$fps FPS';
+String ecoFpsLabel(int fps, AppStrings strings) => strings.framesPerSecond(fps);
+
+String _ecoThresholdLabel(int percent, AppStrings strings) => '≤ $percent %';
 
 String ecoTdpLabel(int watts, AppStrings strings) => '$watts W';
 
@@ -251,11 +370,12 @@ const _clockChoices = <ClockFormat?>[ClockFormat.h24, ClockFormat.h12, null];
 String _clockChoiceLabel(ClockFormat? format, AppStrings strings) =>
     strings.text(switch (format) {
       null => 'Hidden',
-      ClockFormat.h24 => '24-hour',
-      ClockFormat.h12 => '12-hour',
+      ClockFormat.h24 => '24 h',
+      ClockFormat.h12 => '12 h',
     });
 
-const _languageLabels = {'auto': 'Automatic', 'fr': 'French', 'en': 'English'};
+/// Each language under its own name, whichever is in use.
+const _languageNames = {'fr': 'Français', 'en': 'English'};
 
 /// The avatars the Picture row offers; a picture or another colour is custom.
 final _avatarChoices = <ProfileAvatar>[
@@ -278,10 +398,11 @@ final _avatarEditor = ChoiceEditor<Settings, ProfileAvatar>(
 );
 
 final _languageEditor = ChoiceEditor<Settings, String>(
-  options: _languageLabels.keys.toList(),
+  options: ['auto', ..._languageNames.keys],
   isCurrent: (s, language) => s.language == language,
   apply: (s, language) => s.copyWith(language: language),
-  optionLabel: (language, strings) => strings.text(_languageLabels[language]!),
+  optionLabel: (language, strings) =>
+      _languageNames[language] ?? strings.text('Automatic'),
 );
 
 final _updateChannelEditor = ChoiceEditor<Settings, UpdateChannel>(
@@ -307,6 +428,7 @@ final _tileRatioEditor = ChoiceEditor<Settings, ({String label, double ratio})>(
   apply: (s, choice) =>
       s.copyWith(home: s.home.copyWith(tileAspectRatio: choice.ratio)),
   optionLabel: (choice, strings) => strings.text(choice.label),
+  customLabel: (s, strings) => _tileRatioLabel(s.home.tileAspectRatio),
 );
 
 final _screenOffEditor = ChoiceEditor<Settings, int>(
@@ -334,8 +456,8 @@ final _ledModeEditor = ChoiceEditor<Settings, LedMode>(
   isCurrent: (s, mode) => s.ledMode == mode,
   apply: (s, mode) => s.copyWith(ledMode: mode),
   optionLabel: (mode, strings) => switch (mode) {
-    LedMode.off => strings.text('Off'),
-    LedMode.accent => strings.text('Accent colour'),
+    LedMode.off => strings.text('Rings unlit'),
+    LedMode.accent => strings.text('Accent color'),
     LedMode.white => strings.text('White'),
   },
 );
@@ -345,10 +467,10 @@ final _rumbleIntensityEditor = ChoiceEditor<Settings, RumbleIntensity>(
   isCurrent: (s, intensity) => s.rumbleIntensity == intensity,
   apply: (s, intensity) => s.copyWith(rumbleIntensity: intensity),
   optionLabel: (intensity, strings) => switch (intensity) {
-    RumbleIntensity.off => strings.text('Off'),
+    RumbleIntensity.off => strings.text('No vibration'),
     RumbleIntensity.low => strings.text('Low'),
-    RumbleIntensity.medium => strings.text('Medium'),
-    RumbleIntensity.high => strings.text('High'),
+    RumbleIntensity.medium => strings.text('Moderate'),
+    RumbleIntensity.high => strings.text('Strong'),
   },
 );
 
@@ -412,7 +534,7 @@ final _targetGamepadEditor = ChoiceEditor<Settings, GamepadTarget>(
   apply: (s, target) => s.copyWith(targetGamepad: target),
   optionLabel: (target, strings) => switch (target) {
     GamepadTarget.xb360 => 'Xbox 360',
-    GamepadTarget.ds5 => 'DualSense',
+    GamepadTarget.ds5 => strings.text('DualSense (Gyro + touchpad)'),
   },
 );
 
@@ -458,39 +580,51 @@ final _clockEditor = ChoiceEditor<Settings, ClockFormat?>(
   optionLabel: _clockChoiceLabel,
 );
 
-String statusBarSummary(SettingsView v, Settings s, AppStrings strings) {
-  final count = [
-    s.statusBar.showDate,
-    s.statusBar.showNetwork,
-    s.statusBar.showBattery,
-    s.statusBar.showControllerBattery,
-  ].where((shown) => shown).length;
-  return strings.statusBarSummary(
-    showClock: s.statusBar.showClock,
-    h24: s.statusBar.clockFormat == ClockFormat.h24,
-    itemCount: count,
-  );
-}
+/// What starts a `.exe`. Another command written in the configuration is kept
+/// and shown as it is.
+final _runnerEditor = ChoiceEditor<Settings, String>(
+  options: const ['', 'umu-run', 'wine'],
+  isCurrent: (s, runner) => s.sources.exeRunner == runner,
+  apply: (s, runner) =>
+      s.copyWith(sources: s.sources.copyWith(exeRunner: runner)),
+  optionLabel: (runner, strings) => switch (runner) {
+    '' => strings.text('Turned off'),
+    'wine' => 'Wine',
+    _ => runner,
+  },
+  customLabel: (s, strings) => s.sources.exeRunner,
+);
 
-String automaticSourcesSummary(SettingsView v, Settings s, AppStrings strings) {
-  final count = [
-    s.sources.steam,
-    s.sources.flatpak,
-    s.sources.desktop,
-    s.sources.emulation,
-  ].where((enabled) => enabled).length;
-  return strings.activeSourceCount(count);
-}
+/// Windows starts them by itself; other platforms have no game library.
+String? _noRunner(SettingsView v) => switch (v.windowsGames) {
+  'Native' => 'Not needed: Windows starts them itself',
+  'Unavailable' => 'Not available on this machine',
+  _ => null,
+};
 
 String autoEcoSummary(SettingsView v, Settings s, AppStrings strings) =>
     s.eco.enabled
-    ? '≤ ${s.eco.thresholdPercent} % · ${s.eco.tdpWatts} W · ${s.eco.fpsLimit} FPS'
-    : strings.text('Off');
+    ? '≤ ${s.eco.thresholdPercent} % → ${s.eco.tdpWatts} W · '
+          '${ecoFpsLabel(s.eco.fpsLimit, strings)}'
+    : strings.text('Turned off');
 
 String acBatterySummary(SettingsView v, Settings s, AppStrings strings) =>
     s.powerProfile.enabled
-    ? '${s.powerProfile.acTdpWatts} W/${s.powerProfile.acRefreshRate} Hz · ${s.powerProfile.batteryTdpWatts} W/${s.powerProfile.batteryRefreshRate} Hz'
-    : strings.text('Off');
+    ? '${strings.text('AC')} ${s.powerProfile.acTdpWatts} W/${s.powerProfile.acRefreshRate} Hz · '
+          '${strings.text('Bat.')} ${s.powerProfile.batteryTdpWatts} W/${s.powerProfile.batteryRefreshRate} Hz'
+    : strings.text('Turned off');
+
+String _controllerCount(SettingsView v, Settings s, AppStrings strings) =>
+    strings.activeControllers(v.gamepadCount);
+
+String _ledSummary(SettingsView v, Settings s, AppStrings strings) =>
+    v.capabilities.ledControl
+    ? strings.text(switch (s.ledMode) {
+        LedMode.off => 'Rings off',
+        LedMode.accent => 'Synced to accent',
+        LedMode.white => 'White rings',
+      })
+    : '';
 
 String appUpdateSummary(SettingsView v, Settings s, AppStrings strings) =>
     switch (v.appUpdate) {
@@ -583,6 +717,102 @@ String wireGuardSummary(SettingsView v, Settings s, AppStrings strings) {
   }
 }
 
+/// Reason a row of the machine is dimmed; null when [ready].
+String? _machineReason(SettingsView v, {required bool ready}) => ready
+    ? null
+    : v.machine.loaded
+    ? 'Not available on this machine'
+    : 'In progress…';
+
+String? _toggleReason(SystemToggleState state) => switch (state) {
+  ToggleReady() => null,
+  ToggleUnknown() => 'In progress…',
+  ToggleUnavailable() => 'Not available on this machine',
+};
+
+String? _sensorReason(SettingsView v, PadSensor sensor) =>
+    _machineReason(v, ready: v.machine.sensors[sensor] != null);
+
+String? _refreshRateReason(SettingsView v) =>
+    _machineReason(v, ready: v.machine.screenRates.isNotEmpty);
+
+String? _noResolution(SettingsView v) =>
+    'Not available: the session always uses the native resolution';
+
+String? _noFanCurve(SettingsView v) =>
+    'Not available: the firmware drives the fan';
+
+String? _noEqualizer(SettingsView v) =>
+    'Not available: the system has no equalizer';
+
+String? _noWifiRadio(SettingsView v) =>
+    v.radios.wifi == null ? 'Unavailable' : null;
+
+String? _noBluetoothRadio(SettingsView v) =>
+    v.radios.bluetooth == null ? 'Unavailable' : null;
+
+String? _noRadio(SettingsView v) =>
+    v.radios.airplane == null ? 'Unavailable' : null;
+
+String? _noWifiScan(SettingsView v) => switch (v.wifi) {
+  WifiReady() => null,
+  WifiOff() => 'Wi-Fi is turned off',
+  WifiUnavailable() => 'Unavailable',
+};
+
+String? _noWireGuard(SettingsView v) => v.wireGuard is WireGuardUnavailable
+    ? 'NetworkManager does not run here.'
+    : null;
+
+String? _noTunnel(SettingsView v) =>
+    _noWireGuard(v) ??
+    (v.wireGuard.tunnels.isEmpty
+        ? 'No tunnel set up'
+        : v.radios.airplane ?? false
+        ? 'Turned off by airplane mode'
+        : null);
+
+List<WireGuardTunnel> _tunnelsOf(SettingsView v) => v.wireGuard.tunnels;
+
+String? _noAutoLogin(SettingsView v) =>
+    'Not available: set by the system session';
+
+NumberEditor<SettingsView> _levelEditor(
+  double? Function(MachineValues machine) read, {
+  int minimum = 5,
+}) => NumberEditor<SettingsView>(
+  minimum: minimum,
+  maximum: 100,
+  step: 5,
+  largeStep: 20,
+  format: percentLabel,
+  read: (v) => ((read(v.machine) ?? 0) * 100).round(),
+  apply: (v, percent) => v,
+);
+
+/// What an equalizer would offer; none is current since none exists.
+final _equalizerEditor = ChoiceEditor<SettingsView, String>(
+  options: const ['Standard', 'Games & Voice', 'Bass +'],
+  isCurrent: (v, option) => false,
+  apply: (v, option) => v,
+  optionLabel: (option, strings) => strings.text(option),
+  customLabel: (v, strings) => '',
+);
+
+/// What the panel and the fan would offer; none is current since nothing on
+/// the system sets them.
+final _resolutionEditor = _unsetEditor(const ['800p', '1200p', '1600p']);
+final _fanCurveEditor = _unsetEditor(const ['Quiet', 'Auto', 'Turbo']);
+
+ChoiceEditor<SettingsView, String> _unsetEditor(List<String> options) =>
+    ChoiceEditor(
+      options: options,
+      isCurrent: (v, option) => false,
+      apply: (v, option) => v,
+      optionLabel: (option, strings) => strings.text(option),
+      customLabel: (v, strings) => '',
+    );
+
 String _unavailable(SettingsView v, Settings s, AppStrings strings) =>
     strings.text('Unavailable');
 
@@ -591,6 +821,8 @@ bool _blankingOnBattery(MachineCapabilities m) =>
     m.screenBlanking && m.hasBattery;
 bool _chargeLimit(MachineCapabilities m) => m.chargeLimit;
 bool _battery(MachineCapabilities m) => m.hasBattery;
+bool _powerProfileOn(Settings s) => s.powerProfile.enabled;
+bool _ecoOn(Settings s) => s.eco.enabled;
 bool _guideLearning(MachineCapabilities m) => m.canLearnGuide;
 bool _rumble(MachineCapabilities m) => m.rumbleControl;
 bool _leds(MachineCapabilities m) => m.ledControl;
@@ -599,7 +831,24 @@ bool _desktopMode(MachineCapabilities m) => m.hasDesktopMode;
 
 final List<CatDef> kSettingsSchema = [
   // --- Zone: Interface -------------------------------------------------------
-  CatDef('Profile', Icons.account_circle_outlined, zone: 'Interface', [
+  CatDef('Profile', LucideIcons.user, zone: 'Interface', [
+    const RowDef('Play statistics', isSectionHeading: true, divided: false),
+    const RowDef(
+      'Activity statistics',
+      value: activityStatsSummary,
+      action: SettingsRowAction.openActivityStats,
+      navigates: true,
+    ),
+    const RowDef('User session', isSectionHeading: true),
+    RowDef(
+      'Local playtime tracking',
+      description: 'Records session duration for each application',
+      toggle: RowToggle(
+        read: (s) => s.trackPlayTime,
+        apply: (s, {required on}) => s.copyWith(trackPlayTime: on),
+      ),
+    ),
+    const RowDef('Automatic login at startup', unavailable: _noAutoLogin),
     const RowDef('Identity', isSectionHeading: true),
     RowDef(
       'Name',
@@ -615,19 +864,25 @@ final List<CatDef> kSettingsSchema = [
       action: SettingsRowAction.pickAvatarPicture,
       navigates: true,
     ),
-    const RowDef('Activity', isSectionHeading: true),
-    const RowDef(
-      'Activity statistics',
-      value: activityStatsSummary,
-      action: SettingsRowAction.openActivityStats,
-      navigates: true,
-    ),
   ]),
-  CatDef('Appearance', Icons.palette_outlined, zone: 'Interface', [
-    const RowDef('Theme & readability', isSectionHeading: true),
-    RowDef('Accent colour', editor: _accentEditor, swatch: (s) => s.accent),
+  CatDef('Appearance', LucideIcons.palette, zone: 'Interface', [
+    const RowDef(
+      'System accent colour',
+      isSectionHeading: true,
+      description:
+          'Applies uniformly to active tiles, segments, sliders, icons and '
+          'Legion Go LED rings.',
+    ),
+    RowDef(
+      'Accent colour',
+      editor: _accentEditor,
+      swatch: (s) => s.accent,
+      look: RowLook.swatches,
+    ),
+    const RowDef('Readability and behaviour', isSectionHeading: true),
     RowDef(
       'Interface size',
+      look: RowLook.slider,
       editor: NumberEditor<Settings>(
         minimum: (Settings.minUiScale * 100).round(),
         maximum: (Settings.maxUiScale * 100).round(),
@@ -639,46 +894,55 @@ final List<CatDef> kSettingsSchema = [
       ),
     ),
     RowDef(
-      'Animations',
+      'Interface animations',
+      description: 'Smooth transitions of the drawers and the controller focus',
       toggle: RowToggle(
         read: (s) => s.animations,
         apply: (s, {required on}) => s.copyWith(animations: on),
       ),
     ),
     RowDef(
-      'Complete quick menu',
+      'Complete quick menu by default',
+      description:
+          'Shows every expert setting (GPU, CPU, SMT) as soon as it opens',
       toggle: RowToggle(
         read: (s) => s.quickMenuComplete,
         apply: (s, {required on}) => s.copyWith(quickMenuComplete: on),
       ),
-      description: 'Show all expert controls by default in the quick menu',
+    ),
+    const RowDef('Screen', isSectionHeading: true),
+    RowDef(
+      'Brightness',
+      look: RowLook.slider,
+      machine: MachineSetting.brightness,
+      machineEditor: _levelEditor((m) => m.brightness),
+      unavailable: (v) =>
+          _machineReason(v, ready: v.machine.brightness != null),
+    ),
+    RowDef(
+      'Night light',
+      description: 'Reduces blue light in the evening',
+      action: SettingsRowAction.toggleNightMode,
+      unavailable: (v) => _toggleReason(v.machine.toggles.nightMode),
     ),
   ]),
-  CatDef('Home', Icons.home_outlined, zone: 'Interface', [
+  CatDef('Home', LucideIcons.house, zone: 'Interface', [
     const RowDef('Layout', isSectionHeading: true),
-    RowDef(
-      'Folder organisation',
-      editor: _folderSourcesEditor,
-      description: 'Sources shown as a folder tile on the home screen',
-    ),
+    RowDef('Folder organisation', editor: _folderSourcesEditor),
     RowDef(
       'Tile order',
       editor: _homeOrderEditor,
       description: 'Last launched first, or the order of the configuration',
     ),
-    RowDef(
-      'Tile shape',
-      editor: _tileRatioEditor,
-      preview: (s) => s.home.tileAspectRatio,
-    ),
+    RowDef('Tile shape', editor: _tileRatioEditor, look: RowLook.segments),
     RowDef(
       'Home filters',
+      description: 'Shows the bar of the sources, changed with L and R',
       toggle: RowToggle(
         read: (s) => s.home.filters,
         apply: (s, {required on}) =>
             s.copyWith(home: s.home.copyWith(filters: on)),
       ),
-      description: 'Switch between source rows on the home screen with L and R',
     ),
     const RowDef('Grid density', isSectionHeading: true),
     RowDef(
@@ -692,7 +956,7 @@ final List<CatDef> kSettingsSchema = [
     ),
     RowDef(
       'Grid columns',
-      description: 'Tiles per row in a folder and in All software',
+      description: 'Tiles across the home screen and the folder grids',
       editor: NumberEditor<Settings>(
         minimum: HomeSettings.minGridColumns,
         maximum: HomeSettings.maxGridColumns,
@@ -701,50 +965,49 @@ final List<CatDef> kSettingsSchema = [
             s.copyWith(home: s.home.copyWith(gridColumns: columns)),
       ),
     ),
-    const RowDef('Screen elements', isSectionHeading: true),
+    const RowDef('Status bar and shortcuts', isSectionHeading: true),
     RowDef(
-      'Status bar',
-      value: statusBarSummary,
-      navigates: true,
-      subRows: [
-        RowDef('Clock', editor: _clockEditor),
-        RowDef(
-          'Date',
-          toggle: RowToggle(
-            read: (s) => s.statusBar.showDate,
-            apply: (s, {required on}) =>
-                s.copyWith(statusBar: s.statusBar.copyWith(showDate: on)),
-          ),
-        ),
-        RowDef(
-          'Network',
-          toggle: RowToggle(
-            read: (s) => s.statusBar.showNetwork,
-            apply: (s, {required on}) =>
-                s.copyWith(statusBar: s.statusBar.copyWith(showNetwork: on)),
-          ),
-        ),
-        RowDef(
-          'Battery',
-          toggle: RowToggle(
-            read: (s) => s.statusBar.showBattery,
-            apply: (s, {required on}) =>
-                s.copyWith(statusBar: s.statusBar.copyWith(showBattery: on)),
-          ),
-        ),
-        RowDef(
-          'Controller battery',
-          toggle: RowToggle(
-            read: (s) => s.statusBar.showControllerBattery,
-            apply: (s, {required on}) => s.copyWith(
-              statusBar: s.statusBar.copyWith(showControllerBattery: on),
-            ),
-          ),
-        ),
-      ],
+      'Clock in the status bar',
+      editor: _clockEditor,
+      look: RowLook.segments,
     ),
     RowDef(
-      'Desktop button',
+      'Show date',
+      toggle: RowToggle(
+        read: (s) => s.statusBar.showDate,
+        apply: (s, {required on}) =>
+            s.copyWith(statusBar: s.statusBar.copyWith(showDate: on)),
+      ),
+    ),
+    RowDef(
+      'Show console battery',
+      toggle: RowToggle(
+        read: (s) => s.statusBar.showBattery,
+        apply: (s, {required on}) =>
+            s.copyWith(statusBar: s.statusBar.copyWith(showBattery: on)),
+      ),
+    ),
+    RowDef(
+      'Show TrueStrike controller battery',
+      description: 'Shows the left / right level in the top bar',
+      toggle: RowToggle(
+        read: (s) => s.statusBar.showControllerBattery,
+        apply: (s, {required on}) => s.copyWith(
+          statusBar: s.statusBar.copyWith(showControllerBattery: on),
+        ),
+      ),
+    ),
+    RowDef(
+      'Show the network',
+      toggle: RowToggle(
+        read: (s) => s.statusBar.showNetwork,
+        apply: (s, {required on}) =>
+            s.copyWith(statusBar: s.statusBar.copyWith(showNetwork: on)),
+      ),
+    ),
+    RowDef(
+      'Desktop mode button in the dock',
+      description: 'Adds quick access to the KDE Plasma desktop',
       toggle: RowToggle(
         read: (s) => s.home.showDesktopButton,
         apply: (s, {required on}) =>
@@ -753,10 +1016,40 @@ final List<CatDef> kSettingsSchema = [
       needs: _desktopMode,
     ),
   ]),
-  CatDef('Audio', Icons.volume_up_outlined, zone: 'Interface', [
-    const RowDef('Interface', isSectionHeading: true),
+  CatDef('Audio', LucideIcons.volume2, zone: 'Interface', [
+    const RowDef('Output and Legion Go speakers', isSectionHeading: true),
     RowDef(
-      'Sound effects',
+      'Output device',
+      look: RowLook.segments,
+      machine: MachineSetting.audioOutput,
+      machineEditor: AudioRouteEditor((v) => v.machine.audioRoutes),
+      unavailable: (v) =>
+          _machineReason(v, ready: v.machine.audioRoutes.isNotEmpty),
+    ),
+    RowDef(
+      'Master volume',
+      icon: LucideIcons.volume2,
+      look: RowLook.slider,
+      machine: MachineSetting.volume,
+      machineEditor: _levelEditor((m) => m.volume, minimum: 0),
+      unavailable: (v) => _machineReason(v, ready: v.machine.volume != null),
+    ),
+    RowDef(
+      'Built-in speaker equalizer',
+      look: RowLook.segments,
+      machineEditor: _equalizerEditor,
+      unavailable: _noEqualizer,
+    ),
+    const RowDef('Input and interface effects', isSectionHeading: true),
+    RowDef(
+      'Mute microphone',
+      description: 'Synced with the quick menu',
+      action: SettingsRowAction.toggleMicrophoneMute,
+      unavailable: (v) => _toggleReason(v.machine.toggles.microphone),
+    ),
+    RowDef(
+      'Launcher sound effects',
+      description: 'Discreet sounds when moving with the controller',
       toggle: RowToggle(
         read: (s) => s.sound.effects,
         apply: (s, {required on}) =>
@@ -765,6 +1058,7 @@ final List<CatDef> kSettingsSchema = [
     ),
     RowDef(
       'Effect volume',
+      look: RowLook.slider,
       editor: NumberEditor<Settings>(
         minimum: 5,
         maximum: 100,
@@ -783,69 +1077,51 @@ final List<CatDef> kSettingsSchema = [
   // --- Zone: Games & apps ----------------------------------------------------
   const CatDef(
     'Performance & game profiles',
-    Icons.speed_rounded,
+    LucideIcons.gauge,
     [],
     zone: 'Games & apps',
     embedsGameConfig: true,
   ),
-  CatDef('Library', Icons.videogame_asset_outlined, zone: 'Games & apps', [
-    const RowDef('Sources', isSectionHeading: true),
+  CatDef('Library', LucideIcons.gamepad2, zone: 'Games & apps', [
+    const RowDef('Automatic sources', isSectionHeading: true, divided: false),
     RowDef(
-      'Automatic sources',
-      value: automaticSourcesSummary,
-      navigates: true,
-      subRows: [
-        RowDef(
-          'Steam games',
-          toggle: RowToggle(
-            read: (s) => s.sources.steam,
-            apply: (s, {required on}) =>
-                s.copyWith(sources: s.sources.copyWith(steam: on)),
-          ),
-        ),
-        RowDef(
-          'Close Steam after the game',
-          toggle: RowToggle(
-            read: (s) => s.sources.closeSteamAfterGame,
-            apply: (s, {required on}) => s.copyWith(
-              sources: s.sources.copyWith(closeSteamAfterGame: on),
-            ),
-          ),
-          enabledWhen: (s) => s.sources.steam,
-        ),
-        RowDef(
-          'Flatpak applications',
-          toggle: RowToggle(
-            read: (s) => s.sources.flatpak,
-            apply: (s, {required on}) =>
-                s.copyWith(sources: s.sources.copyWith(flatpak: on)),
-          ),
-        ),
-        RowDef(
-          'Desktop entries',
-          toggle: RowToggle(
-            read: (s) => s.sources.desktop,
-            apply: (s, {required on}) =>
-                s.copyWith(sources: s.sources.copyWith(desktop: on)),
-          ),
-        ),
-        RowDef(
-          'Emulation',
-          toggle: RowToggle(
-            read: (s) => s.sources.emulation,
-            apply: (s, {required on}) =>
-                s.copyWith(sources: s.sources.copyWith(emulation: on)),
-          ),
-        ),
-      ],
+      'Steam library',
+      description: 'Games installed with Steam',
+      toggle: RowToggle(
+        read: (s) => s.sources.steam,
+        apply: (s, {required on}) =>
+            s.copyWith(sources: s.sources.copyWith(steam: on)),
+      ),
     ),
     RowDef(
-      'Refresh applications',
-      value: (v, s, strings) => strings.text('Refresh now'),
-      action: SettingsRowAction.refreshAppSources,
-      isCommand: true,
+      'Flatpak applications',
+      description: 'Applications and launchers installed via Flatpak',
+      toggle: RowToggle(
+        read: (s) => s.sources.flatpak,
+        apply: (s, {required on}) =>
+            s.copyWith(sources: s.sources.copyWith(flatpak: on)),
+      ),
     ),
-    const RowDef('Local folders', isSectionHeading: true),
+    RowDef(
+      'Emulation & ROMs',
+      description: 'Configured emulators and system folders',
+      toggle: RowToggle(
+        read: (s) => s.sources.emulation,
+        apply: (s, {required on}) =>
+            s.copyWith(sources: s.sources.copyWith(emulation: on)),
+      ),
+    ),
+    RowDef(
+      'Desktop entries (.desktop)',
+      description: 'Disabled by default · includes Linux system tools',
+      toggle: RowToggle(
+        read: (s) => s.sources.desktop,
+        apply: (s, {required on}) =>
+            s.copyWith(sources: s.sources.copyWith(desktop: on)),
+      ),
+    ),
+    const RowDef('Local game folders', isSectionHeading: true),
+    // Drawn as the card listing them.
     RowDef(
       'Game folders',
       value: (v, s, strings) =>
@@ -853,72 +1129,154 @@ final List<CatDef> kSettingsSchema = [
       action: SettingsRowAction.manageGameFolders,
       navigates: true,
     ),
-    RowDef('Detected games', value: (v, s, strings) => v.detectedGames),
+    const RowDef(
+      'Add a game folder…',
+      icon: LucideIcons.folderPlus,
+      description:
+          'Automatically scans Linux executables, AppImages and .exe files',
+      action: SettingsRowAction.addGameFolder,
+      navigates: true,
+    ),
+    const RowDef('Launch and synchronisation', isSectionHeading: true),
     RowDef(
-      'Windows games (.exe)',
-      value: (v, s, strings) => strings.text(v.windowsGames),
+      'Windows executable runner (.exe)',
+      description: 'Used to launch games from local folders on Bazzite',
+      editor: _runnerEditor,
+      unavailable: _noRunner,
     ),
     RowDef(
-      'Scan folders again',
-      value: (v, s, strings) => strings.text('Scan now'),
-      action: SettingsRowAction.rescanGameFolders,
+      'Close Steam after exiting a game',
+      description: 'Frees RAM as soon as a Steam title closes',
+      toggle: RowToggle(
+        read: (s) => s.sources.closeSteamAfterGame,
+        apply: (s, {required on}) =>
+            s.copyWith(sources: s.sources.copyWith(closeSteamAfterGame: on)),
+      ),
+      enabledWhen: (s) => s.sources.steam,
+    ),
+    const RowDef(
+      'Refresh the catalogue',
+      icon: LucideIcons.refreshCw,
+      description: 'Re-indexes Steam, Flatpak, emulation and local folders',
+      action: SettingsRowAction.rescanLibrary,
       isCommand: true,
     ),
-    const RowDef('Launch & performance', isSectionHeading: true),
     RowDef(
-      'Game configuration',
-      value: (v, s, strings) => strings.text('Global defaults'),
+      'Global game configuration',
+      icon: LucideIcons.gauge,
+      description: 'TDP, frequency, OptiScaler, MAKO and per-game profiles',
+      value: (v, s, strings) => strings.text('By default'),
       action: SettingsRowAction.openGameConfig,
       navigates: true,
-      description: 'CPU affinity, TDP, display, FSR 4, MAKO and overlay',
     ),
   ]),
   const CatDef(
     'Applications',
-    Icons.apps_rounded,
+    LucideIcons.appWindow,
     [],
     zone: 'Games & apps',
     listsApplications: true,
   ),
 
   // --- Zone: Hardware & power ------------------------------------------------
-  CatDef('Controllers', Icons.sports_esports, zone: 'Hardware & power', [
-    const RowDef('Devices', isSectionHeading: true),
-    RowDef(
+  CatDef('Controllers', LucideIcons.layoutGrid, zone: 'Hardware & power', [
+    const RowDef(
+      'Devices',
+      title: 'Detected devices',
+      value: _controllerCount,
+      isSectionHeading: true,
+      divided: false,
+    ),
+    const RowDef(
       'Connected controllers',
-      value: (v, s, strings) => strings.connectedControllers(v.gamepadCount),
+      title: 'Open the controller manager',
+      description: 'Connected controllers, Bluetooth pairing and batteries',
       action: SettingsRowAction.openControllers,
       navigates: true,
     ),
+    const RowDef('Virtual profile and input', isSectionHeading: true),
+    RowDef(
+      'Virtual controller',
+      title: 'Default virtual controller (InputPlumber)',
+      look: RowLook.segments,
+      editor: _targetGamepadEditor,
+      needs: _controllerProfile,
+      description:
+          'DualSense mode exposes the Legion Go native gyroscope and right touchpad to supported games.',
+    ),
     RowDef(
       'Guide button',
+      title: 'Launcher Guide button',
+      icon: LucideIcons.gamepad2,
       value: (v, s, strings) => v.guideBinding.describe(),
       action: SettingsRowAction.reassignGuide,
       needs: _guideLearning,
+      description: 'Short press to open the in-game overlay',
     ),
     RowDef(
-      'Virtual controller',
-      editor: _targetGamepadEditor,
-      needs: _controllerProfile,
-      description: 'DualSense enables native gyro and touchpad where supported',
+      'Touchpad',
+      title: 'Right touchpad active in launcher',
+      action: SettingsRowAction.toggleTouchpad,
+      unavailable: (v) => _sensorReason(v, PadSensor.touchpad),
+      description: 'Moves the cursor in menus and desktop windows',
     ),
-    const RowDef('Feedback & lighting', isSectionHeading: true),
-    RowDef('Vibration', editor: _rumbleIntensityEditor, needs: _rumble),
-    RowDef('Joystick LEDs', editor: _ledModeEditor, needs: _leds),
+    RowDef(
+      'Gyroscope',
+      title: 'Gyroscope enabled by default',
+      action: SettingsRowAction.toggleGyroscope,
+      unavailable: (v) => _sensorReason(v, PadSensor.gyroscope),
+      description: 'Synced with the quick menu',
+    ),
+    const RowDef(
+      'Feedback & lighting',
+      icon: LucideIcons.sparkles,
+      value: _ledSummary,
+      isSectionHeading: true,
+    ),
+    RowDef(
+      'Vibration',
+      title: 'Vibration intensity',
+      look: RowLook.segments,
+      editor: _rumbleIntensityEditor,
+      needs: _rumble,
+    ),
+    RowDef(
+      'Joystick LEDs',
+      title: 'Joystick LEDs (RGB rings)',
+      look: RowLook.segments,
+      editor: _ledModeEditor,
+      needs: _leds,
+    ),
   ]),
-  CatDef('Power & display', Icons.bolt_outlined, zone: 'Hardware & power', [
-    const RowDef('Sleep', isSectionHeading: true),
-    RowDef(
-      'Screen off',
-      editor: _screenOffEditor,
-      needs: _blanking,
-      description: 'Idle time on the home screen; the machine stays awake',
+  CatDef('Power & display', LucideIcons.zap, zone: 'Hardware & power', [
+    // Screen, dock and sleep belong to the console session: elsewhere another
+    // session drives the display.
+    const RowDef(
+      'Legion Go display (8.8″) and dock',
+      isSectionHeading: true,
+      divided: false,
     ),
     RowDef(
-      'Auto sleep',
-      editor: _autoSleepEditor,
-      needs: _blankingOnBattery,
-      description: 'After screen off on battery',
+      'Default resolution',
+      look: RowLook.segments,
+      machineEditor: _resolutionEditor,
+      unavailable: _noResolution,
+      needs: _blanking,
+    ),
+    RowDef(
+      'Native refresh rate',
+      look: RowLook.segments,
+      machine: MachineSetting.refreshRate,
+      machineEditor: RefreshRateEditor((v) => v.machine),
+      unavailable: _refreshRateReason,
+      needs: _blanking,
+    ),
+    RowDef(
+      'HDR',
+      action: SettingsRowAction.toggleHdr,
+      unavailable: (v) => _toggleReason(v.machine.toggles.hdr),
+      needs: _blanking,
+      description: 'Synced with the quick menu',
     ),
     RowDef(
       'Smart dock mode',
@@ -929,184 +1287,297 @@ final List<CatDef> kSettingsSchema = [
       ),
       needs: _blanking,
       description:
-          'Blanks internal screen and routes audio to HDMI on external display',
+          'Turns off the internal display and routes audio to HDMI when an external display is detected',
     ),
-    const RowDef('Battery', isSectionHeading: true),
+    RowDef(
+      'Screen off',
+      editor: _screenOffEditor,
+      needs: _blanking,
+      description: 'Idle on the home screen · the console stays awake',
+    ),
+    RowDef(
+      'Auto sleep',
+      title: 'Automatic sleep',
+      editor: _autoSleepEditor,
+      needs: _blankingOnBattery,
+      description: 'On battery after the screen turns off',
+    ),
+    const RowDef('Battery', title: 'Battery and fan', isSectionHeading: true),
     const RowDef(
       'Charge limit',
+      title: 'Limit charge to 80 %',
       action: SettingsRowAction.toggleChargeLimit,
       needs: _chargeLimit,
-      description: 'Stops before 100 % to spare the battery',
+      description:
+          'Preserves battery health while the Legion Go stays plugged in or docked',
+    ),
+    RowDef(
+      'Fan curve',
+      title: 'Fan curve (Z1 Extreme)',
+      look: RowLook.segments,
+      machineEditor: _fanCurveEditor,
+      unavailable: _noFanCurve,
+      needs: _battery,
     ),
     RowDef(
       'Low battery warning',
+      title: 'Low battery warning (console)',
       editor: _lowBatteryWarningEditor,
       needs: _battery,
     ),
     RowDef(
       'Controller low battery warning',
+      title: 'Low battery warning (TrueStrike controllers)',
       editor: _lowControllerBatteryWarningEditor,
+      description: 'Monitors the left and right controllers separately',
     ),
-    RowDef(
-      'Auto eco mode',
-      value: autoEcoSummary,
-      navigates: true,
-      needs: _battery,
-      description: 'Caps power and frame rate when battery gets low',
-      subRows: [
-        RowDef(
-          'Auto eco mode',
-          toggle: RowToggle(
-            read: (s) => s.eco.enabled,
-            apply: (s, {required on}) =>
-                s.copyWith(eco: s.eco.copyWith(enabled: on)),
-          ),
-          needs: _battery,
-          description: 'Caps power and frame rate when battery gets low',
-        ),
-        RowDef(
-          'Eco threshold',
-          needs: _battery,
-          enabledWhen: (s) => s.eco.enabled,
-          editor: NumberEditor<Settings>(
-            minimum: BatteryEcoSettings.minThresholdPercent,
-            maximum: BatteryEcoSettings.maxThresholdPercent,
-            step: 5,
-            format: percentLabel,
-            read: (s) => s.eco.thresholdPercent,
-            apply: (s, percent) =>
-                s.copyWith(eco: s.eco.copyWith(thresholdPercent: percent)),
-          ),
-        ),
-        RowDef(
-          'Eco TDP',
-          needs: _battery,
-          enabledWhen: (s) => s.eco.enabled,
-          editor: NumberEditor<Settings>(
-            minimum: BatteryEcoSettings.minTdpWatts,
-            maximum: BatteryEcoSettings.maxTdpWatts,
-            format: ecoTdpLabel,
-            read: (s) => s.eco.tdpWatts,
-            apply: (s, watts) =>
-                s.copyWith(eco: s.eco.copyWith(tdpWatts: watts)),
-          ),
-        ),
-        RowDef(
-          'Eco FPS limit',
-          needs: _battery,
-          enabledWhen: (s) => s.eco.enabled,
-          editor: _ecoFpsEditor,
-        ),
-      ],
+    const RowDef(
+      'AC / Battery',
+      title: 'AC / Battery profile',
+      value: acBatterySummary,
+      isSectionHeading: true,
     ),
     RowDef(
       'AC / Battery profile',
-      value: acBatterySummary,
-      navigates: true,
+      title: 'Automatic AC / Battery switching',
+      toggle: RowToggle(
+        read: (s) => s.powerProfile.enabled,
+        apply: (s, {required on}) =>
+            s.copyWith(powerProfile: s.powerProfile.copyWith(enabled: on)),
+      ),
       needs: _battery,
-      description: 'Switches TDP and refresh rate when plugged or unplugged',
-      subRows: [
-        RowDef(
-          'AC / Battery profile',
-          toggle: RowToggle(
-            read: (s) => s.powerProfile.enabled,
-            apply: (s, {required on}) =>
-                s.copyWith(powerProfile: s.powerProfile.copyWith(enabled: on)),
-          ),
-          needs: _battery,
-          description:
-              'Switches TDP and refresh rate when plugged or unplugged',
+      description:
+          'Adjusts TDP and refresh rate based on power source (per-game profiles take priority)',
+    ),
+    RowDef(
+      'AC TDP',
+      title: 'TDP on AC',
+      look: RowLook.slider,
+      needs: _battery,
+      underSwitch: _powerProfileOn,
+      editor: NumberEditor<Settings>(
+        minimum: PowerProfileSettings.minTdpWatts,
+        maximum: PowerProfileSettings.maxTdpWatts,
+        format: ecoTdpLabel,
+        read: (s) => s.powerProfile.acTdpWatts,
+        apply: (s, watts) => s.copyWith(
+          powerProfile: s.powerProfile.copyWith(acTdpWatts: watts),
         ),
-        RowDef(
-          'AC TDP',
-          needs: _battery,
-          enabledWhen: (s) => s.powerProfile.enabled,
-          editor: NumberEditor<Settings>(
-            minimum: PowerProfileSettings.minTdpWatts,
-            maximum: PowerProfileSettings.maxTdpWatts,
-            format: ecoTdpLabel,
-            read: (s) => s.powerProfile.acTdpWatts,
-            apply: (s, watts) => s.copyWith(
-              powerProfile: s.powerProfile.copyWith(acTdpWatts: watts),
-            ),
-          ),
+      ),
+    ),
+    RowDef(
+      'AC refresh rate',
+      title: 'Refresh rate on AC',
+      look: RowLook.segments,
+      needs: _battery,
+      underSwitch: _powerProfileOn,
+      editor: _acRefreshEditor,
+    ),
+    RowDef(
+      'Battery TDP',
+      title: 'TDP on battery',
+      look: RowLook.slider,
+      needs: _battery,
+      underSwitch: _powerProfileOn,
+      editor: NumberEditor<Settings>(
+        minimum: PowerProfileSettings.minTdpWatts,
+        maximum: PowerProfileSettings.maxTdpWatts,
+        format: ecoTdpLabel,
+        read: (s) => s.powerProfile.batteryTdpWatts,
+        apply: (s, watts) => s.copyWith(
+          powerProfile: s.powerProfile.copyWith(batteryTdpWatts: watts),
         ),
-        RowDef(
-          'AC refresh rate',
-          needs: _battery,
-          enabledWhen: (s) => s.powerProfile.enabled,
-          editor: _acRefreshEditor,
-        ),
-        RowDef(
-          'Battery TDP',
-          needs: _battery,
-          description: 'Upper limit: a game set lower keeps its own value',
-          enabledWhen: (s) => s.powerProfile.enabled,
-          editor: NumberEditor<Settings>(
-            minimum: PowerProfileSettings.minTdpWatts,
-            maximum: PowerProfileSettings.maxTdpWatts,
-            format: ecoTdpLabel,
-            read: (s) => s.powerProfile.batteryTdpWatts,
-            apply: (s, watts) => s.copyWith(
-              powerProfile: s.powerProfile.copyWith(batteryTdpWatts: watts),
-            ),
-          ),
-        ),
-        RowDef(
-          'Battery refresh rate',
-          needs: _battery,
-          description: 'Upper limit: a game set lower keeps its own value',
-          enabledWhen: (s) => s.powerProfile.enabled,
-          editor: _batteryRefreshEditor,
-        ),
-      ],
+      ),
+    ),
+    RowDef(
+      'Battery refresh rate',
+      title: 'Refresh rate on battery',
+      look: RowLook.segments,
+      needs: _battery,
+      underSwitch: _powerProfileOn,
+      editor: _batteryRefreshEditor,
+    ),
+    const RowDef(
+      'Eco',
+      title: 'Automatic Eco mode',
+      value: autoEcoSummary,
+      isSectionHeading: true,
+    ),
+    RowDef(
+      'Auto eco mode',
+      title: 'Enable Eco mode below a battery threshold',
+      toggle: RowToggle(
+        read: (s) => s.eco.enabled,
+        apply: (s, {required on}) =>
+            s.copyWith(eco: s.eco.copyWith(enabled: on)),
+      ),
+      needs: _battery,
+      description:
+          'Automatically caps power and frame rate to finish your session',
+    ),
+    RowDef(
+      'Eco threshold',
+      title: 'Trigger threshold',
+      look: RowLook.slider,
+      needs: _battery,
+      underSwitch: _ecoOn,
+      editor: NumberEditor<Settings>(
+        minimum: BatteryEcoSettings.minThresholdPercent,
+        maximum: BatteryEcoSettings.maxThresholdPercent,
+        step: 5,
+        format: _ecoThresholdLabel,
+        read: (s) => s.eco.thresholdPercent,
+        apply: (s, percent) =>
+            s.copyWith(eco: s.eco.copyWith(thresholdPercent: percent)),
+      ),
+    ),
+    RowDef(
+      'Eco TDP',
+      title: 'TDP cap in Eco mode',
+      look: RowLook.slider,
+      needs: _battery,
+      underSwitch: _ecoOn,
+      editor: NumberEditor<Settings>(
+        minimum: BatteryEcoSettings.minTdpWatts,
+        maximum: BatteryEcoSettings.maxTdpWatts,
+        format: ecoTdpLabel,
+        read: (s) => s.eco.tdpWatts,
+        apply: (s, watts) => s.copyWith(eco: s.eco.copyWith(tdpWatts: watts)),
+      ),
+    ),
+    RowDef(
+      'Eco FPS limit',
+      title: 'Frame rate limit in Eco mode',
+      needs: _battery,
+      underSwitch: _ecoOn,
+      editor: _ecoFpsEditor,
+    ),
+    const RowDef('Performance', title: '', isSectionHeading: true),
+    const RowDef(
+      'Performance profiles',
+      title: 'Open performance & game profiles',
+      icon: LucideIcons.gauge,
+      action: SettingsRowAction.openGameConfig,
+      navigates: true,
+      description:
+          'Manual TDP settings, GPU clock, OptiScaler, MAKO and per-game profiles',
     ),
   ]),
 
   // --- Zone: System ----------------------------------------------------------
-  const CatDef('Connections', Icons.wifi_rounded, [
-    RowDef('Wireless', isSectionHeading: true),
-    // The machine keeps these, not the configuration. The value only shows
-    // without a radio to switch.
-    RowDef('Wi-Fi', value: _unavailable, action: SettingsRowAction.toggleWifi),
-    RowDef(
+  CatDef('Connections', LucideIcons.wifi, [
+    const RowDef('Wireless', isSectionHeading: true),
+    // The machine keeps these, not the configuration.
+    const RowDef(
+      'Wi-Fi',
+      value: _unavailable,
+      action: SettingsRowAction.toggleWifi,
+      unavailable: _noWifiRadio,
+    ),
+    const RowDef(
+      'Bluetooth',
+      value: _unavailable,
+      action: SettingsRowAction.toggleBluetooth,
+      unavailable: _noBluetoothRadio,
+    ),
+    const RowDef(
+      'Airplane mode',
+      action: SettingsRowAction.toggleAirplane,
+      unavailable: _noRadio,
+    ),
+    const RowDef('Networks nearby', isSectionHeading: true, divided: false),
+    const RowDef(
+      'Refresh',
+      action: SettingsRowAction.scanWifi,
+      isCommand: true,
+      unavailable: _noWifiScan,
+    ),
+    // Places taken by what is in range: see [HubSlot].
+    const RowDef('Network in use', slot: HubSlot(HubList.networkInUse)),
+    for (var i = 0; i < HubSlot.nearbyNetworks; i++)
+      RowDef('Nearby network $i', slot: HubSlot(HubList.nearbyNetworks, i)),
+    const RowDef('WireGuard VPN', isSectionHeading: true),
+    const RowDef(
+      'WireGuard',
+      machine: MachineSetting.tunnel,
+      machineEditor: TunnelEditor<SettingsView>(_tunnelsOf),
+      unavailable: _noTunnel,
+    ),
+    const RowDef(
+      'Import a .conf',
+      icon: LucideIcons.upload,
+      description: 'From local storage',
+      action: SettingsRowAction.importTunnel,
+      navigates: true,
+      unavailable: _noWireGuard,
+    ),
+    const RowDef(
+      'Import from phone',
+      icon: LucideIcons.qrCode,
+      description: 'Local transfer via QR code',
+      action: SettingsRowAction.importTunnelFromPhone,
+      navigates: true,
+      unavailable: _noWireGuard,
+    ),
+    const RowDef('Bluetooth peripherals', isSectionHeading: true),
+    for (var i = 0; i < HubSlot.bluetoothDevices; i++)
+      RowDef('Bluetooth device $i', slot: HubSlot(HubList.bluetoothDevices, i)),
+    // The whole lists: every network, pairing, forgetting.
+    const RowDef('Full lists', isSectionHeading: true),
+    const RowDef(
       'Wi-Fi networks',
+      icon: LucideIcons.wifi,
+      description: 'Every network in range, saved or not',
       value: wifiSummary,
       action: SettingsRowAction.openWifiNetworks,
       navigates: true,
     ),
-    RowDef(
-      'Bluetooth',
-      value: _unavailable,
-      action: SettingsRowAction.toggleBluetooth,
-    ),
-    RowDef(
+    const RowDef(
       'Bluetooth devices',
+      icon: LucideIcons.bluetooth,
+      description: 'Search, pair and forget a device',
       value: bluetoothSummary,
       action: SettingsRowAction.openBluetoothDevices,
       navigates: true,
     ),
-    RowDef('VPN', isSectionHeading: true),
-    RowDef(
-      'WireGuard',
+    const RowDef(
+      'WireGuard tunnels',
+      icon: LucideIcons.keyRound,
+      description: 'Add or remove a tunnel',
       value: wireGuardSummary,
       action: SettingsRowAction.openWireGuard,
       navigates: true,
     ),
   ]),
-  CatDef('System', Icons.settings_outlined, [
-    const RowDef('General', isSectionHeading: true),
-    RowDef('Language', editor: _languageEditor),
-    const RowDef('Device', isSectionHeading: true),
-    RowDef('Version', value: (v, s, strings) => kAppVersion),
+  CatDef('System', LucideIcons.cpu, label: 'System & device', [
+    const RowDef('General and updates', isSectionHeading: true),
+    RowDef(
+      'Language',
+      title: 'Interface language',
+      editor: _languageEditor,
+      look: RowLook.segments,
+    ),
+    RowDef(
+      'Update channel',
+      editor: _updateChannelEditor,
+      look: RowLook.segments,
+    ),
+    // Drawn with the machine details, not as a row of its own.
+    RowDef(
+      'Version',
+      value: (v, s, strings) => kAppVersion,
+      needs: (machine) => false,
+    ),
     const RowDef(
       'Software update',
+      title: 'Search for updates',
+      icon: LucideIcons.refreshCw,
       value: appUpdateSummary,
       action: SettingsRowAction.checkOrInstallUpdate,
       isCommand: true,
-      description: 'Check and install updates from GitHub Releases',
+      description: 'GitHub Releases · Thomas-Sohier/launcher',
     ),
-    RowDef('Update channel', editor: _updateChannelEditor),
+    const RowDef('Machine details', isSectionHeading: true),
     RowDef(
       'System information',
       value: systemInfoSummary,
@@ -1127,9 +1598,12 @@ final List<CatDef> kSettingsSchema = [
           value: (v, s, strings) => _orUnknown(v.system.kernel, strings),
         ),
         RowDef(
-          'Uptime',
-          value: (v, s, strings) => switch (v.system.uptime) {
-            final up? => strings.uptime(up),
+          'Display',
+          value: (v, s, strings) => switch (v.screenSize) {
+            final size? => [
+              strings.resolution(size),
+              if (v.machine.refreshRate case final hz? when hz > 0) '$hz Hz',
+            ].join(' · '),
             null => strings.text('Unknown'),
           },
         ),
@@ -1143,49 +1617,73 @@ final List<CatDef> kSettingsSchema = [
         ),
         const RowDef('External storage', value: externalStorageSummary),
         RowDef(
-          'Display',
-          value: (v, s, strings) => switch (v.screenSize) {
-            final size? => strings.resolution(size),
-            null => strings.text('Unknown'),
-          },
-        ),
-        RowDef(
           'IP address',
           value: (v, s, strings) => _orUnknown(v.address, strings),
         ),
+        RowDef(
+          'Uptime',
+          value: (v, s, strings) => switch (v.system.uptime) {
+            final up? => strings.uptime(up),
+            null => strings.text('Unknown'),
+          },
+        ),
+        RowDef('Launcher version', value: (v, s, strings) => kAppVersion),
       ],
     ),
-    const RowDef('Diagnostics & rescue', isSectionHeading: true),
-    const RowDef('Logs', action: SettingsRowAction.openLogs, navigates: true),
+    const RowDef('Services', isSectionHeading: true),
     const RowDef(
       'System health',
       action: SettingsRowAction.openSystemHealth,
       navigates: true,
     ),
-    const RowDef(
-      'Reset controller',
-      action: SettingsRowAction.resetController,
-      isCommand: true,
-      description: 'Reconnects InputPlumber and restores controller profiles',
-    ),
+    const RowDef('Diagnostics & rescue', isSectionHeading: true),
     const RowDef(
       'Restart the Wi-Fi',
+      title: 'Restart Wi-Fi driver',
+      icon: LucideIcons.wifi,
       action: SettingsRowAction.restartWifi,
       isCommand: true,
-      description: 'Reloads the driver when no network answers any more',
+      description: 'Reloads the Wi-Fi card if no network responds',
+    ),
+    const RowDef(
+      'Reset controller',
+      title: 'Reset controller (InputPlumber)',
+      icon: LucideIcons.gamepad2,
+      action: SettingsRowAction.resetController,
+      isCommand: true,
+      description: 'Reconnects virtual controllers and restores profiles',
     ),
     const RowDef(
       'Force stop Steam',
+      icon: LucideIcons.shieldAlert,
       action: SettingsRowAction.forceStopSteam,
       isCommand: true,
-      description: 'Stops a stuck background Steam client',
+      description: 'Terminates a stuck Steam client in the background',
     ),
     const RowDef(
       'Export config backup',
+      title: 'Export configuration backup',
+      icon: LucideIcons.hardDriveDownload,
       action: SettingsRowAction.exportConfigBackup,
       isCommand: true,
       description:
-          'Copies settings, profiles and play history to a backup folder',
+          'Copies settings, per-game profiles and history to the backup folder of the launcher',
+    ),
+    const RowDef(
+      'Logs',
+      title: 'View system logs',
+      icon: LucideIcons.download,
+      action: SettingsRowAction.openLogs,
+      navigates: true,
+      description: 'Shows the latest events of the launcher',
+    ),
+    const RowDef('Reset', title: '', isSectionHeading: true),
+    const RowDef(
+      'Reset launcher settings',
+      icon: LucideIcons.rotateCcw,
+      action: SettingsRowAction.resetInterface,
+      isCommand: true,
+      description: 'Interface, home and sounds go back to their defaults',
     ),
   ]),
 ];

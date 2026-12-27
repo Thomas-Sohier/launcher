@@ -1,126 +1,89 @@
-// Styles of the Controllers & Bluetooth screen. It shares the frame of Settings
-// (SettingsStyle); what is specific to it — device cards, Bluetooth action
-// cards, status chips, the controller battery badge — is here.
+// Styles of the controllers: the full screen page (Controllers & Bluetooth) and
+// the card that sums them up in Settings. Rows, bars and text come from the
+// console surfaces and from SettingsStyle.
 
 import 'package:launcher_ui/src/theme/launcher_colors.dart';
+import 'package:launcher_ui/src/theme/launcher_radii.dart';
 import 'package:material_ui/material_ui.dart';
 
 @immutable
 class ControllersStyle {
-  const ControllersStyle(this.unit, this.colors);
+  const ControllersStyle(this.unit, this.colors, this._radii);
 
   final double unit;
   final LauncherColors colors;
+  final LauncherRadii _radii;
 
-  /// Banner of a failed refresh or Bluetooth error: a red a touch more
-  /// saturated than [LauncherColors.danger].
-  static const Color _alert = Color(0xFFFF5C6C);
+  double get _px => mockupPixel * unit;
 
   // --- Page ------------------------------------------------------------------
 
   EdgeInsets get pagePadding =>
-      EdgeInsets.fromLTRB(52 * unit, 34 * unit, 52 * unit, 28 * unit);
-  final double contentMaxWidth = 1200;
-  double get bannerGap => 22 * unit;
-  double get sectionTopGap => 34 * unit;
-  double get sectionTitleGap => 18 * unit;
+      EdgeInsets.symmetric(horizontal: 32 * _px, vertical: 24 * _px);
+  double get contentMaxWidth => 1024 * _px;
 
-  /// Space under a device card.
-  double get cardGap => 12 * unit;
+  /// Under this width the two columns are stacked.
+  double get twoColumnsMinWidth => 960 * _px;
+  double get columnGap => 24 * _px;
 
-  // --- Intro / section header ------------------------------------------------
+  /// Between a column's title, its cards and its notes.
+  double get sectionGap => 12 * _px;
 
-  double get introIconSize => 38 * unit;
-  double get introIconGap => 18 * unit;
-  double get introTitleGap => 5 * unit;
+  // --- Connected controller --------------------------------------------------
 
-  // --- Device card -----------------------------------------------------------
+  double get cardGap => 10 * _px;
+  EdgeInsets get cardPadding => EdgeInsets.all(16 * _px);
+  double get iconBox => 36 * _px;
+  double get iconSize => 16 * _px;
+  double get iconGap => 12 * _px;
+  double get metaGap => 6 * _px;
+  double get halvesGap => 12 * _px;
+  double get halfBarGap => 4 * _px;
 
-  /// Corner radius of cards and panels (not scaled with the interface).
-  final double cardRadius = 4;
-  BorderRadius get cardBorderRadius => BorderRadius.circular(cardRadius);
-  EdgeInsets get cardPadding =>
-      EdgeInsets.symmetric(horizontal: 24 * unit, vertical: 16 * unit);
-  double get cardIconBox => 48 * unit;
-  double get cardIconSize => 29 * unit;
-  double get cardIconGap => 20 * unit;
-  double get cardTextGap => 5 * unit;
-  double get cardMetaGap => 8 * unit;
-  double get cardBatteryGap => 12 * unit;
-  double get cardChevronSize => 28 * unit;
-  double get spinnerSize => 22 * unit;
-  final double spinnerStroke = 2.5;
-
-  BoxDecoration get cardIconBackground => BoxDecoration(
-    color: colors.accent.withValues(alpha: .14),
-    borderRadius: cardBorderRadius,
+  /// Square behind the icon of a controller; [outlined] on the full page.
+  BoxDecoration iconSquare({required bool outlined}) => BoxDecoration(
+    color: colors.accentSoft,
+    borderRadius: _radii.borderMd,
+    border: outlined
+        ? Border.all(color: colors.accentBorder, width: unit)
+        : null,
   );
 
-  BoxDecoration bluetoothIconBackground({required bool active}) =>
-      BoxDecoration(
-        color: (active ? colors.accent : colors.muted).withValues(alpha: .14),
-        borderRadius: cardBorderRadius,
-      );
+  // --- Bluetooth -------------------------------------------------------------
 
-  // --- Status chip -----------------------------------------------------------
-
-  /// Tone of the chip and of its dot.
-  Color statusTone({required bool connected}) =>
-      connected ? colors.success : colors.dangerSoft;
-
-  /// Colour of the chip's label.
-  Color statusLabel({required bool connected}) =>
-      connected ? colors.successSoft : colors.dangerSoft;
-
-  Color get pairedTone => colors.accent;
-  Color get pairedLabel => colors.accent;
-  Color get availableTone => colors.muted;
-  Color get availableLabel => colors.onSurface;
-  Color get busyTone => colors.accent;
-  Color get busyLabel => colors.accent;
-
-  BoxDecoration statusChip(Color tone) => BoxDecoration(
-    color: tone.withValues(alpha: .14),
-    borderRadius: BorderRadius.circular(3),
-    border: Border.all(color: tone.withValues(alpha: .5)),
+  double get deviceGap => 8 * _px;
+  EdgeInsets get devicePadding =>
+      EdgeInsets.symmetric(horizontal: 14 * _px, vertical: 12 * _px);
+  double get deviceActionGap => 6 * _px;
+  EdgeInsets get pillPadding =>
+      EdgeInsets.symmetric(horizontal: 10 * _px, vertical: 5 * _px);
+  BoxDecoration get pill => BoxDecoration(
+    color: colors.onSurface.withValues(alpha: .08),
+    borderRadius: _radii.borderSm,
   );
-  EdgeInsets get statusPadding =>
-      EdgeInsets.symmetric(horizontal: 14 * unit, vertical: 8 * unit);
-  final double statusDotSize = 10;
-  double get statusDotGap => 8 * unit;
-  double get chipIconSize => 14 * unit;
+  double get forgetBox => 28 * _px;
+  double get forgetIconSize => 14 * _px;
 
-  // --- Empty state and error banner -----------------------------------------
+  EdgeInsets get scanPadding =>
+      EdgeInsets.symmetric(horizontal: 12 * _px, vertical: 7 * _px);
+  double get scanGap => 6 * _px;
+  double get scanIconSize => 14 * _px;
 
-  EdgeInsets get emptyPadding =>
-      EdgeInsets.symmetric(vertical: 48 * unit, horizontal: 24 * unit);
-  BoxDecoration get emptyPanel => BoxDecoration(
-    color: colors.tile,
-    border: Border.all(color: colors.tileBorder),
-    borderRadius: cardBorderRadius,
-  );
-  double get emptyIconSize => 56 * unit;
-  double get emptyIconGap => 16 * unit;
-  double get emptyTextGap => 8 * unit;
+  EdgeInsets get notePadding => EdgeInsets.all(20 * _px);
 
-  EdgeInsets get bannerPadding => EdgeInsets.all(16 * unit);
+  // --- Summary in Settings ---------------------------------------------------
+
+  EdgeInsets get summaryPadding =>
+      EdgeInsets.symmetric(horizontal: 14 * _px, vertical: 10 * _px);
+  EdgeInsets get footnotePadding => EdgeInsets.symmetric(horizontal: 4 * _px);
+
+  // --- Error banner ----------------------------------------------------------
+
+  EdgeInsets get bannerPadding => EdgeInsets.all(12 * _px);
   BoxDecoration get errorBanner => BoxDecoration(
-    color: _alert.withValues(alpha: .12),
-    border: Border.all(color: _alert.withValues(alpha: .5)),
-    borderRadius: cardBorderRadius,
+    color: colors.alert.withValues(alpha: .12),
+    border: Border.all(color: colors.alert.withValues(alpha: .5), width: unit),
+    borderRadius: _radii.borderLg,
   );
-  double get bannerIconGap => 12 * unit;
-
-  // --- Battery badge ---------------------------------------------------------
-
-  /// Badge of a controller's charge: tinted by the battery state.
-  BoxDecoration batteryBadge(Color tone) => BoxDecoration(
-    color: tone.withValues(alpha: .12),
-    borderRadius: BorderRadius.circular(3),
-    border: Border.all(color: tone.withValues(alpha: .45)),
-  );
-  EdgeInsets get batteryPadding =>
-      EdgeInsets.symmetric(horizontal: 12 * unit, vertical: 8 * unit);
-  double get batteryGlyphSize => 18 * unit;
-  double get batteryGap => 10 * unit;
+  double get bannerIconGap => 8 * _px;
 }

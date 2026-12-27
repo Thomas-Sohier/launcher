@@ -27,6 +27,44 @@ class AppStrings {
   /// The custom performance mode, short enough for a segment.
   String get customModeShort => isFrench ? 'Perso' : 'Custom';
 
+  /// Status of a muted microphone.
+  String get microphoneMuted => isFrench ? 'Muet' : 'Muted';
+
+  /// Frames per second, as written after a figure.
+  String get frameUnit => isFrench ? 'IPS' : 'FPS';
+
+  /// State of a switch, in the singular.
+  String switchState({required bool on}) =>
+      isFrench ? (on ? 'Activé' : 'Désactivé') : (on ? 'On' : 'Off');
+
+  /// Scope strip of the game configuration: how far a game departs from the
+  /// global profile.
+  String gameOverrides(int count) => switch (count) {
+    0 => isFrench ? 'Identique au global' : 'Same as global',
+    1 => isFrench ? '1 surcharge' : '1 override',
+    _ => isFrench ? '$count surcharges' : '$count overrides',
+  };
+
+  String gameChanges(int count) => isFrench
+      ? '$count modification${count > 1 ? 's' : ''}'
+      : '$count change${count == 1 ? '' : 's'}';
+
+  String overridesOf(String game) =>
+      isFrench ? 'Surcharges actives pour $game' : 'Active overrides for $game';
+
+  String clearsOverridesOf(String game) => isFrench
+      ? 'Efface toutes les surcharges enregistrées pour $game'
+      : 'Clears every override saved for $game';
+
+  /// What the global profile says, after "Modified for this game".
+  String globalValue(String value) =>
+      isFrench ? 'Global : $value' : 'Global: $value';
+
+  /// "Last launched: RetroArch · 2 h ago", under the home row. The sort order
+  /// of the same English name reads "Derniers lancés".
+  String lastLaunch(String value) =>
+      isFrench ? 'Dernier lancement : $value' : 'Last launched: $value';
+
   String labelled(String label, Object value) =>
       '${text(label)}${isFrench ? ' :' : ':'} $value';
 
@@ -193,7 +231,7 @@ class AppStrings {
       isFrench ? 'Bande de « $ssid »' : 'Band of “$ssid”';
 
   String wifiChannel(int channel) =>
-      isFrench ? 'canal $channel' : 'channel $channel';
+      isFrench ? 'Canal $channel' : 'Channel $channel';
 
   /// [band] is an AppStrings key.
   String wifiBandSet(String ssid, String band) => labelled(ssid, text(band));
@@ -205,6 +243,58 @@ class AppStrings {
     ConnectionLink.connected => isFrench ? 'Connecté' : 'Connected',
   };
 
+  /// State of a device this machine knows but is not connected to.
+  String get devicePaired => isFrench ? 'Appairé' : 'Paired';
+
+  String devicesConnected(int count) =>
+      isFrench ? '$count connecté${count > 1 ? 's' : ''}' : '$count connected';
+
+  String linkSpeed(int mbps) => isFrench ? '$mbps Mbit/s' : '$mbps Mbps';
+
+  /// Settings › Connections › a network: the band it keeps to, or the one it
+  /// happens to use.
+  String bandForced(String band) => isFrench
+      ? 'Bande de fréquence · $band forcée'
+      : 'Frequency band · $band forced';
+  String bandFree(String? inUse) => [
+    if (isFrench) 'Bande de fréquence · Auto' else 'Frequency band · Auto',
+    if (inUse != null) '($inUse)',
+  ].join(' ');
+
+  /// The access point a network keeps to, or may leave; its address when known.
+  String accessPointKept(String? address) => address == null
+      ? text('Pinned access point · no roaming to other access points')
+      : isFrench
+      ? 'Figé sur $address · aucune recherche d’autre borne'
+      : 'Pinned to $address · no roaming to other access points';
+  String accessPointFree(String? address) => address == null
+      ? text('May automatically switch to another access point')
+      : isFrench
+      ? 'BSSID actuel $address · peut basculer vers un répéteur'
+      : 'Current BSSID $address · may switch to a repeater';
+
+  String framesPerSecond(int fps) => '$fps $frameUnit';
+
+  /// Settings › Controllers, then the title of the full screen page.
+  String activeControllers(int count) => isFrench
+      ? '$count manette${count > 1 ? 's' : ''} active${count > 1 ? 's' : ''}'
+      : '$count active controller${count == 1 ? '' : 's'}';
+
+  String activeCount(int count) =>
+      isFrench ? '$count active${count > 1 ? 's' : ''}' : '$count active';
+
+  /// Link of a Bluetooth device, whatever its kind.
+  String bluetoothLink({required bool connected, required bool paired}) =>
+      switch ((connected, paired)) {
+        (true, _) => isFrench ? 'Connecté' : 'Connected',
+        (false, true) => isFrench ? 'Appairé' : 'Paired',
+        _ => text('Available'),
+      };
+
+  /// Charge of the two halves of a detachable controller, side by side.
+  String controllerHalf({required bool left, required String charge}) =>
+      '${left ? (isFrench ? 'G' : 'L') : (isFrench ? 'D' : 'R')} $charge';
+
   String gameCount(int count) => isFrench
       ? '$count jeu${count > 1 ? 'x' : ''}'
       : '$count game${count == 1 ? '' : 's'}';
@@ -215,28 +305,46 @@ class AppStrings {
     _ => '$count folder${count == 1 ? '' : 's'}',
   };
 
-  /// Summary shown on Home › Status bar: e.g. `24-hour · 4 items` /
-  /// `24 h · 4 éléments`.
-  String statusBarSummary({
-    required bool showClock,
-    required bool h24,
-    required int itemCount,
-  }) {
-    final clock = showClock
-        ? (isFrench ? (h24 ? '24 h' : '12 h') : (h24 ? '24-hour' : '12-hour'))
-        : text('Hidden');
-    final items = isFrench
-        ? '$itemCount élément${itemCount > 1 ? 's' : ''}'
-        : '$itemCount item${itemCount == 1 ? '' : 's'}';
-    return '$clock · $items';
-  }
+  /// Library: what the catalogue holds, then what each source gave.
+  String indexedItems(int count) => isFrench
+      ? '$count élément${count > 1 ? 's' : ''} indexé${count > 1 ? 's' : ''}'
+      : '$count item${count == 1 ? '' : 's'} indexed';
 
-  /// Summary shown on Library › Automatic sources: e.g. `4 active` / `4 actives`.
-  String activeSourceCount(int count) => switch (count) {
-    0 => isFrench ? 'Aucune' : 'None',
-    _ when isFrench => '$count active${count > 1 ? 's' : ''}',
-    _ => '$count active',
-  };
+  String catalogueRefreshed(int count) => isFrench
+      ? 'Catalogue synchronisé · ${indexedItems(count)}'
+      : 'Catalogue refreshed · ${indexedItems(count)}';
+
+  String steamGamesFound(int count) => isFrench
+      ? '$count jeu${count > 1 ? 'x' : ''} détecté${count > 1 ? 's' : ''}'
+      : '${gameCount(count)} found';
+
+  String flatpaksFound(int count) => isFrench
+      ? '$count app${count > 1 ? 's' : ''} détectée${count > 1 ? 's' : ''}'
+      : '$count app${count == 1 ? '' : 's'} found';
+
+  String romsFound(int count) => isFrench
+      ? '$count ROM${count > 1 ? 's' : ''} indexée${count > 1 ? 's' : ''}'
+      : '$count ROM${count == 1 ? '' : 's'} indexed';
+
+  String desktopEntriesFound(int count) => isFrench
+      ? '$count entrée${count > 1 ? 's' : ''} détectée${count > 1 ? 's' : ''}'
+      : '$count entr${count == 1 ? 'y' : 'ies'} found';
+
+  /// Applications: how many the filter shows, or the machine holds.
+  String shownCount(int count) =>
+      isFrench ? '$count affichée${count > 1 ? 's' : ''}' : '$count shown';
+
+  String detectedCount(int count) =>
+      isFrench ? '$count détectée${count > 1 ? 's' : ''}' : '$count found';
+
+  String performanceProfileOf(String title) => isFrench
+      ? 'Profil de performances de $title'
+      : 'Performance profile of $title';
+
+  /// Applications played at least once (`6 titres`).
+  String titleCount(int count) => isFrench
+      ? '$count titre${count > 1 ? 's' : ''}'
+      : '$count title${count == 1 ? '' : 's'}';
 
   String connectedControllers(int count) => isFrench
       ? '$count manette${count == 1 ? '' : 's'} connectée${count == 1 ? '' : 's'}'
@@ -288,6 +396,10 @@ class AppStrings {
         : 'Controller battery low: $name$level';
   }
 
+  /// [text] with a capital, where it starts a value of its own.
+  String sentence(String text) =>
+      text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
+
   /// How long ago [at] was: "à l’instant", "il y a 12 min", "il y a 2 h",
   /// "il y a 3 j", then the plain date for anything older than a week.
   String ago(DateTime at, DateTime now) {
@@ -313,15 +425,26 @@ class AppStrings {
 
   /// Time played: "25 min jouées", "1 h 30 jouées", whole hours from 10 h.
   /// Null under a minute.
-  String? played(Duration time) {
+  String? played(Duration time) => switch (playSpan(time)) {
+    null => null,
+    final span => isFrench ? '$span jouées' : '$span played',
+  };
+
+  /// Time spent in an application, on its page.
+  String? playedFor(Duration time) => switch (playSpan(time)) {
+    null => null,
+    final span => isFrench ? '$span joués' : '$span played',
+  };
+
+  /// The bare time of [played]: "25 min", "1 h 30", "42 h".
+  String? playSpan(Duration time) {
     if (time.inMinutes < 1) return null;
     final minutes = time.inMinutes % 60;
-    final span = time.inHours < 1
+    return time.inHours < 1
         ? '${time.inMinutes} min'
         : time.inHours >= 10 || minutes == 0
         ? '${time.inHours} h'
         : '${time.inHours} h ${'$minutes'.padLeft(2, '0')}';
-    return isFrench ? '$span jouées' : '$span played';
   }
 
   /// Uptime: "3 j 4 h", "5 h 12 min", "12 min".
@@ -397,10 +520,6 @@ class AppStrings {
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
   ];
-
-  String get controllerHelp => isFrench
-      ? 'Les périphériques d’entrée compatibles sont détectés automatiquement.'
-      : 'Compatible input devices are detected automatically.';
 }
 
 const _fr = <String, String>{
@@ -511,7 +630,7 @@ const _fr = <String, String>{
   'Last launched first, or the order of the configuration':
       'Dernier lancé en premier, ou ordre de la configuration',
   'Controllers': 'Manettes',
-  'Controllers & Bluetooth': 'Manettes & Bluetooth',
+  'Controllers & Bluetooth': 'Manettes et Bluetooth',
   'Guide button': 'Bouton Guide',
   'Connected controllers': 'Manettes connectées',
   'Connected': 'Connectée',
@@ -635,9 +754,9 @@ const _fr = <String, String>{
   'Remove this tunnel?': 'Supprimer ce tunnel ?',
   'Network forgotten': 'Réseau oublié',
   'Band': 'Bande',
-  'Signal strength': 'Puissance du signal',
+  'Signal strength': 'Force du signal',
   'Frequency': 'Fréquence',
-  'Link speed': 'Vitesse de connexion',
+  'Link speed': 'Débit de liaison',
   'Security': 'Sécurité',
   'Gateway': 'Passerelle',
   'DNS servers': 'Serveurs DNS',
@@ -734,9 +853,9 @@ const _fr = <String, String>{
   'Charging': 'En charge',
   'Time': 'Heure',
   'Home': 'Accueil',
-  'Folder organisation': 'Organisation en dossiers',
+  'Folder organisation': 'Organisation des dossiers',
   'Tile order': 'Ordre des tuiles',
-  'Tiles per row': 'Tuiles par rangée',
+  'Tiles per row': 'Tuiles par ligne',
   'Interface size': 'Taille de l’interface',
   'Animations': 'Animations',
   'Adjust': 'Ajuster',
@@ -782,9 +901,9 @@ const _fr = <String, String>{
       'Mises à jour indisponibles sur cette installation',
   'Machine': 'Machine',
   'Operating system': 'Système',
-  'Kernel': 'Noyau',
-  'Uptime': 'Démarré depuis',
-  'Disk': 'Disque',
+  'Kernel': 'Noyau Linux',
+  'Uptime': 'Temps d’activité',
+  'Disk': 'Disque interne',
   'Display': 'Affichage',
   'IP address': 'Adresse IP',
   'Unknown': 'Inconnu',
@@ -800,7 +919,6 @@ const _fr = <String, String>{
   'Applications': 'Applications',
   'Installed applications': 'Applications installées',
   'Steam games': 'Jeux Steam',
-  'Close Steam after the game': 'Fermer Steam après la partie',
   'What is it for?': 'À quoi ça sert ?',
   'Not installed': 'Non installé',
   'Detected': 'Détecté',
@@ -918,14 +1036,13 @@ const _fr = <String, String>{
   'If a game no longer starts, turn this off before starting it again.':
       'Si un jeu ne démarre plus, coupez ce réglage ici avant de le relancer.',
   'Game configuration': 'Configuration des jeux',
-  'Global defaults': 'Réglages globaux',
   'Configure': 'Configurer',
   'CPU affinity, TDP, display, FSR 4, MAKO and overlay':
       'Affinité CPU, TDP, affichage, FSR 4, MAKO et overlay',
   'CPU & Performance': 'CPU et performances',
   'Display & Upscaling': 'Affichage et mise à l’échelle',
-  'Display & Graphics': 'Affichage et graphismes',
-  'Controller & Gyro': 'Manette et gyro',
+  'Display & Graphics': 'Affichage & Graphismes',
+  'Controller & Gyro': 'Manette & Gyro',
   'Summary': 'Résumé',
   'Graphics & Upscaling': 'Graphismes et upscaling',
   'OptiScaler — Advanced': 'OptiScaler — Avancé',
@@ -979,21 +1096,17 @@ const _fr = <String, String>{
   'Dynamic': 'Dynamique',
   'Flatpak applications': 'Applications Flatpak',
   'Desktop entries': 'Entrées de bureau',
-  'Refresh applications': 'Actualiser les applications',
-  'Refresh now': 'Actualiser',
-  'Applications refreshed': 'Applications actualisées',
   'Square': 'Carré',
   'Custom': 'Personnalisé',
   'Blue': 'Bleu',
   'Purple': 'Violet',
   'White': 'Blanc',
   'Cyan Bazzite': 'Cyan Bazzite',
-  'Glacier Blue': 'Bleu Glacier',
+  'Steam Blue': 'Bleu Steam',
   'Emerald': 'Émeraude',
-  'Deck Violet': 'Violet Deck',
-  'Grid columns': 'Colonnes de la grille',
-  'Tiles per row in a folder and in All software':
-      'Tuiles par rangée dans un dossier et dans Tous les logiciels',
+  'Grid columns': 'Colonnes visibles',
+  'Tiles across the home screen and the folder grids':
+      'Tuiles par rangée à l’accueil et dans les dossiers',
   'Green': 'Vert',
   'Red': 'Rouge',
   'Paused': 'En pause',
@@ -1067,7 +1180,7 @@ const _fr = <String, String>{
   'Select': 'Sélectionner',
   'Back': 'Retour',
   'Close': 'Fermer',
-  'Start': 'Démarrer',
+  'Play': 'Lancer',
   'Open': 'Ouvrir',
   'Run': 'Lancer',
   'Power': 'Alimentation',
@@ -1079,14 +1192,18 @@ const _fr = <String, String>{
   'Favorites': 'Favoris',
   'Favorite': 'Favori',
   'All software': 'Tous les logiciels',
-  'Last launched': 'Dernier lancement',
+  'Last launched': 'Derniers lancés',
   'All': 'Tout',
   'Emulation': 'Émulation',
   'PC games': 'Jeux PC',
   'My additions': 'Mes ajouts',
   'Added to favourites': 'Ajoutée aux favoris',
   'Removed from favourites': 'Retirée des favoris',
-  'Information': 'Informations',
+  'Game profile (performance & graphics)': 'Profil du jeu (perfs & graphismes)',
+  'Add to favourites': 'Ajouter aux favoris',
+  'Remove from favourites': 'Retirer des favoris',
+  'Technical details': 'Détails techniques',
+  'Launch command': 'Commande de lancement',
   'Remove from the list': 'Retirer de la liste',
   'Removed from the list': 'Retirée de la liste',
   'Close software': 'Fermer le logiciel',
@@ -1136,11 +1253,7 @@ const _fr = <String, String>{
   'Cyan': 'Cyan',
   'Games': 'Jeux',
   'Game folders': 'Dossiers de jeux',
-  'Detected games': 'Jeux détectés',
-  'Scan folders again': 'Analyser à nouveau',
-  'Scan now': 'Analyser',
   'Scanning…': 'Analyse…',
-  'Windows games (.exe)': 'Jeux Windows (.exe)',
   'Disabled': 'Désactivés',
   'Add a folder…': 'Ajouter un dossier…',
   'Use this folder': 'Utiliser ce dossier',
@@ -1161,7 +1274,6 @@ const _fr = <String, String>{
   'File': 'Fichier',
   'Arguments': 'Arguments',
   'Working folder': 'Dossier de travail',
-  'While the Guide menu is open': 'Pendant le menu Guide',
   'Second line under the name of the tile':
       'Seconde ligne sous le nom de la tuile',
   'A few letters shown on the tile': 'Quelques lettres affichées sur la tuile',
@@ -1174,18 +1286,8 @@ const _fr = <String, String>{
       'Dossier depuis lequel le programme démarre',
   'Sway only: the game session is always full screen':
       'Sway seulement : la session de jeu est toujours en plein écran',
-  'What the Guide button does while this application runs':
-      'Ce que fait le bouton Guide pendant que l’application tourne',
   'Pause it (games), keep it shown (streaming) or let it play (music)':
       'La geler (jeux), la garder affichée (streaming) ou la laisser jouer (musique)',
-  'Its tile goes away; the file is not deleted':
-      'Sa tuile disparaît ; le fichier n’est pas supprimé',
-  'Opens the Guide menu': 'Ouvre le menu Guide',
-  'Goes to the home screen': 'Revient à l’accueil',
-  'Closes it': 'La ferme',
-  'Pauses it': 'La met en pause',
-  'Keeps it on screen': 'La laisse affichée',
-  'Lets it play behind': 'La laisse jouer derrière',
   'Unclosed quote: nothing was saved':
       'Guillemet non fermé : rien n’a été enregistré',
   'No application added yet': 'Aucune application ajoutée',
@@ -1197,19 +1299,17 @@ const _fr = <String, String>{
   'Add an application…': 'Ajouter une application…',
   'Add an application': 'Ajouter une application',
   'Choose a file…': 'Choisir un fichier…',
-  'A program or a .desktop file': 'Un programme ou un fichier .desktop',
   'The applications installed on this machine appear here.':
       'Les applications installées sur cette machine apparaissent ici.',
   'Program': 'Programme',
   'Already added': 'Déjà ajoutée',
-  'Already on the home screen': 'Déjà à l’accueil',
+  'Already on the home screen': 'Déjà sur l’accueil',
   'Choose an application': 'Choisir une application',
   'No applications': 'Aucune application',
   'Edit': 'Modifier',
   'Image': 'Image',
   'No image': 'Sans image',
   'Full screen': 'Plein écran',
-  'Remove this application': 'Retirer cette application',
   'Application updated': 'Application modifiée',
   'Application added': 'Application ajoutée',
   'Application removed': 'Application retirée',
@@ -1267,8 +1367,6 @@ const _fr = <String, String>{
   'Folder removed': 'Dossier retiré',
   'Folder already added': 'Dossier déjà ajouté',
   'Could not open the folder': 'Impossible d’ouvrir le dossier',
-  'Add a game folder first': 'Ajoutez d’abord un dossier de jeux',
-  'Scanning game folders…': 'Analyse des dossiers de jeux…',
   'Could not scan the game folders':
       'Impossible d’analyser les dossiers de jeux',
   'Search': 'Recherche',
@@ -1279,7 +1377,7 @@ const _fr = <String, String>{
   'No matching applications': 'Aucune application correspondante',
   'Press A again to enable Airplane mode (turns off Bluetooth)':
       'Appuyez à nouveau sur A pour activer le mode avion (coupe le Bluetooth)',
-  'Home filters': 'Filtres d’accueil',
+  'Home filters': 'Filtres sur l’accueil',
   'Switch between source rows on the home screen with L and R':
       'Changer de rangée par source sur l’accueil avec L et R',
   'Low battery warning': 'Alerte batterie faible',
@@ -1292,7 +1390,7 @@ const _fr = <String, String>{
   'Eco FPS limit': 'Limite FPS en mode éco',
   'Eco mode off': 'Mode éco désactivé',
   'Battery eco': 'Éco batterie',
-  'AC / Battery profile': 'Profil secteur / batterie',
+  'AC / Battery profile': 'Profil Secteur / Batterie',
   'Switches TDP and refresh rate when plugged or unplugged':
       'Bascule le TDP et le taux de rafraîchissement selon l’alimentation',
   'Upper limit: a game set lower keeps its own value':
@@ -1321,7 +1419,7 @@ const _fr = <String, String>{
   'RightPaddle1': 'Palette droite 1',
   'RightPaddle2': 'Palette droite 2',
   'RightPaddle3': 'Palette droite 3',
-  'Smart dock mode': 'Mode dock intelligent',
+  'Smart dock mode': 'Mode Dock intelligent',
   'Blanks internal screen and routes audio to HDMI on external display':
       'Éteint l’écran interne et bascule l’audio vers HDMI sur écran externe',
   'Controls': 'Réglages',
@@ -1361,17 +1459,16 @@ const _fr = <String, String>{
       'Économie garde des fréquences plus basses pour la batterie ; Perf privilégie la réactivité et des fréquences plus élevées.',
   // Settings sidebar zones & reorganized categories / sections / sub-menus.
   'Interface': 'Interface',
-  'Games & apps': 'Jeux & applications',
-  'Hardware & power': 'Matériel & énergie',
+  'Games & apps': 'Jeux et apps',
+  'Hardware & power': 'Matériel et énergie',
   'Theme & readability': 'Thème et lisibilité',
   'Layout': 'Disposition',
-  'Grid density': 'Densité de la grille',
+  'Grid density': 'Densité de grille',
   'Screen elements': 'Éléments d’écran',
   'Automatic sources': 'Sources automatiques',
-  'Launch & performance': 'Lancement et performances',
   'Devices': 'Périphériques',
-  'Feedback & lighting': 'Retours et éclairage',
-  'Power & display': 'Énergie & écran',
+  'Feedback & lighting': 'Retour haptique et LEDs Legion Go',
+  'Power & display': 'Énergie et écran',
   'General': 'Général',
   'Device': 'Appareil',
   'System information': 'Informations système',
@@ -1512,7 +1609,7 @@ const _fr = <String, String>{
   'Close game and switch': 'Fermer le jeu et basculer',
   'Close game and restart': 'Fermer le jeu et redémarrer',
   // Diagnostics, log viewer, system health & rescue actions.
-  'Diagnostics & rescue': 'Diagnostic et secours',
+  'Diagnostics & rescue': 'Diagnostics et dépannage',
   'Diagnostics': 'Diagnostic',
   'Logs': 'Journal',
   'System health': 'État du système',
@@ -1638,6 +1735,30 @@ const _fr = <String, String>{
   'Mute microphone': 'Couper le microphone',
   'Synced with the quick menu': 'Synchronisé avec le menu rapide',
   'Status bar and shortcuts': 'Barre d’état et raccourcis',
+  'Could not switch the audio output': 'Impossible de changer la sortie audio',
+  'System & device': 'Système & appareil',
+  'Play statistics': 'Statistiques d’activité',
+  'Readability and behaviour': 'Lisibilité et comportement',
+  'Interface animations': 'Animations de l’interface',
+  'Smooth transitions of the drawers and the controller focus':
+      'Transitions fluides des tiroirs et du focus manette',
+  'Complete quick menu by default': 'Menu rapide complet par défaut',
+  'Shows every expert setting (GPU, CPU, SMT) as soon as it opens':
+      'Affiche tous les réglages experts (GPU, CPU, SMT) dès l’ouverture',
+  'Shows the bar of the sources, changed with L and R':
+      'Affiche la barre des sources, à changer avec L et R',
+  'Shows the left / right level in the top bar':
+      'Affiche le niveau gauche / droite dans la barre haute',
+  'Show the network': 'Afficher le réseau',
+  'Launcher sound effects': 'Effets sonores du launcher',
+  'Discreet sounds when moving with the controller':
+      'Retours sonores discrets au déplacement à la manette',
+  'Not available: the system has no equalizer':
+      'Non disponible : le système n’a pas d’égaliseur',
+  'Not available: set by the system session':
+      'Non disponible : réglé par la session du système',
+  'Changes apply live to the home screen and the quick menu':
+      'Modifications appliquées en direct sur l’accueil et le menu rapide',
   'Clock in the status bar': 'Horloge dans la barre d’état',
   'Show date': 'Afficher la date',
   'Show console battery': 'Afficher la batterie console',
@@ -1680,8 +1801,59 @@ const _fr = <String, String>{
   'Apps': 'Apps',
   'Configured applications': 'Applications configurées',
   'No application in this category': 'Aucune application dans cette catégorie',
-  'Show all applications': 'Afficher toutes les applications',
   'Local application': 'Application locale',
+  // Library and Applications pages.
+  'No automatic source': 'Aucune source auto',
+  'Add an installed application': 'Ajouter une application installée',
+  'Games installed with Steam': 'Jeux installés avec Steam',
+  'Launch and synchronisation': 'Exécution et synchronisation',
+  'Not needed: Windows starts them itself':
+      'Inutile : Windows les démarre lui-même',
+  'Refresh the catalogue': 'Actualiser le catalogue',
+  'Scanning the sources…': 'Analyse des sources en cours…',
+  'Global game configuration': 'Configuration globale des jeux',
+  'microSD card': 'Carte microSD',
+  'All of them': 'Toutes',
+  'Filter': 'Filtre',
+  'Back on the home screen': 'De nouveau à l’accueil',
+  'Back to home': 'Retour à l’accueil',
+  'Close the app': 'Fermer l’app',
+  'Pause menu': 'Menu pause',
+  'Yes': 'Oui',
+  'No, stays on screen': 'Non, reste affichée',
+  'No, keeps playing': 'Non, continue',
+  'Cover image': 'Image de jaquette',
+  'Presentation': 'Présentation',
+  'Neutral monogram · press to choose an image':
+      'Monogramme neutre · cliquer pour choisir une image',
+  'Custom cover active · press to replace it':
+      'Jaquette personnalisée active · cliquer pour la remplacer',
+  'Pin as a favourite on the home screen': 'Épingler en favori sur l’accueil',
+  'Shows the application in the favourites row':
+      'Affiche l’application dans l’onglet Favoris',
+  'Hide from the home screen': 'Masquer de l’accueil',
+  'Keeps the application here, without its tile':
+      'Garde l’application ici, sans sa tuile',
+  'Launch in full screen': 'Lancer en plein écran',
+  'Launch and session': 'Lancement et session',
+  'Guide button action': 'Action du bouton Guide',
+  'What a short press does during the session':
+      'Comportement lors d’un appui court pendant la session',
+  'Pause in the background': 'Mettre en pause en arrière-plan',
+  'Suspends the process under the Guide menu and on the home':
+      'Suspend le processus pendant le menu Guide et à l’accueil',
+  'Profile and management': 'Profil et gestion',
+  'TDP, frame rate limit, OptiScaler, MAKO and controller for this title':
+      'TDP, limite d’IPS, OptiScaler, MAKO et manette dédiés à ce titre',
+  'Remove from the list of applications':
+      'Retirer de la liste des applications',
+  'Removes the tile without uninstalling the program':
+      'Supprime la tuile du launcher sans désinstaller le programme',
+  'Applications installed on the system':
+      'Applications installées sur le système',
+  'Added': 'Ajoutée',
+  'Pick an executable, an AppImage or a .desktop file':
+      'Sélectionner un exécutable, un AppImage ou un fichier .desktop',
   // Library hub.
   'No automatic sources': 'Aucune source auto',
   'Last scan': 'Dernier scan',
@@ -1713,7 +1885,6 @@ const _fr = <String, String>{
   'Frees RAM as soon as a Steam title closes':
       'Libère la RAM dès qu’un titre Steam est quitté',
   'Maintenance': 'Maintenance',
-  'Rescan library now': 'Rescanner la bibliothèque maintenant',
   'Re-indexes Steam, Flatpak, emulation and local folders':
       'Réindexe Steam, Flatpak, l’émulation et vos dossiers locaux',
   'Performance & game profiles': 'Perfs & profils jeux',
@@ -1850,13 +2021,47 @@ const _fr = <String, String>{
   'Forget this network': 'Oublier ce réseau',
   'Deletes the password, preferred band and pinned access point':
       'Supprime le mot de passe, la bande préférée et la borne figée',
+  'Active frequency': 'Fréquence active',
+  'Networks nearby': 'Réseaux Wi-Fi',
+  'Bluetooth peripherals': 'Périphériques Bluetooth',
+  'Full lists': 'Listes complètes',
+  'Every network in range, saved or not':
+      'Tous les réseaux à portée, enregistrés ou non',
+  'Search, pair and forget a device':
+      'Rechercher, appairer et oublier un appareil',
+  'WireGuard tunnels': 'Tunnels WireGuard',
+  'Add or remove a tunnel': 'Ajouter ou retirer un tunnel',
+  'Wi-Fi is turned off': 'Le Wi-Fi est désactivé',
+  'Tunnel turned off': 'Tunnel désactivé',
+  'This network is joined by itself': 'Ce réseau est rejoint automatiquement',
+  'This network is no longer joined by itself':
+      'Ce réseau n’est plus rejoint automatiquement',
+  'Hide': 'Masquer',
+  'Show': 'Afficher',
+  // Settings > System.
+  'General and updates': 'Général et mises à jour',
+  'Search for updates': 'Vérifier les mises à jour',
+  'Machine details': 'Informations système',
+  'Launcher version': 'Version du launcher',
+  'Services': 'Santé du système',
+  'Reloads the Wi-Fi card if no network responds':
+      'Recharge la carte Wi-Fi si aucun réseau ne répond plus',
+  'Copies settings, per-game profiles and history to the backup folder of the launcher':
+      'Copie réglages, profils par jeu et historique dans le dossier de sauvegarde du launcher',
+  'Shows the latest events of the launcher':
+      'Affiche les derniers événements du launcher',
+  'Interface, home and sounds go back to their defaults':
+      'Interface, accueil et sons reviennent à leurs valeurs par défaut',
+  'Yes, reset': 'Oui, réinitialiser',
+  'Appearance, home, status bar, sounds and quick menu go back to their defaults. Your games, folders, favourites, profile and language are kept.':
+      'Apparence, accueil, barre d’état, sons et menu rapide reviennent à leurs valeurs par défaut. Vos jeux, dossiers, favoris, profil et langue sont conservés.',
   // GameConfigView.
   'Power mode': 'Mode d’énergie',
   'Manual GPU clock': 'Horloge GPU manuelle',
   'SMT (logical threads)': 'SMT (Threads logiques)',
   'Image filter': 'Filtre d’image',
   'FSR sharpness': 'Netteté FSR',
-  'Stats (MangoHud)': 'Statistiques (MangoHud)',
+  'Stats (MangoHud)': 'Stats (MangoHud)',
   'Colour vibrance': 'Éclat des couleurs',
   'Stick deadzone': 'Zone morte des sticks',
   'Right paddle R4': 'Palette droite R4',
@@ -1893,4 +2098,121 @@ const _fr = <String, String>{
   'Reset all to global profile': 'Tout réinitialiser au profil global',
   'Global (default)': 'Global (défaut)',
   'Full-screen view': 'Vue plein écran',
+  'Left paddle (L4)': 'Palette gauche (L4)',
+  'Left paddle (L5)': 'Palette gauche (L5)',
+  'Right paddle (R4)': 'Palette droite (R4)',
+  'Right paddle (R5)': 'Palette droite (R5)',
+  'Stats hidden': 'Masquées',
+  'Unpin': 'Désépingler',
+  'Turn MAKO on first': 'Activez d’abord MAKO',
+  'Depends on an option that is off': 'Dépend d’une option désactivée',
+  'Set by the mode': 'Géré par le mode',
+  'Follows the global profile': 'Suit déjà le profil global',
+  'CPU turbo boost': 'CPU Boost',
+  'Display refresh': 'Rafraîchissement',
+  'Upscaling engine': 'Upscaler',
+  'Screen refresh': 'Rafraîchissement écran',
+  'SMT (multithreading)': 'SMT (multithreading)',
+  'Full stats': 'Complet',
+  'Gamescope and display': 'Gamescope et affichage',
+  'Scaling and presentation': 'Mise à l’échelle et présentation',
+  'Sticks': 'Sticks',
+  'Reset overrides': 'Réinitialisation',
+  'MAKO — Advanced': 'MAKO — Avancé',
+  'R stick': 'Stick D',
+  'L2 aim': 'Visée L2',
+  'L1 aim': 'Visée L1',
+  'Frame limit': 'Limite d’images',
+  'MangoHud stats': 'Stats MangoHud',
+  'Turning it off saves battery in light games':
+      'Désactiver économise la batterie sur les jeux légers',
+  'Worth turning off for some emulators':
+      'Utile à désactiver sur certains émulateurs',
+  'DualSense enables native gyro and touchpad in compatible games.':
+      'DualSense active le gyroscope natif et le pavé tactile sur les jeux compatibles.',
+  'Not available on this machine': 'Non disponible sur cette machine',
+  'Not available in this session': 'Non disponible dans cette session',
+  'Not available: no system control for it':
+      'Non disponible : aucun réglage système',
+  'Not available: gyro always on in this mode':
+      'Non disponible : gyroscope toujours actif dans ce mode',
+  'Not available with this controller driver':
+      'Non disponible avec ce pilote de manette',
+  'Global setting: change it in the global profile':
+      'Réglage global : à changer dans le profil global',
+  'Fixed by the global profile': 'Fixée par le profil global',
+  'Not available for Steam games': 'Non disponible pour les jeux Steam',
+  'Global default value': 'Valeur par défaut globale',
+  'Pin': 'Épingler',
+  'Pinned to the quick menu': 'Épinglé au menu rapide',
+  'Applied to all games': 'Appliqué à tous les jeux',
+  'this game': 'ce jeu',
+  'No active override — this game follows the global profile entirely.':
+      'Aucune surcharge active — ce jeu suit entièrement le profil global.',
+  'Restore all': 'Tout rétablir',
+  'Game configuration (Global)': 'Configuration des jeux (Global)',
+  'Global profile': 'Profil global',
+  'Set in the game in native mode': 'Se règle dans le jeu en mode natif',
+  'Hints the CPU frequency governor (amd_pstate_epp)':
+      'Indique au CPU s’il doit privilégier la vitesse ou l’économie',
+  'Choose the profile': 'Choisir le profil',
+  // Quick menu.
+  'Reading…': 'Lecture…',
+  'Not available': 'Non disponible',
+  'Not available without gamescope': 'Non disponible sans gamescope',
+  'Not available on this screen': 'Non disponible sur cet écran',
+  'Not available yet': 'Non disponible pour le moment',
+  'Not available: MangoHud is not running':
+      'Non disponible : MangoHud n’est pas lancé',
+  'Only one output detected': 'Une seule sortie détectée',
+  'Turned off by airplane mode': 'Désactivé par le mode avion',
+  'No tunnel connected': 'Aucun tunnel connecté',
+  'No tunnel set up': 'Aucun tunnel configuré',
+  'No game running': 'Aucun jeu lancé',
+  'The current rate cannot be read': 'Fréquence actuelle illisible',
+  'The rates of this screen are not known': 'Fréquences de cet écran inconnues',
+  'Half-rate shading': 'Ombrage demi-taux',
+  'GPU frequency': 'Fréquence GPU',
+  'More settings': 'Plus de réglages',
+  'NIS sharpness': 'Netteté NIS',
+  'Comfort and sensors': 'Confort et capteurs',
+  'Pinned options': 'Options épinglées',
+  'Gamescope filter and stats': 'Filtre Gamescope et stats',
+  'Advanced (CPU & GPU)': 'Avancé (CPU & GPU)',
+  'Screen, audio, connections and sensors':
+      'Écran, audio, connexions et capteurs',
+  'OptiScaler / MAKO chain, scaling and stats':
+      'Chaîne OptiScaler / MAKO, mise à l’échelle et stats',
+  'Default profile applied to all games':
+      'Profil par défaut appliqué à tous les jeux',
+  'Custom profile': 'Profil personnalisé',
+  'Same as default': 'Identique au défaut',
+  'Quality ratio': 'Ratio qualité',
+  // Controllers, power and display.
+  'Virtual profile and input': 'Profil virtuel et saisie',
+  'Open the controller manager': 'Ouvrir le gestionnaire de manettes',
+  'Connected controllers, Bluetooth pairing and batteries':
+      'Manettes connectées, appairage Bluetooth et batteries',
+  'No vibration': 'Off',
+  'Moderate': 'Moyen',
+  'Rings unlit': 'Éteintes',
+  'Warning off': 'Désactivée',
+  'AC': 'Secteur',
+  'Not available: the session always uses the native resolution':
+      'Non disponible : la session garde la résolution native',
+  'Not available: the firmware drives the fan':
+      'Non disponible : le micrologiciel pilote le ventilateur',
+  'Built-in controller': 'Intégré',
+  'Left controller': 'Manette gauche',
+  'Right controller': 'Manette droite',
+  'Pair': 'Associer',
+  'Look for devices': 'Rechercher',
+  'Bluetooth is off. Turn it on to pair new controllers or headsets.':
+      'Le Bluetooth est désactivé. Activez-le pour associer de nouvelles manettes ou casques audio.',
+  'No device yet. Put one in pairing mode, then search.':
+      'Aucun appareil. Mettez-en un en mode appairage, puis lancez la recherche.',
+  'The console sensors (touchpad and gyroscope) are set from the quick menu.':
+      'Les capteurs de la console (pavé tactile et gyroscope) se règlent directement depuis le Menu rapide.',
+  'Controllers hub · InputPlumber & BlueZ':
+      'Hub manettes · InputPlumber & BlueZ',
 };

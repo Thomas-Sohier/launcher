@@ -1,18 +1,21 @@
 // Layer 5 — the home tile Options menu (X on a tile).
 //
 // Same dialog language as the Power and Guide menus: a graphite panel over a
-// dark scrim, a ruled list whose focused row wears the shared pulsing focus
-// frame, and the button hints underneath. The Informations row swaps the list
-// for a read-only view inside the same panel, so nothing appears or disappears.
+// dark scrim, the application's cover and name, the action rows and the button
+// hints. "Technical details" swaps the rows for a read-only view inside the same
+// panel.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
+import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
+import 'package:switch_launcher/src/features/catalog/presentation/application_meta.dart';
 import 'package:switch_launcher/src/features/energy/presentation/power_draw_lines.dart';
 import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/widgets/application_cover.dart';
@@ -21,15 +24,19 @@ class OptionsMenu extends ConsumerWidget {
   const OptionsMenu({super.key});
 
   static const _icons = <OptionsRow, IconData>{
-    OptionsRow.configure: Icons.tune_rounded,
-    OptionsRow.details: Icons.info_outline_rounded,
-    OptionsRow.remove: Icons.playlist_remove_rounded,
-    OptionsRow.close: Icons.stop_circle_outlined,
+    OptionsRow.play: LucideIcons.play,
+    OptionsRow.configure: LucideIcons.gauge,
+    OptionsRow.favorite: LucideIcons.star,
+    OptionsRow.details: LucideIcons.info,
+    OptionsRow.remove: LucideIcons.listX,
+    OptionsRow.close: LucideIcons.circleStop,
   };
 
   static const _labels = <OptionsRow, String>{
-    OptionsRow.configure: 'Configure',
-    OptionsRow.details: 'Information',
+    OptionsRow.play: 'Play',
+    OptionsRow.configure: 'Game profile (performance & graphics)',
+    OptionsRow.favorite: 'Add to favourites',
+    OptionsRow.details: 'Technical details',
     OptionsRow.remove: 'Remove from the list',
     OptionsRow.close: 'Close software',
   };
@@ -67,85 +74,151 @@ class OptionsMenu extends ConsumerWidget {
     final strings = context.launcher.strings;
     final style = context.style;
     final modal = style.modal;
-    final surfaces = style.surfaces;
 
     return ModalPanel(
       header: ModalHeader(
+        gap: modal.headerCoverGap,
         leading: ApplicationCover(
           title: node.title,
           artwork: node.artwork,
-          size: modal.coverRowSize,
+          size: modal.headerCoverSize,
           borderRadius: style.radii.borderMd,
         ),
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              strings.text(details ? 'Information' : 'Options'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: style.text.dialogTitle,
-            ),
-            SizedBox(height: modal.titleGap),
-            Text(
               node.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: style.text.bodyMuted,
+              style: style.text.consoleDialogTitle,
             ),
+            _Meta(node),
           ],
         ),
       ),
       body: [
-        SizedBox(height: modal.itemInset),
-        if (details) ...[
+        SizedBox(height: modal.dialogInset),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: modal.dialogInset),
+          child: details
+              ? _Details(node)
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final (index, row) in rows.indexed) ...[
+                      if (index > 0) SizedBox(height: modal.dialogRowGap),
+                      Touchable(
+                        target: TouchItem(TouchArea.choice, row),
+                        child: _OptionsItem(
+                          row: row,
+                          nodeId: node.id,
+                          icon: _icons[row] ?? LucideIcons.circle,
+                          label: _labels[row] ?? '',
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+        ),
+      ],
+      hints: [
+        ControllerHint(
+          button: 'B',
+          label: strings.text(details ? 'Options' : 'Close'),
+        ),
+      ],
+    );
+  }
+}
+
+/// "Flatpak · Streaming PC · 42 h", under the name.
+class _Meta extends ConsumerWidget {
+  const _Meta(this.node);
+
+  final CatalogApplication node;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = context.launcher.strings;
+    final played = ref.watch(
+      playTimeProvider.select(
+        (totals) => strings.playSpan(totals.value?[node.id] ?? Duration.zero),
+      ),
+    );
+    return Text.rich(
+      TextSpan(
+        children: applicationMetaSpans(
+          context.style.home,
+          source: applicationSource(node, strings),
+          played: played,
+        ),
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+}
+
+/// The read-only view: where the application comes from and how it is started.
+class _Details extends StatelessWidget {
+  const _Details(this.node);
+
+  final CatalogApplication node;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.launcher.strings;
+    final style = context.style;
+    final modal = style.modal;
+    final spec = node.launchSpec;
+    return Container(
+      padding: modal.detailBoxPadding,
+      decoration: style.surfaces.detailBox,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           ModalDetailLine(
             strings.text('Source'),
             strings.text(node.source.kind.label),
           ),
           ModalDetailLine(
             strings.text('Profile'),
-            switch (node.launchSpec.profile) {
-              AppProfile.pausable => strings.text('Pausable'),
-              AppProfile.realtime => strings.text('Realtime session'),
-              AppProfile.background => strings.text('Background'),
-            },
-          ),
-          ModalDetailLine(
-            strings.text('Command'),
-            [
-              node.launchSpec.executable,
-              ...node.launchSpec.arguments,
-            ].join(' '),
+            strings.text(switch (spec.profile) {
+              AppProfile.pausable => 'Pausable',
+              AppProfile.realtime => 'Realtime session',
+              AppProfile.background => 'Background',
+            }),
           ),
           ModalDetailLine(strings.text('Identifier'), node.id),
           PowerDrawLines(node.id),
-        ] else
+          Padding(padding: modal.detailRuleMargin, child: const Rule()),
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: modal.itemInset),
+            padding: modal.detailLinePadding,
             child: Column(
-              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final (index, row) in rows.indexed) ...[
-                  if (index > 0) SizedBox(height: surfaces.consoleRowGap),
-                  Touchable(
-                    target: TouchItem(TouchArea.choice, row),
-                    child: _OptionsItem(
-                      row: row,
-                      icon: _icons[row] ?? Icons.circle_outlined,
-                      label: strings.text(_labels[row] ?? ''),
-                    ),
+                Text(
+                  strings.text('Launch command'),
+                  style: style.text.consoleDetailLabel,
+                ),
+                SizedBox(height: style.surfaces.consoleSmallGap),
+                Container(
+                  padding: modal.codePadding,
+                  decoration: style.surfaces.codeBlock,
+                  child: Text(
+                    [spec.executable, ...spec.arguments].join(' '),
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: style.text.consoleCode,
                   ),
-                ],
+                ),
               ],
             ),
           ),
-        SizedBox(height: modal.itemInset),
-      ],
-      hints: [
-        ControllerHint(button: 'B', label: strings.text('Back')),
-        if (!details) ControllerHint(button: 'A', label: strings.text('OK')),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -153,12 +226,16 @@ class OptionsMenu extends ConsumerWidget {
 class _OptionsItem extends ConsumerWidget {
   const _OptionsItem({
     required this.row,
+    required this.nodeId,
     required this.icon,
     required this.label,
   });
 
   final OptionsRow row;
+  final String nodeId;
   final IconData icon;
+
+  /// An AppStrings key.
   final String label;
 
   @override
@@ -166,9 +243,16 @@ class _OptionsItem extends ConsumerWidget {
     final highlighted = ref.watch(
       optionsMenuProvider.select((state) => state?.selected == row),
     );
+    final pinned =
+        row == OptionsRow.favorite &&
+        ref.watch(
+          favoriteEntryIdsProvider.select((ids) => ids.contains(nodeId)),
+        );
     return ConsoleActionRow(
       icon: icon,
-      label: label,
+      label: context.launcher.strings.text(
+        pinned ? 'Remove from favourites' : label,
+      ),
       focused: highlighted,
       destructive: row == OptionsRow.close,
     );

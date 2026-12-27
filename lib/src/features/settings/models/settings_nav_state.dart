@@ -64,17 +64,24 @@ final class SubMenuSubPage extends SettingsSubPage {
   int get hashCode => returnRow;
 }
 
-/// Library › Game configuration (global defaults) shown inline as a Settings
-/// sub-page while keeping the sidebar and header visible.
+/// Library › Game configuration (global defaults), or the profile of an added
+/// application, shown inline as a Settings sub-page while keeping the sidebar
+/// and header visible.
 final class GameConfigSubPage extends SettingsSubPage {
-  const GameConfigSubPage(super.returnRow);
+  const GameConfigSubPage(super.returnRow, {this.from});
+
+  /// The application page it was opened from, where B goes back; null when
+  /// that is the category.
+  final ApplicationSubPage? from;
 
   @override
   bool operator ==(Object other) =>
-      other is GameConfigSubPage && returnRow == other.returnRow;
+      other is GameConfigSubPage &&
+      returnRow == other.returnRow &&
+      from == other.from;
 
   @override
-  int get hashCode => returnRow;
+  int get hashCode => Object.hash(returnRow, from);
 }
 
 /// Connections › Wi-Fi networks, Bluetooth devices or WireGuard.
@@ -93,21 +100,29 @@ final class ConnectionsSubPage extends SettingsSubPage {
   int get hashCode => Object.hash(list, returnRow);
 }
 
-/// Connections › Wi-Fi networks › the saved network [ssid].
+/// The saved network [ssid], opened from the list of networks or from the
+/// Connections page itself.
 final class WifiNetworkSubPage extends SettingsSubPage {
-  WifiNetworkSubPage(this.ssid, this.list) : super(list.returnRow);
+  WifiNetworkSubPage(this.ssid, ConnectionsSubPage this.list)
+    : super(list.returnRow);
+
+  const WifiNetworkSubPage.fromHub(this.ssid, super.returnRow) : list = null;
 
   final String ssid;
 
-  /// The list it was opened from, where B goes back.
-  final ConnectionsSubPage list;
+  /// The list it was opened from, where B goes back; null for the Connections
+  /// page.
+  final ConnectionsSubPage? list;
 
   @override
   bool operator ==(Object other) =>
-      other is WifiNetworkSubPage && ssid == other.ssid && list == other.list;
+      other is WifiNetworkSubPage &&
+      ssid == other.ssid &&
+      list == other.list &&
+      returnRow == other.returnRow;
 
   @override
-  int get hashCode => Object.hash(ssid, list);
+  int get hashCode => Object.hash(ssid, list, returnRow);
 }
 
 /// Profile › Activity statistics (total play time, top games, recent launches).

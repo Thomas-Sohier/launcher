@@ -15,6 +15,7 @@ import 'package:switch_launcher/src/features/controllers/models/controller_profi
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/optiscaler.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
+import 'package:switch_launcher/src/features/game_config/application/game_config_values.dart';
 import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
@@ -354,8 +355,22 @@ void main() {
           includeResetAll: false,
         ).whereType<GameConfigPerfItem>().map((i) => i.field).toList();
 
-        expect(simplePerf, isNot(contains(PerfField.gpuClockMhz)));
-        expect(simplePerf, isNot(contains(PerfField.cpuBoost)));
+        // The mock-up always shows the GPU clock, the boost and SMT.
+        expect(
+          simplePerf,
+          containsAll([
+            PerfField.gpuClockMhz,
+            PerfField.cpuBoost,
+            PerfField.smtEnabled,
+          ]),
+        );
+        for (final field in [
+          PerfField.cpuCores,
+          PerfField.cpuAffinityCores,
+          PerfField.epp,
+        ]) {
+          expect(simplePerf, isNot(contains(field)));
+        }
         expect(
           completePerf,
           containsAll([
@@ -569,7 +584,7 @@ void main() {
     );
 
     test(
-      'GyroFallbackCapabilities hides unsupported InputPlumber gyro rows while keeping mouse sensitivity',
+      'unsupported InputPlumber gyro rows stay listed, for the page to dim them',
       () {
         const inputPlumberCaps = GyroFallbackCapabilities(
           supportsActivation: false,
@@ -577,7 +592,8 @@ void main() {
           supportsStickSensitivity: false,
         );
 
-        // Mouse mode: sensitivity works via speed_pps, activation & invertY hidden.
+        // Mouse mode: sensitivity works via speed_pps, activation & invertY listed
+        // (GameConfigValues dims them with the reason).
         final mouseItems = buildGameConfigCategoryItems(
           GameConfigCategory.controller,
           includeResetAll: false,
@@ -595,10 +611,13 @@ void main() {
           mouseItems.whereType<GameConfigGyroSensitivityItem>(),
           hasLength(1),
         );
-        expect(mouseItems.whereType<GameConfigGyroActivationItem>(), isEmpty);
-        expect(mouseItems.whereType<GameConfigGyroInvertYItem>(), isEmpty);
+        expect(
+          mouseItems.whereType<GameConfigGyroActivationItem>(),
+          hasLength(1),
+        );
+        expect(mouseItems.whereType<GameConfigGyroInvertYItem>(), hasLength(1));
 
-        // Right stick mode: all three fallback detail rows hidden.
+        // Right stick mode: the same three rows.
         final stickItems = buildGameConfigCategoryItems(
           GameConfigCategory.controller,
           includeResetAll: false,
@@ -607,9 +626,15 @@ void main() {
           gyroMode: GyroMode.asRightStick,
           gyroCapabilities: inputPlumberCaps,
         );
-        expect(stickItems.whereType<GameConfigGyroActivationItem>(), isEmpty);
-        expect(stickItems.whereType<GameConfigGyroSensitivityItem>(), isEmpty);
-        expect(stickItems.whereType<GameConfigGyroInvertYItem>(), isEmpty);
+        expect(
+          stickItems.whereType<GameConfigGyroActivationItem>(),
+          hasLength(1),
+        );
+        expect(
+          stickItems.whereType<GameConfigGyroSensitivityItem>(),
+          hasLength(1),
+        );
+        expect(stickItems.whereType<GameConfigGyroInvertYItem>(), hasLength(1));
 
         // Default full capabilities: all three rows visible in both fallback modes.
         final fullStickItems = buildGameConfigCategoryItems(
@@ -691,7 +716,7 @@ void main() {
     );
 
     test(
-      'gameConfigCategoryItemsProvider reads gyroCapabilities from controllerProfilePortProvider',
+      'gameConfigValuesProvider dims what gyroCapabilities rules out',
       () async {
         final container = ProviderContainer(
           overrides: [
@@ -728,8 +753,11 @@ void main() {
           mouseItems.whereType<GameConfigGyroSensitivityItem>(),
           hasLength(1),
         );
-        expect(mouseItems.whereType<GameConfigGyroActivationItem>(), isEmpty);
-        expect(mouseItems.whereType<GameConfigGyroInvertYItem>(), isEmpty);
+        String? reason(GameConfigItem item) =>
+            container.read(gameConfigValuesProvider).rowOf(item).disabledReason;
+        expect(reason(const GameConfigGyroActivationItem()), isNotNull);
+        expect(reason(const GameConfigGyroInvertYItem()), isNotNull);
+        expect(reason(const GameConfigGyroSensitivityItem()), isNull);
 
         await profiles.setGlobalGyro(
           const GyroConfig(
@@ -737,8 +765,7 @@ void main() {
             sensitivityPercent: 125,
           ),
         );
-        final stickItems = container.read(gameConfigCategoryItemsProvider);
-        expect(stickItems.whereType<GameConfigGyroSensitivityItem>(), isEmpty);
+        expect(reason(const GameConfigGyroSensitivityItem()), isNotNull);
       },
     );
 

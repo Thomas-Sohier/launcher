@@ -40,11 +40,23 @@ class LauncherMotion {
   /// Default easing: quick to leave, settles gently.
   Curve get standard => Curves.easeOutCubic;
 
+  /// Smooth easing for continuous pulses and progress bars.
+  Curve get smooth => Curves.easeInOut;
+
+  /// Decelerating curve for short impulses and nudges.
+  Curve get decelerate => Curves.easeOut;
+
   /// Draws the eye: overshoots slightly before settling.
   Curve get emphasised => Curves.easeOutBack;
 
   /// For what leaves.
   Curve get leaving => Curves.easeInCubic;
+
+  /// Starting opacity for a subtle in-place content swap (`ContentSwitcher`).
+  double get switchFromSubtle => .2;
+
+  /// Starting opacity for a controller hint label swap (`ContentSwitcher`).
+  double get switchFromHint => .25;
 
   @override
   bool operator ==(Object other) =>

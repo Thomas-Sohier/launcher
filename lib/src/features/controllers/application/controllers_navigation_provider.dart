@@ -7,6 +7,7 @@ import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_device.d
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
 import 'package:switch_launcher/src/features/controllers/application/legion_go_battery_parser.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
+import 'package:switch_launcher/src/features/controllers/models/detected_controllers.dart';
 import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
@@ -168,6 +169,8 @@ bool _isDetachableBattery(ControllerBattery battery) =>
     battery.name == legionGoRightControllerName;
 
 /// Builds the flat, predictable focus list for the Controllers & Bluetooth page.
+/// A connected Bluetooth controller is in both columns: as a controller, then
+/// among the devices.
 List<ControllersItem> buildControllersItems({
   required List<InputDeviceInfo> devices,
   required BluetoothState bluetooth,
@@ -253,7 +256,6 @@ List<ControllersItem> buildControllersItems({
     case BluetoothReady(:final devices):
       items.add(const BluetoothActionItem());
       for (final bt in devices) {
-        if (matchedAddresses.contains(bt.address)) continue;
         items.add(BluetoothDeviceItem(bt));
       }
     case BluetoothUnavailable():
@@ -286,6 +288,14 @@ class ControllersNavigationState {
 
 final controllersDevicesProvider = Provider<List<InputDeviceInfo>>(
   (ref) => ref.watch(connectedGamepadsProvider),
+);
+
+final detectedControllersProvider = Provider.autoDispose<DetectedControllers>(
+  (ref) => DetectedControllers(
+    devices: ref.watch(controllersDevicesProvider),
+    batteries: ref.watch(controllerBatteriesByDeviceProvider),
+    unmatchedBatteries: ref.watch(unmatchedControllerBatteriesProvider),
+  ),
 );
 
 final controllersItemsProvider = Provider<List<ControllersItem>>((ref) {
@@ -321,7 +331,17 @@ class ControllersNavigationNotifier
   void _follow(List<ControllersItem>? previous, List<ControllersItem> next) {
     final index = state.selectedIndex;
     final selected = previous?.elementAtOrNull(index);
-    final moved = selected == null ? -1 : next.indexWhere(selected.isSameEntry);
+    // Same column first: a connected Bluetooth controller is in both.
+    var moved = selected == null
+        ? -1
+        : next.indexWhere(
+            (item) =>
+                item.runtimeType == selected.runtimeType &&
+                selected.isSameEntry(item),
+          );
+    if (moved < 0 && selected != null) {
+      moved = next.indexWhere(selected.isSameEntry);
+    }
     state = state.copyWith(
       selectedIndex: moved >= 0
           ? moved

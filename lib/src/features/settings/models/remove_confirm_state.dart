@@ -16,6 +16,9 @@ enum RemoveTarget {
   wifiNetwork,
   bluetoothDevice,
   wireGuardTunnel,
+
+  /// The look of the launcher, back to its defaults.
+  interfaceSettings,
 }
 
 @immutable
@@ -30,7 +33,7 @@ class RemoveConfirmState implements LauncherModal {
   final RemoveTarget target;
 
   /// The application or tunnel id, the folder path, the network name or the
-  /// device address.
+  /// device address. Empty for the interface settings.
   final String id;
 
   /// How the prompt names it.

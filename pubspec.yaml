@@ -61,18 +61,31 @@ flutter:
   # resolved relative to ~/.config/switch-launcher/ at runtime, not bundled.
   assets:
     - assets/icons/
-  # Nunito (SIL OFL 1.1, assets/fonts/OFL.txt): static instances of the
-  # upstream variable font, bundled so the kiosk never falls back on whatever
-  # fontconfig finds.
+  # Fonts of the UI mock-ups, bundled so the kiosk never falls back on whatever
+  # fontconfig finds: Plus Jakarta Sans and JetBrains Mono (SIL OFL 1.1, static
+  # instances of the upstream variable fonts) and the Lucide icons (ISC,
+  # `LucideIcons`). Licences: assets/fonts/*-OFL.txt, Lucide-LICENSE.txt.
   fonts:
-    - family: Nunito
+    - family: Plus Jakarta Sans
       fonts:
-        - asset: assets/fonts/Nunito-Regular.ttf
-        - asset: assets/fonts/Nunito-Medium.ttf
+        - asset: assets/fonts/PlusJakartaSans-Regular.ttf
+        - asset: assets/fonts/PlusJakartaSans-Medium.ttf
           weight: 500
-        - asset: assets/fonts/Nunito-SemiBold.ttf
+        - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/Nunito-Bold.ttf
+        - asset: assets/fonts/PlusJakartaSans-Bold.ttf
           weight: 700
-        - asset: assets/fonts/Nunito-ExtraBold.ttf
+        - asset: assets/fonts/PlusJakartaSans-ExtraBold.ttf
           weight: 800
+    - family: JetBrains Mono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-Regular.ttf
+        - asset: assets/fonts/JetBrainsMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/JetBrainsMono-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/JetBrainsMono-Bold.ttf
+          weight: 700
+    - family: Lucide
+      fonts:
+        - asset: assets/fonts/Lucide.ttf

@@ -1,15 +1,20 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_writer.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
+import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_provider.dart';
 import 'package:switch_launcher/src/providers/audio_route_providers.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
+import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
 import 'package:switch_launcher/src/providers/level_osd_provider.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
+import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
@@ -19,29 +24,104 @@ import 'package:switch_launcher/src/shared/notifications/level_osd.dart';
 /// The menu, or null while it is closed.
 final quickMenuStateProvider = modalSliceProvider<QuickMenuState>();
 
-/// Initial visible row when opening on Tab 1 (`QuickMenuTab.controls`),
-/// falling back to [QuickRow.brightness] before hardware values load.
-QuickItem initialControlRow(QuickMachine machine) {
-  final lines = quickControlsLines(machine);
-  return lines.isEmpty ? QuickRow.brightness : lines.first.first;
+/// The rows of the tab of a menu, with what decides them now. The panel and
+/// the keys both go through here.
+List<QuickSectionLines> _sections(Ref ref, QuickMenuState menu) =>
+    quickTabSections(
+      menu,
+      ref.read(quickMachineProvider),
+      subMenus: ref.read(quickSubMenusProvider),
+      pins: ref.read(quickPinsProvider),
+      applies: ref.read(quickEnhancementsProvider).applies,
+    );
+
+/// Lines the keys move through for [menu].
+List<List<QuickItem>> quickMenuLines(Ref ref, QuickMenuState menu) =>
+    quickTabLines(_sections(ref, menu));
+
+/// Sections drawn for the open menu, rebuilt only when its lines change.
+final quickSectionsProvider = Provider.autoDispose<QuickLayout>((ref) {
+  final menu = ref.watch(
+    quickMenuStateProvider.select(
+      (m) => m?.copyWith(clearHelp: true).at(QuickRow.brightness),
+    ),
+  );
+  ref
+    ..watch(quickMachineProvider)
+    ..watch(quickSubMenusProvider)
+    ..watch(quickPinsProvider)
+    ..watch(quickEnhancementsProvider);
+  return QuickLayout(menu == null ? const [] : _sections(ref, menu));
+});
+
+/// [sections] compared by value.
+@immutable
+class QuickLayout {
+  const QuickLayout(this.sections);
+
+  final List<QuickSectionLines> sections;
+
+  static bool _sameLines(List<List<QuickItem>> a, List<List<QuickItem>> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!listEquals(a[i], b[i])) return false;
+    }
+    return true;
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (other is! QuickLayout || other.sections.length != sections.length) {
+      return false;
+    }
+    for (var i = 0; i < sections.length; i++) {
+      if (other.sections[i].section != sections[i].section ||
+          !_sameLines(other.sections[i].lines, sections[i].lines)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+    for (final (:section, :lines) in sections) ...[
+      section,
+      for (final line in lines) ...line,
+    ],
+  ]);
 }
 
-/// Switches [menu] to [nextTab] and clamps selection to a visible row of the
-/// destination tab so focus is never left on a hidden row.
-QuickMenuState resolveTabSelection(
-  QuickMenuState menu,
-  QuickMenuTab nextTab,
-  QuickMachine machine, {
-  required Set<QuickSubMenu> subMenus,
+/// Graphics engines found on this machine.
+final quickSubMenusProvider = Provider<Set<QuickSubMenu>>((ref) {
+  final missing = ref.watch(missingEnhancementsProvider);
+  return {
+    for (final sub in QuickSubMenu.values)
+      if (!missing.containsKey(sub.enhancement.id)) sub,
+  };
+});
+
+/// Whether left, right or A act on [item].
+bool quickItemActs(Ref ref, QuickItem item) => switch (item) {
+  final QuickRow row => ref.read(quickMachineProvider).enabled(row),
+  QuickSectionToggle(:final subMenu?) =>
+    ref.read(quickSubMenusProvider).contains(subMenu),
+  _ => true,
+};
+
+/// [menu] with its selection on a row on screen: kept when it is still there,
+/// else the first row that does something.
+QuickMenuState withVisibleSelection(
+  Ref ref,
+  QuickMenuState menu, {
   bool preferProfile = false,
 }) {
-  final nextMenu = menu.copyWith(tab: nextTab);
-  final nextLines = quickTabLines(nextMenu, machine, subMenus: subMenus);
-  final target = preferProfile
-      ? (nextLines.where((line) => line.first.inProfile).firstOrNull?.first ??
-            nextMenu.clampedTo(nextLines))
-      : nextMenu.clampedTo(nextLines);
-  return nextMenu.at(target);
+  final lines = quickMenuLines(ref, menu);
+  return menu.at(
+    preferProfile
+        ? QuickRow.performance
+        : menu.clampedTo(lines, acts: (item) => quickItemActs(ref, item)),
+  );
 }
 
 /// Highlighted row, or null while the menu is closed.
@@ -63,6 +143,7 @@ final quickMachineProvider = Provider.autoDispose(
         .watch(controllerProfilePortProvider)
         .isSupported,
     wireGuard: ref.watch(wireGuardProvider),
+    toggles: ref.watch(systemTogglesProvider),
   ),
 );
 
@@ -107,12 +188,43 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
     try {
       final read = await _port.read();
       if (!ref.mounted) return;
-      state = read;
+      final own = await _underHome();
+      if (!ref.mounted) return;
+      state = _withOwn(read, own);
     } on Object catch (e) {
       Log.quickMenu.warning('quick settings unreadable', e);
       if (!ref.mounted) return;
       state = QuickSettings.unavailable;
     }
+  }
+
+  Future<GamePerfProfile> _underHome() =>
+      ref.read(perfProfileApplierProvider).settingsUnderHome();
+
+  /// On the home, power-save holds the mode and the TDP down for now: shows
+  /// what the player set ([own]) instead.
+  static QuickSettings _withOwn(QuickSettings read, GamePerfProfile own) {
+    final profile = own.performanceProfile ?? read.profile;
+    if (own.performanceProfile == null && own.tdpWatts == null) return read;
+    final watts = own.tdpWatts;
+    final tdp = read.tdp;
+    return QuickSettings(
+      brightness: read.brightness,
+      volume: read.volume,
+      volumeMuted: read.volumeMuted,
+      profiles: read.profiles,
+      profile: profile,
+      // The other modes expose no TDP.
+      tdp: read.profiles.contains(customProfile) && profile != customProfile
+          ? null
+          : watts == null
+          ? tdp
+          : tdp?.withCurrent(watts),
+      gpuClock: read.gpuClock,
+      cpuBoost: read.cpuBoost,
+      smtEnabled: read.smtEnabled,
+      cpuCores: read.cpuCores,
+    );
   }
 
   /// Hardware volume key: reads the current level first when the menu has not
@@ -126,6 +238,7 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
   /// The indicator at the top left; not while the quick menu, which already
   /// shows the level, is open.
   void _showLevel(LevelKind kind, double value) {
+    if (!ref.mounted) return;
     if (ref.read(modalProvider) is QuickMenuState) return;
     ref.read(levelOsdProvider.notifier).show(kind, value);
   }
@@ -140,14 +253,17 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
       ref.read(quickDelayProvider),
       previousProfile: s.profile,
     );
-    await load();
+    final own = ref.mounted ? await _underHome() : GamePerfProfile.empty;
+    if (ref.mounted) await load();
     if (tdp == null) {
       throw const QuickSettingsException(
         QuickSetting.tdp,
         QuickSettingsNotifier.tdpMissing,
       );
     }
-    return tdp;
+    // Home power-save lowered it: start from what the player had.
+    final watts = own.tdpWatts;
+    return watts == null ? tdp : tdp.withCurrent(watts);
   }
 
   static const tdpMissing = 'The power limit control did not appear';
@@ -160,6 +276,43 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
       await _port.setPerformanceProfile(id);
       await load();
     } on QuickSettingsException {
+      await load();
+      rethrow;
+    }
+  }
+
+  /// Sets [row], the brightness or the volume, to [value] (0..1): Settings
+  /// shows the level itself, so there is no indicator. Throws
+  /// [QuickSettingsException], the level read back.
+  Future<void> setLevel(QuickRow row, double value) async {
+    assert(row == QuickRow.brightness || row == QuickRow.volume);
+    final level = value.clamp(0.0, 1.0);
+    if (row == QuickRow.brightness) {
+      final restoring = ref.read(screenBlankerProvider).restoring;
+      if (restoring != null) await restoring;
+      if (!ref.mounted) return;
+    }
+    final port = _port;
+    final keeper = ref.read(quickLevelsKeeperProvider);
+    try {
+      if (row == QuickRow.brightness) {
+        keeper.markBrightnessTouched();
+        state = state.copyWith(brightness: level);
+        await port.setBrightness(level);
+        await keeper.rememberBrightness(level);
+      } else {
+        keeper.markVolumeTouched();
+        final unmute = state.volumeMuted && level > 0;
+        state = state.copyWith(
+          volume: level,
+          volumeMuted: unmute ? false : null,
+        );
+        if (unmute) await port.setVolumeMuted(muted: false);
+        await port.setVolume(level);
+        await keeper.rememberVolume(level);
+      }
+    } on QuickSettingsException catch (e) {
+      Log.quickMenu.warning('setLevel ${row.name} failed', e);
       await load();
       rethrow;
     }
@@ -185,6 +338,113 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
     }
   }
 
+  static int _at(double fraction, int min, int max) =>
+      (min + (max - min) * fraction.clamp(0.0, 1.0)).round();
+
+  /// Shows [row] at [fraction] (0..1) without writing it, while a finger
+  /// slides.
+  void preview(QuickRow row, double fraction) {
+    final s = state;
+    final level = (fraction.clamp(0.0, 1.0) * 100).round() / 100;
+    state = switch (row) {
+      QuickRow.brightness when s.brightness != null => s.copyWith(
+        brightness: level,
+      ),
+      QuickRow.volume when s.volume != null => s.copyWith(
+        volume: level,
+        volumeMuted: s.volumeMuted && level == 0,
+      ),
+      QuickRow.tdp => s.copyWith(
+        tdp: s.tdp?.withCurrent(_at(fraction, s.tdp!.min, s.tdp!.max)),
+      ),
+      QuickRow.gpuClock => s.copyWith(gpuClock: _gpuAt(s, fraction)),
+      QuickRow.cpuCores => s.copyWith(cpuCores: _coresAt(s, fraction)),
+      _ => s,
+    };
+  }
+
+  static GpuClockRange? _gpuAt(QuickSettings s, double fraction) {
+    final g = s.gpuClock;
+    if (g == null) return null;
+    final mhz = _at(fraction, g.min, g.effectiveMax);
+    return GpuClockRange(
+      min: g.min,
+      max: g.max,
+      // Same grid as the keys.
+      current:
+          (g.min +
+                  ((mhz - g.min) / GpuClockRange.step).round() *
+                      GpuClockRange.step)
+              .clamp(g.min, g.effectiveMax),
+      manual: true,
+    );
+  }
+
+  static CpuCoresRange? _coresAt(QuickSettings s, double fraction) {
+    final c = s.cpuCores;
+    if (c == null) return null;
+    final count = _at(fraction, c.min, c.max);
+    // Both threads of a core go together.
+    return c.withCurrent(s.smtEnabled == true ? count - count % 2 : count);
+  }
+
+  /// Writes [row] at [fraction] (0..1), where a finger stopped. Throws
+  /// [QuickSettingsException].
+  Future<void> commit(QuickRow row, double fraction) async {
+    preview(row, fraction);
+    final s = state;
+    final port = _port;
+    await _guarded(row, () async {
+      switch (row) {
+        case QuickRow.brightness:
+          if (s.brightness case final v?) await _writeBrightness(port, v);
+        case QuickRow.volume:
+          if (s.volume case final v?) {
+            await _writeVolume(port, v, unmute: !s.volumeMuted);
+          }
+        case QuickRow.tdp:
+          final t = s.tdp ?? await _enableTdp(s);
+          if (t == null) return;
+          await _writeTdp(port, t.withCurrent(_at(fraction, t.min, t.max)));
+        case QuickRow.gpuClock:
+          await port.setGpuClock(s.gpuClock?.target);
+        case QuickRow.cpuCores:
+          if (s.cpuCores case final c?) await port.setCpuCores(c.current);
+        default:
+          return;
+      }
+    });
+  }
+
+  Future<void> _writeBrightness(QuickSettingsPort port, double v) async {
+    final keeper = ref.read(quickLevelsKeeperProvider)..markBrightnessTouched();
+    await port.setBrightness(v);
+    _showLevel(LevelKind.brightness, v);
+    await keeper.rememberBrightness(v);
+  }
+
+  Future<void> _writeVolume(
+    QuickSettingsPort port,
+    double v, {
+    required bool unmute,
+    bool muted = false,
+  }) async {
+    final keeper = ref.read(quickLevelsKeeperProvider)..markVolumeTouched();
+    if (unmute) await port.setVolumeMuted(muted: false);
+    await port.setVolume(v);
+    _showLevel(LevelKind.volume, muted ? 0 : v);
+    await keeper.rememberVolume(v);
+  }
+
+  /// The write still goes through when the notifier is gone.
+  Future<void> _writeTdp(QuickSettingsPort port, TdpRange next) async {
+    if (ref.mounted) {
+      final custom = state.profiles.contains(customProfile);
+      state = state.copyWith(tdp: next, profile: custom ? customProfile : null);
+    }
+    await port.setTdp(next.current);
+  }
+
   /// Moves [row] by [direction] (-1 / +1). Throws [QuickSettingsException].
   Future<void> adjust(QuickRow row, int direction) async {
     // The idle restoration must not overwrite this change.
@@ -196,29 +456,18 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
     final port = _port;
     final s = state;
     Log.quickMenu.fine('adjust ${row.name} ($direction)');
-    try {
+    await _guarded(row, () async {
       switch (row) {
         case QuickRow.brightness:
           final v = _step(s.brightness, direction);
-          final keeper = ref.read(quickLevelsKeeperProvider)
-            ..markBrightnessTouched();
           state = s.copyWith(brightness: v);
-          await port.setBrightness(v);
-          _showLevel(LevelKind.brightness, v);
-          await keeper.rememberBrightness(v);
+          await _writeBrightness(port, v);
         case QuickRow.volume:
           final v = _step(s.volume, direction);
           final unmute = s.volumeMuted && direction > 0;
           final muted = unmute ? false : s.volumeMuted;
-          final keeper = ref.read(quickLevelsKeeperProvider)
-            ..markVolumeTouched();
           state = s.copyWith(volume: v, volumeMuted: muted);
-          if (unmute) {
-            await port.setVolumeMuted(muted: false);
-          }
-          await port.setVolume(v);
-          _showLevel(LevelKind.volume, muted ? 0 : v);
-          await keeper.rememberVolume(v);
+          await _writeVolume(port, v, unmute: unmute, muted: muted);
         case QuickRow.performance:
           if (!s.hasProfiles) return;
           final i = s.profiles.indexOf(s.profile!);
@@ -232,10 +481,18 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
         case QuickRow.tdp:
           final t = s.tdp ?? await _enableTdp(s);
           if (t == null) return;
-          final next = t.withCurrent(t.current + direction);
-          // The write still goes through when the notifier is gone.
-          if (ref.mounted) state = state.copyWith(tdp: next);
-          await port.setTdp(next.current);
+          await _writeTdp(port, t.withCurrent(t.current + direction));
+        case QuickRow.gpuManual:
+          final g = s.gpuClock;
+          if (g == null) return;
+          final next = GpuClockRange(
+            min: g.min,
+            max: g.max,
+            current: g.current.clamp(g.min, g.effectiveMax),
+            manual: !g.manual,
+          );
+          state = s.copyWith(gpuClock: next);
+          await port.setGpuClock(next.target);
         case QuickRow.gpuClock:
           final g = s.gpuClock;
           if (g == null) return;
@@ -273,36 +530,20 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
           if (next == c) return;
           state = s.copyWith(cpuCores: next);
           await port.setCpuCores(next.current);
-        case QuickRow.wifi || QuickRow.bluetooth || QuickRow.airplane:
-          // Radios belong to ConnectivityNotifier.
-          return;
-        case QuickRow.audioOutput:
-          // Output route belongs to AudioRoutesNotifier.
-          return;
-        case QuickRow.wireGuard:
-          // Tunnels belong to WireGuardNotifier.
-          return;
-        case QuickRow.epp:
-          // EPP preference belongs to EppNotifier.
-          return;
-        case QuickRow.touchpad || QuickRow.gyroscope:
-          // Sensors belong to PadSensorsNotifier.
-          return;
-        case QuickRow.gyroMode:
-          // Gyro fallback mode belongs to ControllerProfilesNotifier.
-          return;
-        case QuickRow.advanced:
-          return;
-        case QuickRow.overlay ||
-            QuickRow.fpsLimit ||
-            QuickRow.scalingFilter ||
-            QuickRow.sharpness:
-          // Display rows belong to PerfMenuNotifier.
+        default:
+          // The other rows belong to their own notifiers.
           return;
       }
+    });
+  }
+
+  /// Runs a write; a refusal reads the state back and goes on up.
+  Future<void> _guarded(QuickRow row, Future<void> Function() write) async {
+    try {
+      await write();
     } on QuickSettingsException catch (e) {
-      Log.quickMenu.warning('adjust ${row.name} ($direction) failed', e);
-      await load();
+      Log.quickMenu.warning('${row.name} refused', e);
+      if (ref.mounted) await load();
       if (ref.mounted) {
         if (row == QuickRow.brightness && state.brightness != null) {
           _showLevel(LevelKind.brightness, state.brightness!);

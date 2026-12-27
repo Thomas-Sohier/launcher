@@ -406,18 +406,14 @@ void main() {
       );
     });
 
-    test('the clock row offers 24-hour, 12-hour, hidden', () {
+    test('the clock row offers 24 h, 12 h, hidden', () {
       const strings = AppStrings('en');
       final editor = [
         for (final category in kSettingsSchema)
           for (final row in category.rows) ...[row, ...row.subRows],
-      ].firstWhere((r) => r.label == 'Clock').editor!;
+      ].firstWhere((r) => r.label == 'Clock in the status bar').editor!;
       const settings = Settings();
-      expect(editor.labels(settings, strings), [
-        '24-hour',
-        '12-hour',
-        'Hidden',
-      ]);
+      expect(editor.labels(settings, strings), ['24 h', '12 h', 'Hidden']);
       expect(editor.write(settings, 2).statusBar.showClock, isFalse);
       expect(editor.position(editor.write(settings, 1)), 1);
     });
@@ -462,12 +458,12 @@ void main() {
           charge: BatteryCharge.charging,
         ),
       );
-      expect(find.text('80%'), findsOneWidget);
-      expect(find.byIcon(Icons.bolt), findsOneWidget);
+      expect(find.text('80 %'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.zap), findsOneWidget);
 
       await pump(tester, battery: const BatteryStatus(percent: 9));
-      expect(find.text('9%'), findsOneWidget);
-      expect(find.byIcon(Icons.bolt), findsNothing);
+      expect(find.text('9 %'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.zap), findsNothing);
 
       await pump(tester);
       expect(find.textContaining('%'), findsNothing);
@@ -479,32 +475,32 @@ void main() {
         ),
         battery: const BatteryStatus(percent: 50),
       );
-      expect(find.text('50%'), findsNothing);
+      expect(find.text('50 %'), findsNothing);
     });
 
     testWidgets('the network icon follows the medium', (tester) async {
       await pump(tester, network: const NetworkWired());
-      expect(find.byIcon(Icons.settings_ethernet), findsOneWidget);
+      expect(find.byIcon(LucideIcons.ethernetPort), findsOneWidget);
 
       await pump(tester, network: const NetworkWireless(signal: .1));
-      expect(find.byIcon(Icons.wifi_1_bar), findsOneWidget);
+      expect(find.byIcon(LucideIcons.wifiLow), findsOneWidget);
 
       await pump(tester, network: const NetworkWireless(signal: .9));
-      expect(find.byIcon(Icons.wifi), findsOneWidget);
+      expect(find.byIcon(LucideIcons.wifi), findsOneWidget);
 
       await pump(tester, network: const NetworkOffline());
-      expect(find.byIcon(Icons.wifi_off), findsOneWidget);
+      expect(find.byIcon(LucideIcons.wifiOff), findsOneWidget);
 
       await pump(
         tester,
         network: const NetworkOffline(medium: NetworkMedium.wired),
       );
-      expect(find.byIcon(Icons.settings_ethernet), findsOneWidget);
-      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+      expect(find.byIcon(LucideIcons.ethernetPort), findsOneWidget);
+      expect(find.byIcon(LucideIcons.x), findsOneWidget);
 
       await pump(tester);
-      expect(find.byIcon(Icons.wifi), findsNothing);
-      expect(find.byIcon(Icons.settings_ethernet), findsNothing);
+      expect(find.byIcon(LucideIcons.wifi), findsNothing);
+      expect(find.byIcon(LucideIcons.ethernetPort), findsNothing);
     });
 
     testWidgets('the clock shows the date and the 12-hour format', (
@@ -525,11 +521,11 @@ void main() {
       );
       expect(find.text('3:07 PM'), findsOneWidget);
       expect(find.text('jeu. 22 oct.'), findsOneWidget);
-      // The date sits on the left, next to the profile picture; the clock
-      // stays on the right.
+      // Both close the capsule on the right, the date before the clock.
       final half = tester.getSize(find.byType(StatusBar)).width / 2;
-      expect(tester.getCenter(find.text('jeu. 22 oct.')).dx, lessThan(half));
-      expect(tester.getCenter(find.text('3:07 PM')).dx, greaterThan(half));
+      final date = tester.getCenter(find.text('jeu. 22 oct.')).dx;
+      expect(date, greaterThan(half));
+      expect(tester.getCenter(find.text('3:07 PM')).dx, greaterThan(date));
 
       // It does not depend on the clock.
       await pump(
@@ -546,7 +542,9 @@ void main() {
     testWidgets('controller batteries can be hidden', (tester) async {
       const battery = ControllerBattery(name: 'Pad', percent: 50);
       await pump(tester, batteries: const [battery, battery]);
-      expect(find.byIcon(Icons.sports_esports_rounded), findsNWidgets(2));
+      // One gamepad, then every charge: "50/50 %".
+      expect(find.byIcon(LucideIcons.gamepad2), findsOneWidget);
+      expect(find.text('50'), findsNWidgets(2));
 
       await pump(
         tester,
@@ -555,7 +553,40 @@ void main() {
         ),
         batteries: const [battery],
       );
-      expect(find.byIcon(Icons.sports_esports_rounded), findsNothing);
+      expect(find.byIcon(LucideIcons.gamepad2), findsNothing);
+    });
+
+    testWidgets('an empty capsule collapses when every slot is empty', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LauncherScope(
+            theme: LauncherTheme(accent: const Color(0xFF38BDF8)),
+            strings: const AppStrings('en'),
+            assetsRoot: '',
+            child: LauncherStyleScope(
+              unit: ResponsiveMetrics.of(const Size(1920, 1080)).scale,
+              child: Scaffold(
+                body: StatusBar(
+                  prefs: StatusBarPrefs.fromSettings(
+                    const Settings(
+                      statusBar: StatusBarSettings(showClock: false),
+                    ),
+                  ),
+                  metrics: ResponsiveMetrics.of(const Size(1920, 1080)),
+                  tunnelSlot: const SizedBox.shrink(),
+                  networkSlot: const SizedBox.shrink(),
+                  bluetoothSlot: const SizedBox.shrink(),
+                  controllerBatteriesSlot: const SizedBox.shrink(),
+                  batterySlot: const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.getSize(find.byType(FittedBox)), Size.zero);
     });
   });
 }

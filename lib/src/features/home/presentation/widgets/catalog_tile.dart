@@ -58,6 +58,9 @@ class CatalogTile extends StatelessWidget {
               AppArtwork(
                 artwork: entry.artwork,
                 width: width,
+                // On the picture only: a generated cover is dark already, and
+                // its caption stays legible.
+                overlay: DecoratedBox(decoration: home.coverScrim),
                 fallback: AppPlaceholderCover(
                   title: entry.title,
                   height: height,

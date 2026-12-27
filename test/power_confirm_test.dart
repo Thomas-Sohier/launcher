@@ -16,13 +16,18 @@ import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/power_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 /// Records what reached the system instead of the real port.
 class _RecordingPower implements PowerPort {
   final List<PowerAction> executed = [];
+  bool refuses = false;
 
   @override
-  Future<void> execute(PowerAction action) async => executed.add(action);
+  Future<void> execute(PowerAction action) async {
+    executed.add(action);
+    if (refuses) throw PowerExecutionException(action, 'denied');
+  }
 }
 
 void main() {
@@ -131,6 +136,30 @@ void main() {
       expect(power.executed, [PowerAction.sleep]);
       expect(container.read(modalProvider), isNull);
     });
+  });
+
+  test('a refused action is reported as an error', () async {
+    final input = ManualInputService();
+    await input.start([]);
+    final container = ProviderContainer(
+      overrides: [
+        inputServiceProvider.overrideWithValue(input),
+        appControllerProvider.overrideWithValue(null),
+        lifecycleSnapshotProvider.overrideWithValue(const AsyncData(null)),
+        compositorWarningProvider.overrideWithValue(null),
+        sectionsProvider.overrideWithValue(const []),
+        powerPortProvider.overrideWithValue(_RecordingPower()..refuses = true),
+      ],
+    );
+    addTearDown(container.dispose);
+    addTearDown(input.dispose);
+    final shell = container.read(shellControllerProvider.notifier);
+
+    container.read(modalProvider.notifier).show(const PowerMenuState());
+    shell.navigate(NavKey.a);
+    await pumpEventQueue();
+    expect(container.read(toastProvider)?.severity, ToastSeverity.error);
+    expect(container.read(toastProvider)?.message, contains('denied'));
   });
 
   group('PowerConfirmDialog', () {

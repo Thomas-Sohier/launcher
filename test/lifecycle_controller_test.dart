@@ -1120,7 +1120,7 @@ void main() {
       expect(isolation.releaseCalls, 0);
 
       // Quick menu above the Guide, then closed: the window stays.
-      shell.navigate(NavKey.y);
+      shell.navigate(NavKey.quickMenu);
       await pumpEventQueue();
       shell.navigate(NavKey.b);
       await pumpEventQueue();

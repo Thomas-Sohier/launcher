@@ -1,7 +1,7 @@
 // OptiScaler upscaling (FSR 3.1, FSR 2.2, XeSS, DLSS): what Settings, Game
 // Config and the quick menu show of it.
 
-import 'package:material_ui/material_ui.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 
 const optiscalerUpscaler = EnhancementOption(
@@ -17,7 +17,7 @@ const optiscalerUpscaler = EnhancementOption(
     ('Set the target resolution in the game and keep Gamescope’s scaling '
         'filter on Smooth (Linear), so two upscalers do not stack.'),
   ],
-  icon: Icons.high_quality_rounded,
+  icon: LucideIcons.badgeCheck,
   choices: [
     EnhancementChoice('auto', 'Automatic'),
     EnhancementChoice('fsr31', 'FSR 3.1'),
@@ -41,7 +41,7 @@ const optiscalerQuality = EnhancementOption(
         'ratio (e.g. 1.5× Quality) then upscales back up with a sharp HUD.'),
     ('Leave on Automatic to let the game or Luma choose the quality mode.'),
   ],
-  icon: Icons.aspect_ratio_rounded,
+  icon: LucideIcons.ratio,
   choices: [
     EnhancementChoice('auto', 'Automatic'),
     EnhancementChoice('1.0', 'Native AA (1.0×)'),
@@ -62,7 +62,7 @@ const optiscalerSharpness = EnhancementOption(
     ('Overrides OptiScaler’s RCAS sharpening pass. Leave on Automatic to '
         'follow the game or OptiScaler.ini.'),
   ],
-  icon: Icons.deblur_rounded,
+  icon: LucideIcons.aperture,
   choices: [
     EnhancementChoice('auto', 'Automatic'),
     EnhancementChoice('off', 'Off'),
@@ -85,7 +85,7 @@ const optiscalerFrameGen = EnhancementOption(
     ('Leave this off (No FG or Automatic) when MAKO frame generation is '
         'enabled to avoid stacking two frame generators.'),
   ],
-  icon: Icons.animation_rounded,
+  icon: LucideIcons.waves,
   advanced: true,
   choices: [
     EnhancementChoice('auto', 'Automatic'),
@@ -106,7 +106,7 @@ const optiscalerOutputScaling = EnhancementOption(
     ('Leave on Automatic or Off unless you intentionally want supersampling '
         'or downsampling after FSR 3.1.'),
   ],
-  icon: Icons.zoom_out_map_rounded,
+  icon: LucideIcons.maximize,
   advanced: true,
   choices: [
     EnhancementChoice('auto', 'Automatic'),
@@ -128,7 +128,7 @@ const optiscalerCas = EnhancementOption(
     ('Enables or disables OptiScaler’s CAS pass in [CAS]. Leave on Automatic '
         'to follow OptiScaler.ini.'),
   ],
-  icon: Icons.auto_fix_high_rounded,
+  icon: LucideIcons.wandSparkles,
   advanced: true,
   choices: [
     EnhancementChoice('auto', 'Automatic'),
@@ -147,7 +147,7 @@ const optiscalerMipmapBias = EnhancementOption(
         'at a lower internal resolution (negative values are sharper).'),
     ('Leave on Automatic to let OptiScaler pick a bias matching the ratio.'),
   ],
-  icon: Icons.texture_rounded,
+  icon: LucideIcons.grid2x2,
   advanced: true,
   choices: [
     EnhancementChoice('auto', 'Automatic'),
@@ -168,7 +168,7 @@ const optiscalerOverlay = EnhancementOption(
         'key inside the game.'),
     ('Turn it off once your settings are tuned if you never use it.'),
   ],
-  icon: Icons.layers_outlined,
+  icon: LucideIcons.layers,
   advanced: true,
   choices: [
     EnhancementChoice('auto', 'Automatic'),
@@ -186,7 +186,7 @@ const optiscalerShowFps = EnhancementOption(
     ('Shows OptiScaler’s own FPS overlay inside the game so you can confirm '
         'visually that FSR 3 / OptiScaler is active.'),
   ],
-  icon: Icons.speed_rounded,
+  icon: LucideIcons.gauge,
   choices: [
     EnhancementChoice('auto', 'Automatic'),
     EnhancementChoice('on', 'On'),

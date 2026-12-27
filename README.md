@@ -50,9 +50,10 @@ their respective publishers; no game is provided with this project.</sub>
 ## What you can do
 
 ### Home screen & navigation
-- **Readable from the couch**: dark graphite theme, large bundled font
-  (**Nunito**), automatic scaling with the screen height and a manual setting
-  from **75% to 150%** (*Settings › Appearance › Interface size*).
+- **Readable from the couch**: dark graphite theme, bundled fonts
+  (**Plus Jakarta Sans** and **JetBrains Mono**), **Lucide** icons, automatic
+  scaling with the screen height and a manual setting from **75% to 150%**
+  (*Settings › Appearance › Interface size*).
 - **Console-like micro-animations**: the focused tile or dock button lifts, the
   confirmed item sinks for a moment, the cursor bounces against an edge, pages,
   menus and panels fade or slide in (150 to 260 ms, never delaying the

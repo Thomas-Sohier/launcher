@@ -27,7 +27,7 @@ class PhoneImportDialog extends ConsumerWidget {
         return ModalPanel(
           panelKey: const ValueKey('phone-import-dialog'),
           header: ModalHeader(
-            icon: Icons.qr_code_2_rounded,
+            icon: LucideIcons.qrCode,
             title: strings.text('Import from a phone'),
           ),
           body: [
@@ -105,7 +105,7 @@ class TunnelConfirmDialog extends ConsumerWidget {
     final strings = context.launcher.strings;
     return ModalConfirmDialog<TunnelChoice>(
       panelKey: const ValueKey('tunnel-confirm-dialog'),
-      icon: Icons.vpn_key_rounded,
+      icon: LucideIcons.keyRound,
       title: strings.text('Add this tunnel?'),
       message: strings.receivedTunnelNote(
         name: config.name,
@@ -115,8 +115,8 @@ class TunnelConfirmDialog extends ConsumerWidget {
       ),
       choices: TunnelChoice.values,
       iconOf: (choice) => switch (choice) {
-        TunnelChoice.cancel => Icons.undo_rounded,
-        TunnelChoice.add => Icons.add,
+        TunnelChoice.cancel => LucideIcons.rotateCcw,
+        TunnelChoice.add => LucideIcons.plus,
       },
       labelOf: (choice) => strings.text(switch (choice) {
         TunnelChoice.cancel => 'Cancel',

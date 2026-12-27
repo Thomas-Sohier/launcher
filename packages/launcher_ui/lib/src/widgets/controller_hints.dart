@@ -1,3 +1,4 @@
+import 'package:launcher_ui/src/theme/launcher_motion.dart';
 import 'package:launcher_ui/src/theme/launcher_style.dart';
 import 'package:launcher_ui/src/touch/touch_input.dart';
 import 'package:launcher_ui/src/widgets/console_controls.dart';
@@ -37,13 +38,13 @@ class ControllerHint extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         ControllerButtonGlyph(label: button),
-        SizedBox(width: style.surfaces.consoleSmallGap * 1.5),
+        SizedBox(width: style.space.sm),
         // A hint whose action changes says so with a short fade.
         ContentSwitcher(
           value: label,
           direction: 0,
-          from: .25,
-          child: Text(label, style: style.text.consoleRowDescription),
+          from: context.motion.switchFromHint,
+          child: Text(label, style: style.text.consoleHint),
         ),
       ],
     );
@@ -107,11 +108,10 @@ class ControllerHintBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = context.style;
-    final margin = style.settings.footerHorizontalPadding * .5;
     return Container(
       height: style.settings.footerHeight,
-      margin: EdgeInsets.symmetric(horizontal: margin),
-      padding: EdgeInsets.symmetric(horizontal: margin),
+      margin: style.settings.barMargin,
+      padding: style.settings.barMargin,
       decoration: style.surfaces.footerBar,
       child: Row(mainAxisAlignment: MainAxisAlignment.end, children: children),
     );

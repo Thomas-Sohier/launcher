@@ -171,9 +171,14 @@ class ControllerProfilesNotifier extends Notifier<ControllerProfiles> {
     ControllerProfiles Function(ControllerProfiles) change,
   ) async {
     _dirty = true;
-    final next = change(state);
+    final before = state;
+    final next = change(before);
     state = next;
-    return _persist(next);
+    final saved = await _persist(next);
+    // Nothing shows a value the file does not hold, unless another edit is
+    // already on top of it.
+    if (!saved && ref.mounted && identical(state, next)) state = before;
+    return saved;
   }
 
   Future<bool> _persist(ControllerProfiles next) async {
@@ -222,6 +227,10 @@ class ControllerProfileApplier {
 
   late final _writes = LatestWins<String?>(_write);
 
+  /// Whether the last write left the controller without what was asked.
+  bool get lastWriteFailed => _lastWriteFailed;
+  bool _lastWriteFailed = false;
+
   /// Currently active game whose controller profile is applied, or `null` when
   /// on home.
   String? get activeAppId => _activeAppId;
@@ -253,6 +262,7 @@ class ControllerProfileApplier {
     final profiles = await _profiles();
     // Superseded while loading: the queued request writes instead.
     if (_activeAppId != appId) return;
+    _lastWriteFailed = false;
     final fallback = _defaultTarget();
     final profile = appId == null
         ? profiles.global
@@ -303,6 +313,7 @@ class ControllerProfileApplier {
       return true;
     } on Object catch (error, st) {
       Log.input.warning(failure, error, st);
+      _lastWriteFailed = true;
       _onError?.call(errorLabel, error);
       return false;
     }

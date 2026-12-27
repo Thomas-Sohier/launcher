@@ -49,10 +49,10 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
 ## Ce que vous pouvez faire
 
 ### Écran d'accueil & navigation
-- **Interface lisible du canapé** : thème sombre graphite, grande police
-  embarquée (**Nunito**), échelle automatique selon la hauteur d'écran et
-  réglage manuel de **75 % à 150 %** (*Paramètres › Apparence › Taille de
-  l'interface*).
+- **Interface lisible du canapé** : thème sombre graphite, polices embarquées
+  (**Plus Jakarta Sans** et **JetBrains Mono**), icônes **Lucide**, échelle
+  automatique selon la hauteur d'écran et réglage manuel de **75 % à 150 %**
+  (*Paramètres › Apparence › Taille de l'interface*).
 - **Micro-animations de console** : la tuile ou le bouton du dock visé se
   soulève, l'élément validé s'enfonce un instant, le curseur rebondit contre un
   bord, les pages, menus et panneaux entrent en fondu ou en glissant (150 à

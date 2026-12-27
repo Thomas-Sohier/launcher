@@ -75,16 +75,19 @@ class PowerMenuInput extends ShellInput {
     try {
       await ref.read(powerPortProvider).execute(menu.selected);
     } catch (error) {
-      toast(strings.labelled('Could not run the power action', error));
+      this.error(strings.labelled('Could not run the power action', error));
     }
   }
 }
 
 /// The Options menu of a tile (X, §5.2).
 class OptionsMenuInput extends ShellInput {
-  OptionsMenuInput(super.ref, this._routes);
+  OptionsMenuInput(super.ref, this._routes, {required this.launch});
 
   final ShellRoutes _routes;
+
+  /// Same as A on the tile: starts, resumes, or asks about the running one.
+  final void Function(CatalogApplication entry) launch;
 
   void handle(NavKey key, OptionsMenuState menu) {
     if (menu.detailsVisible) {
@@ -112,6 +115,12 @@ class OptionsMenuInput extends ShellInput {
 
   Future<void> _runRow(OptionsMenuState menu) async {
     switch (menu.selected) {
+      case OptionsRow.play:
+        modal.hide();
+        launch(menu.node);
+      case OptionsRow.favorite:
+        sfx(SoundEffect.select);
+        await ref.read(settingsActionsProvider).toggleFavorite(menu.node.id);
       case OptionsRow.configure:
         sfx(SoundEffect.select);
         modal.hide();
@@ -206,6 +215,7 @@ class RemoveConfirmInput extends ShellInput {
           RemoveTarget.wifiNetwork => connections.forgetNetwork(prompt.id),
           RemoveTarget.bluetoothDevice => connections.forgetDevice(prompt.id),
           RemoveTarget.wireGuardTunnel => connections.forgetTunnel(prompt.id),
+          RemoveTarget.interfaceSettings => actions.resetInterface(),
         });
       case NavKey.b:
         closeModal(SoundEffect.back);

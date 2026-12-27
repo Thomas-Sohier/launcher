@@ -61,7 +61,7 @@ class FilePanelView extends StatelessWidget {
               Row(
                 children: [
                   Icon(
-                    Icons.folder_open,
+                    LucideIcons.folderOpen,
                     color: style.colors.accent,
                     size: tokens.headingIconSize,
                   ),
@@ -133,26 +133,24 @@ class FilePanelView extends StatelessWidget {
     AppStrings strings,
   ) => [
     if (panel.atRoots)
-      for (final root in panel.folders) (icon: Icons.storage, label: root)
+      for (final root in panel.folders)
+        (icon: LucideIcons.hardDrive, label: root)
     else ...[
       // Files first: the player rarely needs to go deeper than the folder
       // holding them.
       for (final file in panel.files)
         (
           icon: switch (panel.picker) {
-            FolderPicker.wireGuardConfig => Icons.vpn_key_rounded,
-            _ when panel.picker.picksImage => Icons.image_outlined,
-            _ => Icons.apps,
+            FolderPicker.wireGuardConfig => LucideIcons.keyRound,
+            _ when panel.picker.picksImage => LucideIcons.image,
+            _ => LucideIcons.layoutGrid,
           },
           label: p.basename(file),
         ),
       if (!panel.picksFile)
-        (
-          icon: Icons.check_circle_outline,
-          label: strings.text('Use this folder'),
-        ),
+        (icon: LucideIcons.circleCheck, label: strings.text('Use this folder')),
       for (final folder in panel.folders)
-        (icon: Icons.folder_outlined, label: p.basename(folder)),
+        (icon: LucideIcons.folder, label: p.basename(folder)),
     ],
   ];
 }

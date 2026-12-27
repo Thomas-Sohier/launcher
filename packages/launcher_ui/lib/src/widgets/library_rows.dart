@@ -6,6 +6,7 @@
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/src/theme/launcher_motion.dart';
 import 'package:launcher_ui/src/theme/launcher_style.dart';
+import 'package:launcher_ui/src/theme/lucide_icons.dart';
 import 'package:launcher_ui/src/touch/touch_input.dart';
 import 'package:launcher_ui/src/widgets/focus_frame.dart';
 import 'package:material_ui/material_ui.dart';
@@ -78,7 +79,7 @@ class LibraryRow extends StatelessWidget {
               ?trailing,
               if (navigates)
                 Icon(
-                  Icons.chevron_right_rounded,
+                  LucideIcons.chevronRight,
                   size: metrics.navigateChevronSize,
                   color: style.colors.muted,
                 ),
@@ -134,7 +135,7 @@ class PageBreadcrumb extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  Icons.chevron_left_rounded,
+                  LucideIcons.chevronLeft,
                   size: metrics.headingIconSize,
                   color: style.colors.accent,
                 ),
@@ -144,7 +145,7 @@ class PageBreadcrumb extends StatelessWidget {
           ),
           SizedBox(width: metrics.breadcrumbSeparatorGap),
           Icon(
-            Icons.chevron_right_rounded,
+            LucideIcons.chevronRight,
             size: metrics.headingIconSize,
             color: style.colors.muted,
           ),

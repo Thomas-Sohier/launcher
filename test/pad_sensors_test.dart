@@ -336,11 +336,8 @@ void main() {
       final shell = container.read(shellControllerProvider.notifier)
         ..navigate(NavKey.quickMenu);
       await pumpEventQueue();
-      // The sensor tiles sit under Advanced, the first row on offer here.
-      expect(container.read(quickMenuProvider), QuickRow.advanced);
-      shell
-        ..navigate(NavKey.a)
-        ..navigate(NavKey.down);
+      // Nothing else works here: the cursor starts on the sensor tiles.
+      expect(container.read(quickMenuProvider), QuickRow.touchpad);
       return (container, shell, store);
     }
 

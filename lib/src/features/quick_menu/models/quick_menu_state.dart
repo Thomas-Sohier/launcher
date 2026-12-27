@@ -1,5 +1,10 @@
 // State of the quick menu, pure and immutable, and the one rule saying which
-// rows exist: the widget draws [quickLines] and the input moves through them.
+// rows exist: [quickTabSections]. The panel draws those sections and the keys
+// move through the same lines, so a drawn row can always be reached.
+//
+// The rows of the design are always there: one the machine cannot drive stays
+// on screen, dimmed, with [QuickMachine.blockedReason]. The others (CPU cores,
+// EPP…) only exist where they work.
 
 import 'package:flutter/foundation.dart';
 import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
@@ -15,6 +20,8 @@ import 'package:switch_launcher/src/features/quick_menu/application/display_perf
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.dart';
+import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_port.dart';
+import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_provider.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
@@ -28,8 +35,9 @@ sealed class QuickItem {
   bool get inProfile;
 }
 
-/// An enhancement option added from Settings › Graphics (`quick_pins`), shown
-/// with the profile rows, before the advanced ones.
+/// An enhancement option: a line of its engine in the Graphics tab, or one the
+/// player added from Settings › Graphics (`quick_pins`), at the end of the
+/// first tab.
 @immutable
 final class QuickPin implements QuickItem {
   const QuickPin(this.option);
@@ -86,9 +94,7 @@ final class QuickSectionToggle implements QuickItem {
   int get hashCode => id.hashCode;
 }
 
-/// Every row, in display order. The three radios share one line, the two
-/// controller sensors another; the rows from [performance] on form the profile
-/// section, [tdp] and after sit under [advanced].
+/// Every row of the menu's own.
 enum QuickRow implements QuickItem {
   brightness,
   volume,
@@ -97,21 +103,35 @@ enum QuickRow implements QuickItem {
   bluetooth,
   airplane,
   wireGuard,
+  nightLight,
+  microphone,
   touchpad,
   gyroscope,
+
+  /// Which profile the settings below go to: the default one or the game's.
+  scope,
   performance,
-  fpsLimit,
-  scalingFilter,
-  overlay,
-  advanced,
   tdp,
+  fpsLimit,
+  refreshRate,
+
+  /// Fixed GPU clock on or off; [gpuClock] is its value.
+  gpuManual,
   gpuClock,
   cpuBoost,
   smt,
+  halfRateShading,
+
+  /// Unfolds the rows the design does not show.
+  advanced,
   cpuCores,
   epp,
+  gyroMode,
+  scalingFilter,
   sharpness,
-  gyroMode;
+  overlay,
+  hdr,
+  vibrance;
 
   bool get isRadio => this == wifi || this == bluetooth || this == airplane;
 
@@ -122,34 +142,123 @@ enum QuickRow implements QuickItem {
     _ => null,
   };
 
-  @override
-  bool get isTile => isRadio || sensor != null;
+  /// The on/off setting of the machine behind this row, if any.
+  SystemToggle? get systemToggle => switch (this) {
+    nightLight => SystemToggle.nightMode,
+    microphone => SystemToggle.microphone,
+    hdr => SystemToggle.hdr,
+    _ => null,
+  };
 
   @override
-  bool get inProfile => index >= performance.index;
+  bool get isTile =>
+      isRadio || sensor != null || this == nightLight || this == microphone;
 
-  bool get isAdvanced => index > advanced.index;
+  @override
+  bool get inProfile =>
+      index >= performance.index && this != hdr && this != vibrance;
 }
 
-/// A mode of the segmented control, hit by a finger.
-@immutable
-class QuickSegment {
-  const QuickSegment(this.profile);
+/// Whether an [EnhancementOption] is a pure binary on/off switch.
+bool isQuickToggleOption(EnhancementOption option) =>
+    option.choices.length == 2 &&
+    option.choices[0].id == 'off' &&
+    option.choices[1].id == 'on';
 
-  final String profile;
+/// Position (0 to 1) of [value] on the slider of [option]; null when it is not
+/// a slider.
+double? quickPinFraction(EnhancementOption option, String value) =>
+    option.key == 'optiscaler_sharpness'
+    ? (double.tryParse(value) ?? 0).clamp(0.0, 1.0)
+    : null;
+
+/// The choice of a slider [option] nearest to [fraction].
+String quickPinChoiceAt(EnhancementOption option, double fraction) {
+  var best = 'off';
+  var distance = fraction;
+  for (final choice in option.choices) {
+    final level = double.tryParse(choice.id);
+    if (level == null || (level - fraction).abs() >= distance) continue;
+    best = choice.id;
+    distance = (level - fraction).abs();
+  }
+  return best;
+}
+
+/// Whether [item] is shown as an on/off switch, flipped with A.
+bool isQuickToggleItem(QuickItem item) => switch (item) {
+  QuickRow.gpuManual ||
+  QuickRow.cpuBoost ||
+  QuickRow.smt ||
+  QuickRow.halfRateShading ||
+  QuickRow.hdr => true,
+  QuickPin(:final option) => isQuickToggleOption(option),
+  _ => false,
+};
+
+/// Whether one tap acts on [item] at once, instead of selecting it first.
+bool isQuickInstantItem(QuickItem item) =>
+    item.isTile ||
+    item is QuickSectionToggle ||
+    item == QuickRow.advanced ||
+    item == QuickRow.wireGuard ||
+    isQuickToggleItem(item);
+
+/// A value picked directly by a finger, instead of step by step.
+@immutable
+sealed class QuickTouch {
+  const QuickTouch(this.item);
+
+  final QuickItem item;
+}
+
+/// A segment of a segmented control.
+final class QuickChoice extends QuickTouch {
+  const QuickChoice(super.item, this.value);
+
+  final Object value;
 
   @override
   bool operator ==(Object other) =>
-      other is QuickSegment && other.profile == profile;
+      other is QuickChoice && other.item == item && other.value == value;
 
   @override
-  int get hashCode => profile.hashCode;
+  int get hashCode => Object.hash(item, value);
 }
 
-/// Graphics engines of the Graphics tab, one accordion each.
+/// A chevron: one step from the current value.
+final class QuickStep extends QuickTouch {
+  const QuickStep(super.item, this.direction);
+
+  final int direction;
+
+  @override
+  bool operator ==(Object other) =>
+      other is QuickStep && other.item == item && other.direction == direction;
+
+  @override
+  int get hashCode => Object.hash(item, direction);
+}
+
+/// A position on a slider, from 0 to 1.
+final class QuickLevel extends QuickTouch {
+  const QuickLevel(super.item, this.fraction);
+
+  final double fraction;
+
+  @override
+  bool operator ==(Object other) =>
+      other is QuickLevel && other.item == item && other.fraction == fraction;
+
+  @override
+  int get hashCode => Object.hash(item, fraction);
+}
+
+/// Graphics engines of the Graphics tab, one accordion each, in display order
+/// (the order they act on the picture).
 enum QuickSubMenu {
-  mako('MAKO'),
-  optiscaler('OptiScaler');
+  optiscaler('OptiScaler'),
+  mako('MAKO');
 
   const QuickSubMenu(this.title);
 
@@ -160,26 +269,6 @@ enum QuickSubMenu {
     QuickSubMenu.optiscaler => opti_mod.optiscaler,
   };
 }
-
-/// Whether [row] belongs in the collapsible expert section for the current
-/// [QuickSettings]. TDP is promoted directly under Performance while the
-/// `custom` profile is active with a readable TDP range.
-bool isQuickRowInAdvanced(QuickRow row, QuickSettings s) => switch (row) {
-  QuickRow.tdp => !(s.profile == customProfile && s.tdp != null),
-  QuickRow.touchpad || QuickRow.gyroscope || QuickRow.scalingFilter => true,
-  _ => row.isAdvanced,
-};
-
-/// Why an available row cannot be driven right now (English, translated by the
-/// widget), or null.
-String? rowBlockedReason(QuickRow row, QuickSettings s, PerfMenuState p) =>
-    switch (row) {
-      QuickRow.performance when s.profile == null =>
-        'The current mode cannot be read',
-      QuickRow.overlay when p.overlay == null =>
-        'The current display level cannot be read',
-      _ => null,
-    };
 
 /// What the machine can do and where it stands: everything that decides which
 /// rows exist and which of them answer.
@@ -194,6 +283,7 @@ class QuickMachine {
     this.epp = EppState.unavailable,
     this.controllerProfileSupported = false,
     this.wireGuard = const WireGuardUnavailable(),
+    this.toggles = const SystemToggles(),
   });
 
   final QuickSettings settings;
@@ -204,45 +294,86 @@ class QuickMachine {
   final EppState epp;
   final bool controllerProfileSupported;
   final WireGuardState wireGuard;
+  final SystemToggles toggles;
 
-  /// Whether the machine can offer [row] at all; a row it cannot is not drawn.
+  /// Whether the machine can offer [row] at all.
   bool available(QuickRow row) => switch (row) {
     QuickRow.brightness => settings.brightness != null,
     QuickRow.volume => settings.volume != null,
-    QuickRow.audioOutput => audioRoutes.length >= 2,
+    QuickRow.audioOutput => audioRoutes.isNotEmpty,
     QuickRow.wifi => radios.wifi != null,
     QuickRow.bluetooth => radios.bluetooth != null,
     QuickRow.airplane => radios.airplane != null,
     QuickRow.wireGuard => wireGuard.tunnels.isNotEmpty,
+    QuickRow.nightLight ||
+    QuickRow.microphone ||
+    QuickRow.hdr => toggles[row.systemToggle!] is ToggleReady,
     QuickRow.touchpad => sensors.touchpad != null,
     QuickRow.gyroscope => sensors.gyroscope != null,
+    QuickRow.scope => perf.hasGame,
     QuickRow.performance => settings.profiles.isNotEmpty,
-    QuickRow.fpsLimit => perf.display.fpsLimit != null,
-    QuickRow.scalingFilter => perf.display.scalingFilter != null,
-    QuickRow.overlay => perf.overlayAvailable,
-    QuickRow.advanced => QuickRow.values.any(
-      (r) => isQuickRowInAdvanced(r, settings) && available(r),
-    ),
     // Outside the custom profile, adjusting it switches to that profile first.
     QuickRow.tdp =>
       settings.tdp != null || settings.profiles.contains(customProfile),
-    QuickRow.gpuClock => settings.gpuClock != null,
+    QuickRow.fpsLimit => perf.display.fpsLimit != null,
+    QuickRow.refreshRate => perf.display.screenRates.isNotEmpty,
+    QuickRow.gpuManual => settings.gpuClock != null,
+    QuickRow.gpuClock => settings.gpuClock?.manual ?? false,
     QuickRow.cpuBoost => settings.cpuBoost != null,
     QuickRow.smt => settings.smtEnabled != null,
+    QuickRow.halfRateShading => perf.display.vrs != null,
+    QuickRow.advanced => _extraRows.any(available),
     QuickRow.cpuCores => settings.cpuCores != null,
     QuickRow.epp => epp.isSupported,
+    QuickRow.gyroMode => controllerProfileSupported,
+    QuickRow.scalingFilter => perf.display.scalingFilter != null,
     // Only the FSR and NIS filters sharpen.
     QuickRow.sharpness =>
       perf.display.sharpness != null &&
           (perf.display.scalingFilter == ScalingFilter.fsr ||
               perf.display.scalingFilter == ScalingFilter.nis),
-    QuickRow.gyroMode => controllerProfileSupported,
+    QuickRow.overlay => perf.overlayAvailable,
+    // No mechanism drives it safely yet.
+    QuickRow.vibrance => false,
   };
 
-  /// Available and not blocked: left / right / A do something.
-  bool enabled(QuickRow row) =>
-      available(row) && rowBlockedReason(row, settings, perf) == null;
+  /// Why [row] does nothing right now (English, translated by the widget), or
+  /// null when left, right and A act on it.
+  String? blockedReason(QuickRow row) => switch (row) {
+    QuickRow.audioOutput when audioRoutes.length == 1 =>
+      'Only one output detected',
+    QuickRow.wireGuard when radios.airplane ?? false =>
+      'Turned off by airplane mode',
+    QuickRow.wireGuard when !available(row) => 'No tunnel set up',
+    QuickRow.scope when !available(row) => 'No game running',
+    QuickRow.performance when available(row) && settings.profile == null =>
+      'The current mode cannot be read',
+    QuickRow.refreshRate when available(row) && !_rateKnown =>
+      'The current rate cannot be read',
+    QuickRow.overlay when available(row) && perf.overlay == null =>
+      'The current display level cannot be read',
+    _ when available(row) => null,
+    QuickRow.refreshRate when _rateKnown =>
+      'The rates of this screen are not known',
+    QuickRow.fpsLimit ||
+    QuickRow.refreshRate ||
+    QuickRow.scalingFilter => 'Not available without gamescope',
+    QuickRow.overlay => 'Not available: MangoHud is not running',
+    QuickRow.halfRateShading => 'Not available in this session',
+    QuickRow.brightness || QuickRow.hdr => 'Not available on this screen',
+    QuickRow.vibrance => 'Not available yet',
+    _ when row.isTile => 'Not available',
+    _ => 'Not available on this machine',
+  };
+
+  bool get _rateKnown => perf.display.refreshRate != null;
+
+  /// Left, right and A do something.
+  bool enabled(QuickRow row) => blockedReason(row) == null;
 }
+
+/// Rows the design does not show, folded under [QuickRow.advanced].
+const _extraRows = [QuickRow.cpuCores, QuickRow.epp, QuickRow.gyroMode];
 
 /// Resolves which graphics engine accordion is currently expanded among
 /// [subMenus]. Returns null when the user explicitly collapsed all accordions,
@@ -259,33 +390,37 @@ QuickSubMenu? resolveExpandedGraphics(
   return null;
 }
 
-/// Option lines shown in the dedicated Graphics tab for the detected systems.
-/// Each detected system is rendered as an exclusive full-height accordion:
-/// only [expanded] shows its options; the other stays collapsed to its header.
-/// Expert options (`advanced: true`) stay behind
+/// Options the design shows at once in an open engine.
+const _mainOptions = {
+  'optiscaler_upscaler',
+  'optiscaler_ratio',
+  'mako',
+  'mako_output',
+};
+
+/// Lines of the engines in the Graphics tab: every engine has its header, and
+/// only [expanded], when it is among the installed [subMenus], shows its
+/// options. An option without effect under the current values ([applies]) is
+/// left out. The ones beside [_mainOptions] stay behind
 /// [QuickSectionToggle.graphicsExperts] inside their owning engine.
 List<List<QuickItem>> quickGraphicsLines(
   Set<QuickSubMenu> subMenus, {
-  QuickSubMenu? expanded = QuickSubMenu.mako,
+  QuickSubMenu? expanded = QuickSubMenu.optiscaler,
   bool expertsOpen = false,
+  bool Function(EnhancementOption option)? applies,
 }) {
   final open = resolveExpandedGraphics(subMenus, expanded);
   final result = <List<QuickItem>>[];
   for (final sub in QuickSubMenu.values) {
-    if (!subMenus.contains(sub)) continue;
     result.add([QuickSectionToggle.forSubMenu(sub)]);
     if (sub != open) continue;
-    final essentials = <List<QuickItem>>[];
     final experts = <List<QuickItem>>[];
     for (final option in sub.enhancement.options) {
-      if (option.globalOnly) continue;
-      if (option.advanced) {
-        experts.add([QuickPin(option)]);
-      } else {
-        essentials.add([QuickPin(option)]);
-      }
+      if (option.globalOnly || !(applies?.call(option) ?? true)) continue;
+      (_mainOptions.contains(option.key) ? result : experts).add([
+        QuickPin(option),
+      ]);
     }
-    result.addAll(essentials);
     if (experts.isNotEmpty) {
       result.add([QuickSectionToggle.graphicsExperts]);
       if (expertsOpen) result.addAll(experts);
@@ -294,119 +429,125 @@ List<List<QuickItem>> quickGraphicsLines(
   return result;
 }
 
-/// Visible rows of Tab 1 (`QuickMenuTab.controls`), matching `quick_menu.dart`.
-List<List<QuickItem>> quickControlsLines(QuickMachine machine) {
-  final radioTiles = QuickRow.values
-      .where((row) => row.isRadio && machine.available(row))
-      .toList();
-  final sensorTiles = QuickRow.values
-      .where((row) => row.sensor != null && machine.available(row))
-      .toList();
-  return [
-    if (machine.available(QuickRow.brightness)) [QuickRow.brightness],
-    if (machine.available(QuickRow.volume)) [QuickRow.volume],
-    if (machine.available(QuickRow.audioOutput)) [QuickRow.audioOutput],
-    if (radioTiles.isNotEmpty) radioTiles,
-    if (machine.available(QuickRow.wireGuard)) [QuickRow.wireGuard],
-    if (sensorTiles.isNotEmpty) sensorTiles,
-  ];
+/// A titled group of lines of a tab.
+enum QuickSection {
+  screenAudio,
+  connections,
+  comfort,
+  pins,
+  engines,
+  gamescope,
+  scope,
+  power,
+  advanced,
 }
 
-/// Visible rows of Tab 3 (`QuickMenuTab.performance`), matching
-/// `quick_menu.dart`.
-List<List<QuickItem>> quickPerformanceLines(QuickMachine machine) => [
-  for (final row in const [
-    QuickRow.performance,
-    QuickRow.tdp,
-    QuickRow.fpsLimit,
-    QuickRow.gpuClock,
-    QuickRow.cpuBoost,
-    QuickRow.smt,
-    QuickRow.cpuCores,
-    QuickRow.epp,
-    QuickRow.gyroMode,
-  ])
-    if (machine.available(row)) [row],
-];
+/// One section, its lines top to bottom; only tile lines have several items.
+typedef QuickSectionLines = ({
+  QuickSection section,
+  List<List<QuickItem>> lines,
+});
 
-/// Visible lines for the active tab of [menu].
-List<List<QuickItem>> quickTabLines(
+/// What the active tab of [menu] holds, top to bottom: the only list of rows,
+/// drawn by the panel and walked by the keys.
+List<QuickSectionLines> quickTabSections(
   QuickMenuState menu,
   QuickMachine machine, {
   required Set<QuickSubMenu> subMenus,
+  List<QuickPin> pins = const [],
+  bool Function(EnhancementOption option)? applies,
 }) => switch (menu.tab) {
-  QuickMenuTab.controls => quickControlsLines(machine),
-  QuickMenuTab.graphics => [
-    ...quickGraphicsLines(
-      subMenus,
-      expanded: menu.expandedGraphics,
-      expertsOpen: menu.graphicsExpertsOpen,
+  QuickMenuTab.controls => [
+    (
+      section: QuickSection.screenAudio,
+      lines: const [
+        [QuickRow.brightness],
+        [QuickRow.volume],
+        [QuickRow.audioOutput],
+      ],
     ),
-    if (machine.available(QuickRow.scalingFilter)) [QuickRow.scalingFilter],
-    if (machine.available(QuickRow.sharpness)) [QuickRow.sharpness],
-    if (machine.available(QuickRow.overlay)) [QuickRow.overlay],
+    (
+      section: QuickSection.connections,
+      lines: const [
+        [QuickRow.wifi, QuickRow.bluetooth, QuickRow.airplane],
+        [QuickRow.wireGuard],
+      ],
+    ),
+    (
+      section: QuickSection.comfort,
+      lines: const [
+        [QuickRow.nightLight, QuickRow.microphone],
+        [QuickRow.touchpad, QuickRow.gyroscope],
+      ],
+    ),
+    if (pins.isNotEmpty)
+      (
+        section: QuickSection.pins,
+        lines: [
+          for (final pin in pins) [pin],
+        ],
+      ),
   ],
-  QuickMenuTab.performance => quickPerformanceLines(machine),
+  QuickMenuTab.graphics => [
+    (
+      section: QuickSection.engines,
+      lines: quickGraphicsLines(
+        subMenus,
+        expanded: menu.expandedGraphics,
+        expertsOpen: menu.graphicsExpertsOpen,
+        applies: applies,
+      ),
+    ),
+    (
+      section: QuickSection.gamescope,
+      lines: [
+        const [QuickRow.scalingFilter],
+        if (machine.available(QuickRow.sharpness)) const [QuickRow.sharpness],
+        const [QuickRow.overlay],
+        const [QuickRow.hdr],
+        const [QuickRow.vibrance],
+      ],
+    ),
+  ],
+  QuickMenuTab.performance => [
+    (
+      section: QuickSection.scope,
+      lines: const [
+        [QuickRow.scope],
+      ],
+    ),
+    (
+      section: QuickSection.power,
+      lines: const [
+        [QuickRow.performance],
+        [QuickRow.tdp],
+        [QuickRow.fpsLimit],
+        [QuickRow.refreshRate],
+      ],
+    ),
+    (
+      section: QuickSection.advanced,
+      lines: [
+        const [QuickRow.gpuManual],
+        if (machine.available(QuickRow.gpuClock)) const [QuickRow.gpuClock],
+        const [QuickRow.cpuBoost],
+        const [QuickRow.smt],
+        const [QuickRow.halfRateShading],
+        if (machine.available(QuickRow.advanced)) ...[
+          const [QuickRow.advanced],
+          if (menu.advancedOpen)
+            for (final row in _extraRows)
+              if (machine.available(row)) [row],
+        ],
+      ],
+    ),
+  ],
 };
 
-/// The lines on screen, top to bottom; only the tile lines have several rows.
-List<List<QuickItem>> quickLines(
-  QuickMachine machine, {
-  List<QuickPin> pins = const [],
-  required bool advancedOpen,
-}) {
-  final s = machine.settings;
-  bool shown(QuickRow row) =>
-      (advancedOpen || !isQuickRowInAdvanced(row, s)) && machine.available(row);
-  final tdpDirect =
-      !isQuickRowInAdvanced(QuickRow.tdp, s) && shown(QuickRow.tdp);
-  final radioTiles = QuickRow.values
-      .where((row) => row.isRadio && shown(row))
-      .toList();
-  final sensorTiles = QuickRow.values
-      .where((row) => row.sensor != null && shown(row))
-      .toList();
-  final top = <List<QuickItem>>[
-    for (final row in QuickRow.values)
-      if (!row.inProfile && !isQuickRowInAdvanced(row, s)) ...[
-        if (row == QuickRow.wifi && radioTiles.isNotEmpty)
-          radioTiles
-        else if (!row.isTile && shown(row))
-          [row],
-      ],
-  ];
-  final basicProfile = <List<QuickItem>>[
-    for (final row in QuickRow.values)
-      if (row.inProfile &&
-          row != QuickRow.advanced &&
-          !isQuickRowInAdvanced(row, s) &&
-          !(row == QuickRow.tdp && tdpDirect)) ...[
-        if (shown(row)) [row],
-        if (row == QuickRow.performance && tdpDirect) [QuickRow.tdp],
-      ],
-  ];
-  final advancedChildren = <List<QuickItem>>[
-    if (advancedOpen && sensorTiles.isNotEmpty) sensorTiles,
-    if (advancedOpen) ...[
-      for (final row in QuickRow.values)
-        if (!row.isTile &&
-            row != QuickRow.scalingFilter &&
-            row != QuickRow.sharpness &&
-            isQuickRowInAdvanced(row, s) &&
-            shown(row))
-          [row],
-      if (shown(QuickRow.scalingFilter)) [QuickRow.scalingFilter],
-      if (shown(QuickRow.sharpness)) [QuickRow.sharpness],
-    ],
-  ];
-  return [
-    ...top,
-    ...basicProfile,
-    for (final pin in pins) [pin],
-    if (shown(QuickRow.advanced)) [QuickRow.advanced],
-    ...advancedChildren,
-  ];
-}
+/// The lines of [sections], in order: what the keys move through.
+List<List<QuickItem>> quickTabLines(List<QuickSectionLines> sections) => [
+  for (final (section: _, :lines) in sections) ...lines,
+];
 
 /// Active tab inside the quick menu panel.
 enum QuickMenuTab { controls, graphics, performance }
@@ -417,7 +558,7 @@ class QuickMenuState implements LauncherModal {
   const QuickMenuState({
     this.selected = QuickRow.brightness,
     this.advancedOpen = false,
-    this.expandedGraphics = QuickSubMenu.mako,
+    this.expandedGraphics = QuickSubMenu.optiscaler,
     this.graphicsExpertsOpen = false,
     this.tab = QuickMenuTab.controls,
     this.help,
@@ -459,11 +600,20 @@ class QuickMenuState implements LauncherModal {
 
   QuickMenuState at(QuickItem row) => copyWith(selected: row, clearHelp: true);
 
-  /// Returns [selected] if it appears in [lines], otherwise the first visible
-  /// item in [lines] (or [selected] when [lines] is empty).
-  QuickItem clampedTo(List<List<QuickItem>> lines) {
-    if (lines.any((line) => line.contains(selected))) return selected;
-    return lines.isEmpty ? selected : lines.first.first;
+  /// [selected] if it appears in [lines], otherwise the first item [acts]
+  /// answers for (the first one when none does).
+  QuickItem clampedTo(
+    List<List<QuickItem>> lines, {
+    bool Function(QuickItem item)? acts,
+  }) {
+    final items = lines.expand((line) => line);
+    if (items.isEmpty || items.contains(selected)) return selected;
+    return items.firstWhere(
+      (i) => acts?.call(i) ?? true,
+      orElse: () {
+        return items.first;
+      },
+    );
   }
 
   /// One line up or down, wrapping; keeps the current column clamped to the

@@ -1,6 +1,6 @@
 // MAKO frame generation: what Settings and the quick menu show of it.
 
-import 'package:material_ui/material_ui.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 
 const makoLoad = EnhancementOption.toggle(
@@ -13,7 +13,7 @@ const makoLoad = EnhancementOption.toggle(
         'game.'),
     'If a game no longer starts, turn this off before starting it again.',
   ],
-  icon: Icons.layers_rounded,
+  icon: LucideIcons.layers,
 );
 
 const makoOutput = EnhancementOption(
@@ -29,7 +29,7 @@ const makoOutput = EnhancementOption(
     ('The frame rate limit of the quick menu counts generated frames: at ×2 '
         'with a limit of 60, the game draws 30.'),
   ],
-  icon: Icons.animation_rounded,
+  icon: LucideIcons.waves,
   choices: [
     EnhancementChoice('off', 'Off'),
     EnhancementChoice('screen', 'Screen rate'),
@@ -54,7 +54,7 @@ const makoQuality = EnhancementOption(
     ('Quality reduces the artefacts of fast turns. Performance leaves more of '
         'the GPU to the game.'),
   ],
-  icon: Icons.high_quality_rounded,
+  icon: LucideIcons.badgeCheck,
   choices: [
     EnhancementChoice('quality', 'Quality'),
     EnhancementChoice('balanced', 'Balanced'),
@@ -74,7 +74,7 @@ const makoOverlay = EnhancementOption.toggle(
     ('Shows separately the frames drawn by the game and those MAKO adds. Useful '
         'to check that generation works.'),
   ],
-  icon: Icons.query_stats_rounded,
+  icon: LucideIcons.chartLine,
   needs: makoLoad,
   live: true,
 );
@@ -90,7 +90,7 @@ const makoFlatpak = EnhancementOption.toggle(
         'games. Added to the quick menu, the setting can be changed for one '
         'game.'),
   ],
-  icon: Icons.inventory_2_outlined,
+  icon: LucideIcons.package,
   needs: makoLoad,
   globalOnly: true,
   requirement:
@@ -110,7 +110,7 @@ const makoSteam = EnhancementOption.toggle(
         'the game. Added to the quick menu, the setting can be changed for one '
         'game.'),
   ],
-  icon: Icons.sports_esports_outlined,
+  icon: LucideIcons.gamepad2,
   needs: makoLoad,
   globalOnly: true,
 );

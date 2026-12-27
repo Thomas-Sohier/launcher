@@ -96,12 +96,12 @@ void main() {
     expect(reloaded.settings.home.rowLimit, 42);
   });
 
-  test('grid_columns parses within 3..10, else 5, and round-trips', () {
+  test('grid_columns parses within 3..10, else 4, and round-trips', () {
     Settings parse(String value) => LauncherConfig.fromMap(
       TomlDocument.parse('[settings]\ngrid_columns = $value').toMap(),
     ).settings;
 
-    expect(const Settings().home.gridColumns, 5);
+    expect(const Settings().home.gridColumns, 4);
     expect(parse('7').home.gridColumns, 7);
     expect(parse('1').home.gridColumns, HomeSettings.minGridColumns);
     expect(parse('40').home.gridColumns, HomeSettings.maxGridColumns);

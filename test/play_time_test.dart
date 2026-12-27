@@ -5,9 +5,11 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
 class _Store extends MemoryPlayTimeStore {
@@ -23,9 +25,13 @@ class _Store extends MemoryPlayTimeStore {
 }
 
 class _Session {
-  _Session([Map<String, Duration> saved = const {}]) : store = _Store(saved) {
+  _Session([
+    Map<String, Duration> saved = const {},
+    Settings settings = const Settings(),
+  ]) : store = _Store(saved) {
     container = ProviderContainer(
       overrides: [
+        settingsProvider.overrideWithValue(settings),
         playTimeStoreProvider.overrideWithValue(store),
         monotonicClockProvider.overrideWithValue(() => clock),
       ],
@@ -82,6 +88,19 @@ void main() {
     await tester.pump();
     expect(await s.minutes(), 107);
     expect(s.store.writes, 1);
+  });
+
+  testWidgets('nothing is counted when the tracking is off', (tester) async {
+    final s = _Session(const {
+      'a': Duration(minutes: 100),
+    }, const Settings(trackPlayTime: false));
+    addTearDown(s.container.dispose);
+    s.to(LifecycleState.running);
+    s.pass(30);
+    s.to(LifecycleState.stopped);
+    await tester.pump();
+    expect(await s.minutes(), 100);
+    expect(s.store.writes, 0);
   });
 
   testWidgets('a pause does not count, and resuming adds up', (tester) async {

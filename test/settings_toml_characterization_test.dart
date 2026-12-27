@@ -435,7 +435,7 @@ const _emptyLoaded = <String, dynamic>{
     r'''home_order''': r'''recent''',
     r'''home_row_limit''': 12,
     r'''home_filters''': false,
-    r'''grid_columns''': 5,
+    r'''grid_columns''': 4,
     r'''exe_runner''': r'''''',
     r'''source_steam''': true,
     r'''source_flatpak''': true,
@@ -501,7 +501,7 @@ game_folders = []
 home_order = 'recent'
 home_row_limit = 12
 home_filters = false
-grid_columns = 5
+grid_columns = 4
 exe_runner = ''
 source_steam = true
 source_flatpak = true
@@ -586,7 +586,7 @@ const _badValueOutcomes = <String, String>{
   r'''home_row_limit''': r'''12 | 12 | 6 | 13 | 100 | 12 | 12''',
   r'''home_filters''':
       r'''throws | true | throws | throws | throws | throws | throws''',
-  r'''grid_columns''': r'''5 | 5 | 3 | 10 | 10 | 5 | 5''',
+  r'''grid_columns''': r'''4 | 4 | 3 | 10 | 10 | 4 | 4''',
   r'''exe_runner''': r'''zz |  |  |  |  |  | ''',
   r'''source_steam''':
       r'''throws | true | throws | throws | throws | throws | throws''',
