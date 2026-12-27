@@ -242,14 +242,17 @@ their respective publishers; no game is provided with this project.</sub>
 - **Controllers & Bluetooth hub**: *Controllers* (from the dock or *Settings ›
   Controllers*) lists connected controllers (built-in, Bluetooth and USB, with
   battery badges) and manages **Bluetooth** pairing directly via BlueZ (turn
-  Bluetooth on, scan for controllers, pair & connect, disconnect, forget). Under
+  Bluetooth on, scan for controllers, pair & connect, disconnect, forget). **← / →**
+  go from the controllers to the Bluetooth devices shown next to them, **↑ / ↓**
+  walk one column. Under
   InputPlumber (Legion Go), external Bluetooth/USB controllers work alongside
   the built-in gamepad (hybrid input with synchronized isolation), special
   Legion buttons route exclusively to D-Bus without leaking inputs to games, and
   Guide button remapping is hidden when the backend does not support learning.
 
 - **Connections** (*Settings › Connections*, Linux):
-  - *Wi-Fi* and *Bluetooth* switches, the same as in the quick menu.
+  - *Wi-Fi* and *Bluetooth* switches, the same as in the quick menu; **← / →**
+    go from one to the other.
   - *Wi-Fi networks*: the networks in range, the one in use then the saved ones
     first. **A** connects (the password is typed on the virtual keyboard, a
     refused one is not kept), **Y** forgets. Hidden networks, WEP
@@ -471,7 +474,8 @@ leaving Settings closes the keyboard without confirming.
 - **Switch** (on/off): **A** toggles it right away.
 - **Value with several choices** (profile picture, language, color, size, tile
   shape, screen off, folders, tile order and count, columns, clock, volume):
-  **A** enters the row, **← / →** change the value, **A** saves, **B** cancels.
+  **A** enters the row (or the block of colors, also walked with **↑ / ↓**),
+  **← / →** change the value, **A** saves, **B** cancels.
   Lists stop at both ends. On numbers, **L / R** take a large step: ±10 (tiles,
   columns), ±25% (interface size, in steps of 5%), ±20% (volume, from 5 to 100%
   in steps of 5%).

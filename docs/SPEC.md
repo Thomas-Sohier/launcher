@@ -134,7 +134,11 @@ Le rendu est une **inspiration fonctionnelle et visuelle de type réplica**, san
 écran*, *Connexions* et *Système & appareil*.
 - Un réglage à plusieurs valeurs s'édite partout de la même façon : **A** entre
   sur la ligne, **←/→** changent la valeur, **A** enregistre, **B** annule. Un
-  oui/non bascule directement sur **A**.
+  oui/non bascule directement sur **A**. Les couleurs d'accentuation forment un
+  bloc : le curseur s'arrête sur le bloc entier, **A** y entre, puis les quatre
+  directions vont d'une couleur à l'autre.
+- Des éléments affichés côte à côte se parcourent avec **←/→** : manettes et
+  Bluetooth (page *Manettes*), interrupteurs de *Connexions*.
 - *Applications* liste dans la page les applications ajoutées ; **A** ouvre un
   sous-écran avec toute la configuration de l'entrée, **B** revient à la liste.
   *Ajouter une application…* ouvre la liste de ce qui est installé (Flatpak,

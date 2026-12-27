@@ -26,6 +26,7 @@ class ControllersPage extends StatefulWidget {
     this.unmatchedBatteries = const [],
     this.errorMessage,
     this.fixedStatus,
+    this.onSideBySide,
   });
 
   final List<InputDeviceInfo> devices;
@@ -42,6 +43,10 @@ class ControllersPage extends StatefulWidget {
 
   /// Readings of the top bar frozen for previews; null follows the machine.
   final SettingsBarStatus? fixedStatus;
+
+  /// Told, after the frame, whether the two columns are next to each other:
+  /// the cursor moves accordingly.
+  final ValueChanged<bool>? onSideBySide;
 
   @override
   State<ControllersPage> createState() => _ControllersPageState();
@@ -69,6 +74,20 @@ class _ControllersPageState extends State<ControllersPage> {
   void dispose() {
     _scroll.dispose();
     super.dispose();
+  }
+
+  bool? _sideBySide;
+
+  /// Whether [width] holds the two columns.
+  bool _fitsColumns(BuildContext context, double width) {
+    final fits = width >= context.style.controllers.twoColumnsMinWidth;
+    if (fits != _sideBySide) {
+      _sideBySide = fits;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onSideBySide?.call(fits);
+      });
+    }
+    return fits;
   }
 
   void _revealAfterFrame({bool animate = true}) {
@@ -163,9 +182,7 @@ class _ControllersPageState extends State<ControllersPage> {
                               constraints: BoxConstraints(
                                 maxWidth: controllers.contentMaxWidth,
                               ),
-                              child:
-                                  constraints.maxWidth >=
-                                      controllers.twoColumnsMinWidth
+                              child: _fitsColumns(context, constraints.maxWidth)
                                   ? Row(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,

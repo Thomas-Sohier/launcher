@@ -512,6 +512,12 @@ lignes visées par le code ont un identifiant. Le sous-titre d'une catégorie es
 dans `CatDef`. Les tables `builders`, `before` et `trailing` de `SettingsRows`
 (`settings_rows.dart`) sont indexées par `SettingsRowId`.
 
+Une ligne dessinée à droite de la précédente porte `besidePrevious` : ←/→ vont
+de l'une à l'autre (`SettingsNavNotifier.alongLine`) et ↑/↓ quittent la ligne.
+La page *Manettes* fait de même entre ses deux colonnes ; elle seule sait si
+elles sont côte à côte et le publie (`setSideBySide`), sinon tout se parcourt
+comme une liste.
+
 ## Réglages à plusieurs valeurs
 
 Une ligne de Paramètres porte une action (`SettingsRowAction`, exécutée par
@@ -529,7 +535,9 @@ voit la valeur comme une position entière entre `min` et `max` :
 `S` est libre (`Settings`, une entrée de menu…). Sur une telle ligne, **A**
 passe l'activité à `EditingValue` sur la position enregistrée : tant qu'elle
 dure, `SettingsInput` route ←/→ et L/R vers
-`SettingsNavNotifier.adjust`, et les déplacements du notifier sont bloqués.
+`SettingsNavNotifier.adjust`, et les déplacements du notifier sont bloqués. Le
+bloc des couleurs (`RowLook.swatches`) prend aussi ↑/↓ (`adjustLine`) ; son
+cadre entoure le bloc, puis la couleur visée une fois entré.
 **A** appelle `SettingsActions.saveEdit` (rien n'est écrit si la position n'a
 pas changé ; un changement de langue confirme dans la nouvelle langue), **B**
 abandonne le brouillon. La ligne affiche le brouillon entre deux chevrons,

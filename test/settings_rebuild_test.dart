@@ -80,12 +80,14 @@ void main() {
   ) async {
     final container = await _open(tester);
     final nav = container.read(settingsNavProvider.notifier);
-    // "Appearance": steppers one under the other.
+    // "Appearance": after the block of colours, which has its own hint, rows
+    // that are adjusted one under the other.
     final appearance = kSettingsSchema.indexWhere(
       (c) => c.title == 'Appearance',
     );
     nav.selectCategory(appearance);
     nav.intoContent();
+    nav.down();
     await tester.pumpAndSettle();
     final hints = container.read(settingsHintsProvider);
     final rebuilt = await _rebuiltBy(tester, nav.down);

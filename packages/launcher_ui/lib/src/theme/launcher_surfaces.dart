@@ -528,6 +528,15 @@ class LauncherSurfaces {
     ),
   );
 
+  /// Block of the accent colours: a line around them, and the ring while the
+  /// cursor is on the whole block.
+  BoxDecoration consoleSwatches({required bool focused}) => consoleCard(
+    focused: focused,
+    borderRadius: _radii.borderLg,
+    fill: colors.focusOutline.withValues(alpha: .02),
+    idleBorder: colors.focusOutline.withValues(alpha: .07),
+  );
+
   /// Large card of a page (profile, activity): hairline and wide corners.
   BoxDecoration consoleGroupCard({required bool focused}) => consoleCard(
     focused: focused,

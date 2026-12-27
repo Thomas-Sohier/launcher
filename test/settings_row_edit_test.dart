@@ -1,6 +1,8 @@
 // Settings rows with several values: one way of editing them, A to enter,
 // ←/→ to change, A to save, B to cancel.
 
+import 'dart:ui' show Color;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
@@ -99,6 +101,57 @@ void main() {
       expect(config.saved.single.accent, settingsAccentChoices[1].color);
     },
   );
+
+  test('the accents are walked in both directions of their grid', () async {
+    final (container, config, press) = await open('Accent colour');
+    final row = container.read(settingsNavProvider).rowIndex;
+
+    press(NavKey.a);
+    press(NavKey.up);
+    expect(edited(container), 0);
+    press(NavKey.right);
+    press(NavKey.down);
+    expect(edited(container), 4);
+    press(NavKey.down);
+    expect(edited(container), 4);
+    press(NavKey.up);
+    expect(edited(container), 1);
+    press(NavKey.down);
+    press(NavKey.a);
+    await pumpEventQueue();
+    expect(config.saved.single.accent, settingsAccentChoices[4].color);
+    expect(container.read(settingsNavProvider).rowIndex, row);
+
+    // Out of the block, the arrows leave it.
+    press(NavKey.down);
+    expect(container.read(settingsNavProvider).rowIndex, isNot(row));
+  });
+
+  test('a custom accent takes the first place of the grid', () async {
+    final (container, _, press) = await open(
+      'Accent colour',
+      const Settings(accent: Color(0xFFE60012)),
+    );
+    press(NavKey.a);
+    expect(edited(container), -1);
+    press(NavKey.down);
+    expect(edited(container), 2);
+    press(NavKey.right);
+    // The last line only has one colour.
+    press(NavKey.down);
+    expect(edited(container), 5);
+    press(NavKey.up);
+    expect(edited(container), 2);
+  });
+
+  test('up and down do nothing while another list is being set', () async {
+    final (container, _, press) = await open('Tile shape');
+    press(NavKey.a);
+    final value = edited(container);
+    press(NavKey.down);
+    press(NavKey.up);
+    expect(edited(container), value);
+  });
 
   test('a custom value is shown, kept, and only replaced on purpose', () async {
     const custom = Settings(

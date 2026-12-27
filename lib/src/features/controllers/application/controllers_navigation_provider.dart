@@ -268,22 +268,31 @@ List<ControllersItem> buildControllersItems({
 
 @immutable
 class ControllersNavigationState {
-  const ControllersNavigationState({this.selectedIndex = 0});
+  const ControllersNavigationState({
+    this.selectedIndex = 0,
+    this.sideBySide = false,
+  });
 
   final int selectedIndex;
 
-  ControllersNavigationState copyWith({int? selectedIndex}) =>
+  /// The controllers and Bluetooth are two columns next to each other, not one
+  /// under the other.
+  final bool sideBySide;
+
+  ControllersNavigationState copyWith({int? selectedIndex, bool? sideBySide}) =>
       ControllersNavigationState(
         selectedIndex: selectedIndex ?? this.selectedIndex,
+        sideBySide: sideBySide ?? this.sideBySide,
       );
 
   @override
   bool operator ==(Object other) =>
       other is ControllersNavigationState &&
-      other.selectedIndex == selectedIndex;
+      other.selectedIndex == selectedIndex &&
+      other.sideBySide == sideBySide;
 
   @override
-  int get hashCode => selectedIndex.hashCode;
+  int get hashCode => Object.hash(selectedIndex, sideBySide);
 }
 
 final controllersDevicesProvider = Provider<List<InputDeviceInfo>>(
@@ -349,17 +358,60 @@ class ControllersNavigationNotifier
     );
   }
 
-  bool up() {
-    if (state.selectedIndex <= 0) return false;
-    state = state.copyWith(selectedIndex: state.selectedIndex - 1);
+  /// Published by the page, the only one to know its width. Idempotent.
+  void setSideBySide({required bool value}) {
+    if (value != state.sideBySide) state = state.copyWith(sideBySide: value);
+  }
+
+  bool up() => _step(-1);
+
+  bool down() => _step(1);
+
+  /// One entry up or down; two columns are not walked as one list.
+  bool _step(int direction) {
+    final items = _items;
+    final index = state.selectedIndex;
+    final next = index + direction;
+    if (next < 0 || next >= items.length) return false;
+    if (state.sideBySide &&
+        _isController(items[next]) != _isController(items[index])) {
+      return false;
+    }
+    state = state.copyWith(selectedIndex: next);
     return true;
   }
 
-  bool down() {
-    if (state.selectedIndex >= _items.length - 1) return false;
-    state = state.copyWith(selectedIndex: state.selectedIndex + 1);
+  /// From Bluetooth to the controller at the same height.
+  bool left() {
+    final items = _items;
+    final index = state.selectedIndex;
+    if (!state.sideBySide || index >= items.length) return false;
+    final controllers = items.where(_isController).length;
+    if (index < controllers || controllers == 0) return false;
+    // The button is above the devices, level with the title of the column.
+    final line = math.max(0, index - controllers - 1);
+    state = state.copyWith(selectedIndex: math.min(line, controllers - 1));
     return true;
   }
+
+  /// From a controller to the device at the same height, or to the Bluetooth
+  /// button when there is none.
+  bool right() {
+    final items = _items;
+    final index = state.selectedIndex;
+    if (!state.sideBySide) return false;
+    final controllers = items.where(_isController).length;
+    if (index >= controllers || controllers == items.length) return false;
+    state = state.copyWith(
+      selectedIndex: math.min(controllers + 1 + index, items.length - 1),
+    );
+    return true;
+  }
+
+  /// The controllers come first in the list, then the Bluetooth button and
+  /// its devices.
+  static bool _isController(ControllersItem item) =>
+      item is ConnectedControllerItem;
 
   void select(int index) {
     if (index >= 0 && index < _items.length) {

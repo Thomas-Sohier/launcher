@@ -255,17 +255,20 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   brancher la console ou ajuster manuellement le TDP/FPS dans le menu rapide
   rend la main.
 - **Centre Manettes & Bluetooth** : la page *Manettes* (depuis le dock ou
-  *Paramètres › Manettes*) liste les manettes connectées (intégrée, Bluetooth
-  et USB, avec pastille de batterie) et gère l'appairage **Bluetooth** via
-  BlueZ (activer le Bluetooth, rechercher des manettes, appairer et connecter,
-  déconnecter, oublier). Sous InputPlumber (Legion Go), les manettes externes
-  Bluetooth/USB fonctionnent en parallèle de la manette intégrée (entrées
-  hybrides avec isolation synchronisée), les boutons spéciaux Legion sont
-  routés exclusivement vers D-Bus sans fuite vers les jeux, et le remapping du
-  bouton Guide est masqué lorsque le backend ne supporte pas l'apprentissage.
+  *Paramètres › Manettes*) liste les manettes connectées (intégrée, Bluetooth et
+  USB, avec pastille de batterie) et gère l'appairage **Bluetooth** via BlueZ
+  (activer le Bluetooth, rechercher des manettes, appairer et connecter,
+  déconnecter, oublier). **← / →** passent des manettes aux appareils Bluetooth
+  affichés à côté, **↑ / ↓** parcourent une colonne. Sous InputPlumber (Legion
+  Go), les manettes externes Bluetooth/USB fonctionnent en parallèle de la
+  manette intégrée (entrées hybrides avec isolation synchronisée), les boutons
+  spéciaux Legion sont routés exclusivement vers D-Bus sans fuite vers les jeux,
+  et le remapping du bouton Guide est masqué lorsque le backend ne supporte pas
+  l'apprentissage.
 
 - **Connexions** (*Paramètres › Connexions*, Linux) :
-  - Interrupteurs *Wi-Fi* et *Bluetooth*, les mêmes que dans le menu rapide.
+  - Interrupteurs *Wi-Fi* et *Bluetooth*, les mêmes que dans le menu rapide ;
+    **← / →** passent de l'un à l'autre.
   - *Réseaux Wi-Fi* : les réseaux à portée, celui en service puis les
     enregistrés d'abord. **A** connecte (le mot de passe se tape au clavier
     virtuel, un mot de passe refusé n'est pas gardé), **Y** oublie. Les
@@ -495,7 +498,8 @@ quitter les Paramètres ferme le clavier sans valider.
 - **Interrupteur** (oui/non) : **A** le bascule tout de suite.
 - **Valeur à plusieurs choix** (image de profil, langue, couleur, taille, forme
   des tuiles, extinction de l'écran, dossiers, ordre et nombre de tuiles,
-  colonnes, horloge, volume) : **A** entre dans la ligne, **← / →** changent la
+  colonnes, horloge, volume) : **A** entre dans la ligne (ou dans le bloc des
+  couleurs, parcouru aussi avec **↑ / ↓**), **← / →** changent la
   valeur, **A** enregistre, **B** annule. Les listes s'arrêtent à leurs deux
   bouts. Sur les nombres, **L / R** font un grand pas : ±10 (tuiles, colonnes),
   ±25 % (taille de l'interface, par pas de 5 %), ±20 % (volume, de 5 à 100 %

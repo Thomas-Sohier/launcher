@@ -28,6 +28,9 @@ class ControllersContainer extends ConsumerWidget {
         devices: detectedDevices,
         bluetoothState: bluetoothState,
         selectedIndex: navigation.selectedIndex,
+        onSideBySide: (value) => ref
+            .read(controllersNavigationProvider.notifier)
+            .setSideBySide(value: value),
         batteries: batteries,
         unmatchedBatteries: unmatchedBatteries,
         errorMessage: error == null ? null : _errorMessage(strings, error),

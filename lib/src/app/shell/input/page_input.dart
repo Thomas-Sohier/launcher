@@ -94,10 +94,10 @@ class SettingsInput extends ShellInput {
         if (nav.subPage != null) {
           sfx(SoundEffect.boundary);
         } else {
-          cursor(moved: notifier.backToSidebar());
+          cursor(moved: notifier.alongLine(-1) || notifier.backToSidebar());
         }
       case NavKey.right:
-        cursor(moved: notifier.intoContent());
+        cursor(moved: notifier.alongLine(1) || notifier.intoContent());
       case NavKey.l2:
         cursor(moved: notifier.pageUp());
       case NavKey.r2:
@@ -505,8 +505,6 @@ class SettingsInput extends ShellInput {
     run(ref.read(settingsActionsProvider).clearApplicationValue(id, row.field));
   }
 
-  /// A row holds the focus: ←/→ move the value by a step, L/R by a large one
-  /// (numbers only), A saves it and B puts the saved value back.
   /// Value of a level of the machine when its row was entered: B restores it.
   int? _machineOrigin;
 
@@ -527,6 +525,9 @@ class SettingsInput extends ShellInput {
     if (moved) _follow(nav.row);
   }
 
+  /// A row holds the focus: ←/→ move the value by a step, ↑/↓ by a line (grid
+  /// of colours), L/R by a large step (numbers only), A saves it and B puts
+  /// the saved value back.
   void _edit(NavKey key, SettingsNavState nav, int value) {
     final notifier = ref.read(settingsNavProvider.notifier);
     switch (key) {
@@ -534,6 +535,10 @@ class SettingsInput extends ShellInput {
         _adjust(nav, -1);
       case NavKey.right:
         _adjust(nav, 1);
+      case NavKey.up when nav.row?.look == RowLook.swatches:
+        cursor(moved: notifier.adjustLine(-1));
+      case NavKey.down when nav.row?.look == RowLook.swatches:
+        cursor(moved: notifier.adjustLine(1));
       case NavKey.l:
       case NavKey.minus:
         _adjust(nav, -1, large: true);
@@ -671,6 +676,10 @@ class ControllersInput extends ShellInput {
         cursor(moved: nav.up());
       case NavKey.down:
         cursor(moved: nav.down());
+      case NavKey.left:
+        cursor(moved: nav.left());
+      case NavKey.right:
+        cursor(moved: nav.right());
       case NavKey.a:
         _activate(item, btState);
       case NavKey.x:

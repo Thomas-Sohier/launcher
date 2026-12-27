@@ -17,6 +17,8 @@
 //       - `unavailable:` returns the reason (AppStrings key) a row is dimmed:
 //         it stays in place and takes the cursor, A plays the boundary sound;
 //       - `title:` what is displayed, when `label` only names the row;
+//       - `besidePrevious:` drawn on the right of the row before it: ←/→ go
+//         from one to the other (the page still lays them out);
 //       - `underSwitch:` the details of a switch, in a box under it, absent
 //         while it is off;
 //       - on a heading, `value:` is a summary at the end of its line;

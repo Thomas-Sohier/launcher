@@ -32,12 +32,14 @@ class ConsoleGlyph extends StatelessWidget {
   static const _wideLabels = {'L', 'R', 'ZL', 'ZR', 'L/R'};
   static const _leftRightLabels = {'←→', '←/→', '‹/›', '↔', '<>'};
   static const _upDownLabels = {'↕'};
+  static const _dpadLabel = '←↕→';
 
   @override
   Widget build(BuildContext context) {
     final style = context.style;
     final surfaces = style.surfaces;
-    final isLeftRight = _leftRightLabels.contains(label);
+    final isDpad = label == _dpadLabel;
+    final isLeftRight = isDpad || _leftRightLabels.contains(label);
     final isUpDown = _upDownLabels.contains(label);
     final isWide =
         isLeftRight ||
@@ -58,6 +60,12 @@ class ConsoleGlyph extends StatelessWidget {
             size: iconSize,
             color: style.colors.onSurface,
           ),
+          if (isDpad)
+            Icon(
+              LucideIcons.chevronsUpDown,
+              size: surfaces.consoleGlyphUpDownSize(height),
+              color: style.colors.onSurface,
+            ),
           Icon(
             LucideIcons.chevronRight,
             size: iconSize,

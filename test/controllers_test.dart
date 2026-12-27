@@ -161,6 +161,123 @@ void main() {
     },
   );
 
+  group('two columns next to each other', () {
+    const pads = [
+      InputDeviceInfo(eventPath: 'manual:a', name: 'A', isGamepad: true),
+      InputDeviceInfo(eventPath: 'manual:b', name: 'B', isGamepad: true),
+    ];
+    const near = BluetoothDevice(address: 'AA', name: 'Near', isGamepad: true);
+    const far = BluetoothDevice(address: 'BB', name: 'Far', isGamepad: true);
+    const other = BluetoothDevice(address: 'CC', name: 'C', isGamepad: true);
+
+    Future<(ProviderContainer, ControllersNavigationNotifier)> open(
+      List<InputDeviceInfo> devices,
+      BluetoothState bluetooth,
+    ) async {
+      final input = ManualInputService();
+      await input.start([]);
+      final container = ProviderContainer(
+        overrides: [
+          inputServiceProvider.overrideWithValue(input),
+          bluetoothPortProvider.overrideWithValue(
+            _FakeBluetoothPort()..current = bluetooth,
+          ),
+        ],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await input.dispose();
+      });
+      input.setDevices(devices);
+      final subscription = container.listen(
+        controllersNavigationProvider,
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      await pumpEventQueue();
+      final nav = container.read(controllersNavigationProvider.notifier)
+        ..setSideBySide(value: true);
+      return (container, nav);
+    }
+
+    test('left and right cross over, up and down stay in the column', () async {
+      final (container, nav) = await open(
+        pads,
+        const BluetoothReady(devices: [near, far, other], scanning: false),
+      );
+      expect(nav.currentItem(), ConnectedControllerItem(pads[0]));
+      expect(nav.left(), isFalse);
+      expect(nav.right(), isTrue);
+      expect(nav.currentItem(), const BluetoothDeviceItem(near));
+      expect(nav.right(), isFalse);
+      expect(nav.up(), isTrue);
+      expect(nav.currentItem(), const BluetoothActionItem());
+      expect(nav.up(), isFalse);
+      expect(nav.left(), isTrue);
+      expect(nav.currentItem(), ConnectedControllerItem(pads[0]));
+
+      // Same height on both sides, the last entry of a shorter column.
+      expect(nav.down(), isTrue);
+      expect(nav.down(), isFalse);
+      expect(nav.right(), isTrue);
+      expect(nav.currentItem(), const BluetoothDeviceItem(far));
+      expect(nav.down(), isTrue);
+      expect(nav.down(), isFalse);
+      expect(nav.left(), isTrue);
+      expect(nav.currentItem(), ConnectedControllerItem(pads[1]));
+
+      // One under the other: a single list again.
+      nav.setSideBySide(value: false);
+      expect(nav.right(), isFalse);
+      expect(nav.down(), isTrue);
+      expect(nav.currentItem(), const BluetoothActionItem());
+      expect(container.read(controllersNavigationProvider).selectedIndex, 2);
+    });
+
+    test('right reaches the button when there is no device', () async {
+      final (_, nav) = await open(pads, const BluetoothPoweredOff());
+      expect(nav.down(), isTrue);
+      expect(nav.right(), isTrue);
+      expect(nav.currentItem(), const BluetoothActionItem());
+      expect(nav.left(), isTrue);
+      expect(nav.currentItem(), ConnectedControllerItem(pads[0]));
+    });
+
+    test('no way across an empty column', () async {
+      final (_, alone) = await open(const [], const BluetoothPoweredOff());
+      expect(alone.currentItem(), const BluetoothActionItem());
+      expect(alone.left(), isFalse);
+      final (_, wired) = await open(pads, const BluetoothUnavailable());
+      expect(wired.right(), isFalse);
+    });
+
+    testWidgets('the page tells how its columns are laid out', (tester) async {
+      final told = <bool>[];
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final size in const [Size(1920, 1080), Size(700, 1080)]) {
+        tester.view.physicalSize = size;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: LauncherScope(
+              theme: LauncherTheme(accent: Colors.cyan),
+              strings: const AppStrings('en'),
+              assetsRoot: '',
+              child: ControllersPage(
+                fixedStatus: const SettingsBarStatus(),
+                devices: pads,
+                bluetoothState: const BluetoothPoweredOff(),
+                onSideBySide: told.add,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+      }
+      expect(told, [true, false]);
+    });
+  });
+
   test(
     'the cursor stays on its device when the list is sorted again',
     () async {

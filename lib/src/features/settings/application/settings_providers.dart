@@ -335,6 +335,27 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     return true;
   }
 
+  /// Moves the colour being chosen one line of the grid up or down; a shorter
+  /// last line gives its last colour. False at the edge.
+  bool adjustLine(int direction) {
+    final value = state.editValue;
+    final row = state.row;
+    final editor = row?.editor;
+    if (value == null || editor == null || row?.look != RowLook.swatches) {
+      return false;
+    }
+    const columns = RowLook.swatchColumns;
+    final settings = ref.read(settingsProvider);
+    final first = editor.min(settings);
+    final last = editor.max(settings);
+    final line = (value - first) ~/ columns + direction;
+    if (line < 0 || line > (last - first) ~/ columns) return false;
+    state = state.doing(
+      EditingValue(math.min(value + direction * columns, last)),
+    );
+    return true;
+  }
+
   /// Lets go of the edited row; the caller saves the value or drops it.
   void stopEditing() {
     if (state.activity is EditingValue) state = state.doing(const Browsing());
@@ -359,11 +380,14 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     switch (state.cursor) {
       case ContentCursor(:final rowIndex):
         final rows = _selectable();
+        final line = _lineOf(rowIndex);
         final next = direction < 0
-            ? rows.where((i) => i < rowIndex).lastOrNull
-            : rows.where((i) => i > rowIndex).firstOrNull;
+            ? rows.where((i) => _lineOf(i) < line).lastOrNull
+            : rows.where((i) => _lineOf(i) > line).firstOrNull;
         if (next == null) return false;
-        state = state.onRow(next);
+        // A line of several rows is entered by its start.
+        final entered = _lineOf(next);
+        state = state.onRow(rows.firstWhere((i) => _lineOf(i) == entered));
       case SidebarCursor():
         final visible = _visibleCategoryIndexes();
         final pos = visible.indexOf(state.categoryIndex);
@@ -372,6 +396,32 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
         state = SettingsNavState(categoryIndex: visible[next]);
     }
     return true;
+  }
+
+  /// Moves to the row on the left or right on the same line; false when there
+  /// is none.
+  bool alongLine(int direction) {
+    final rowIndex = state.rowIndex;
+    if (_busy || rowIndex == null) return false;
+    final line = _lineOf(rowIndex);
+    final beside = _selectable().where((i) => _lineOf(i) == line);
+    final next = direction < 0
+        ? beside.where((i) => i < rowIndex).lastOrNull
+        : beside.where((i) => i > rowIndex).firstOrNull;
+    if (next == null) return false;
+    state = state.onRow(next);
+    return true;
+  }
+
+  /// First row of the line [index] is drawn on: itself for a full-width row.
+  int _lineOf(int index) {
+    if (state.subPage != null) return index;
+    final rows = state.category.rows;
+    var first = index;
+    while (rows.elementAtOrNull(first)?.besidePrevious ?? false) {
+      first--;
+    }
+    return first;
   }
 
   /// Jumps up by [step] selectable rows in the content pane, clamped to the

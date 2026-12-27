@@ -20,6 +20,9 @@ class ControllerButtonGlyph extends StatelessWidget {
   /// The D-pad's up and down, drawn the same way for the same reason.
   static const upDown = '↕';
 
+  /// Its four directions, drawn the same way.
+  static const dpad = '←↕→';
+
   @override
   Widget build(BuildContext context) => ConsoleGlyph(label: label);
 }

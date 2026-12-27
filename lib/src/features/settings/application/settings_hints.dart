@@ -168,7 +168,10 @@ ValueList<SettingsHint> _editingHints(
     _ => null,
   };
   return ValueList([
-    (button: ControllerButtonGlyph.leftRight, label: strings.text('Adjust')),
+    if (nav.row?.look == RowLook.swatches)
+      (button: ControllerButtonGlyph.dpad, label: strings.text('Choose'))
+    else
+      (button: ControllerButtonGlyph.leftRight, label: strings.text('Adjust')),
     if (large != null) ...[
       (button: 'L', label: '−$large'),
       (button: 'R', label: '+$large'),
@@ -249,6 +252,7 @@ String? _actionLabel(
   if (row.navigates || row.isSubMenu) return 'Open';
   if (row.isCommand) return 'Run';
   if (row.opensKeyboard) return 'Edit';
+  if (row.look == RowLook.swatches) return 'Choose';
   return 'Adjust';
 }
 

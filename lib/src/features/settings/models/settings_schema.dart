@@ -44,6 +44,7 @@ enum RowLook {
   swatches;
 
   static const maxSegments = 4;
+  static const swatchColumns = 3;
 }
 
 /// Names a category in the code, whatever its texts read.
@@ -122,6 +123,7 @@ class RowDef {
     this.title,
     this.underSwitch,
     this.slot,
+    this.besidePrevious = false,
   }) : assert(machine == null || machineEditor != null);
 
   /// Names the row in the schema; displayed too without a [title].
@@ -189,6 +191,10 @@ class RowDef {
   /// The row stays in place, dimmed with the reason, takes the cursor, and A
   /// only plays the boundary sound.
   final String? Function(SettingsView view)? unavailable;
+
+  /// Drawn on the line of the row before it, on its right: ←/→ go from one to
+  /// the other, ↑/↓ leave the line.
+  final bool besidePrevious;
 
   /// On a section heading: a rule separates it from what comes before.
   final bool divided;
@@ -1553,12 +1559,14 @@ final List<CatDef> kSettingsSchema = [
         value: _unavailable,
         action: SettingsRowAction.toggleBluetooth,
         unavailable: _noBluetoothRadio,
+        besidePrevious: true,
       ),
       const RowDef(
         'Airplane mode',
         id: SettingsRowId.airplane,
         action: SettingsRowAction.toggleAirplane,
         unavailable: _noRadio,
+        besidePrevious: true,
       ),
       const RowDef(
         'Networks nearby',
@@ -1606,6 +1614,7 @@ final List<CatDef> kSettingsSchema = [
         action: SettingsRowAction.importTunnelFromPhone,
         navigates: true,
         unavailable: _noWireGuard,
+        besidePrevious: true,
       ),
       const RowDef(
         'Bluetooth peripherals',

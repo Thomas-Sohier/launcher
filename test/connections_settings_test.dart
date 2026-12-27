@@ -311,10 +311,12 @@ class _Harness {
     }
   }
 
-  /// Down the page until the row [label].
+  /// Along each line and down the page until the row [label].
   Future<void> goTo(String label) async {
     for (var i = 0; i < 40 && nav.row?.label != label; i++) {
-      await press([NavKey.down]);
+      final row = nav.rowIndex;
+      await press([NavKey.right]);
+      if (nav.rowIndex == row) await press([NavKey.down]);
     }
     expect(nav.row?.label, label);
   }
@@ -455,6 +457,26 @@ void main() {
       await h.goTo('Bluetooth device 0');
       await h.press([NavKey.a]);
       expect(h.bluetooth.calls, ['connect AA']);
+    });
+
+    test('tiles side by side are walked with left and right', () async {
+      await open();
+      expect(h.nav.row!.label, 'Wi-Fi');
+      await h.press([NavKey.right]);
+      expect(h.nav.row!.label, 'Bluetooth');
+      await h.press([NavKey.right, NavKey.right]);
+      expect(h.nav.row!.label, 'Airplane mode');
+      await h.press([NavKey.left]);
+      expect(h.nav.row!.label, 'Bluetooth');
+
+      // Down leaves the line, up comes back to its start.
+      await h.press([NavKey.down]);
+      expect(h.nav.row!.label, 'Refresh');
+      await h.press([NavKey.up]);
+      expect(h.nav.row!.label, 'Wi-Fi');
+      // Left of the first tile, the sidebar as anywhere else.
+      await h.press([NavKey.left]);
+      expect(h.nav.onContent, isFalse);
     });
 
     test('airplane mode asks for a second press, then a single one', () async {

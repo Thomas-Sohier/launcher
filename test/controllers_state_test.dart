@@ -50,5 +50,6 @@ void main() {
     expect(state(1), state(1));
     expect(state(1).hashCode, state(1).hashCode);
     expect(state(1), isNot(state(2)));
+    expect(state(1), isNot(state(1).copyWith(sideBySide: true)));
   });
 }

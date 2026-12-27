@@ -148,8 +148,8 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `settings_application_page*.png` | Paramètres › Applications › une application : haut, « Bouton Guide » en cours de réglage, bas, et 150 % en 1280x720 |
 | `settings_remove_confirm_1920x1080.png` | confirmation « Retirer » une application |
 | `settings_appearance_1920x1080.png` | Paramètres › Accueil, ligne « Ordre des tuiles » sélectionnée |
-| `settings_appearance_accent_1920x1080.png` | Paramètres › Apparence : grille de pastilles d'accent, *Cyan Bazzite* cochée et visée ; puis « Taille de l'interface », « Animations de l'interface », « Menu rapide complet par défaut », luminosité et mode nuit |
-| `settings_accent_editing_1920x1080.png` | même page, accent en cours de réglage : *Emerald* cochée et visée dans la grille, rappels ←/→, **A** OK, **B** Cancel |
+| `settings_appearance_accent_1920x1080.png` | Paramètres › Apparence : bloc des couleurs d'accent encadré en entier, *Cyan Bazzite* cochée ; puis « Taille de l'interface », « Animations de l'interface », « Menu rapide complet par défaut », luminosité et mode nuit |
+| `settings_accent_editing_1920x1080.png` | même page, accent en cours de réglage : *Emerald* visée dans la grille, *Cyan Bazzite* toujours cochée, rappels quatre directions, **A** OK, **B** Cancel |
 | `settings_appearance_volume_1920x1080.png` | Paramètres › Audio, « Volume des effets » sélectionné : barre de niveau, pourcentage, chevrons |
 | `settings_screen_off_1920x1080.png` | Paramètres › Énergie & écran, « Extinction de l'écran » sélectionnée (session gamescope dédiée seulement) |
 | `settings_charge_limit_1920x1080.png` | Paramètres › Énergie & écran (français), « Limite de charge » sélectionnée (batterie qui le permet seulement) |

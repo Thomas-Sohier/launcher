@@ -17,13 +17,15 @@ import 'package:switch_launcher/src/features/system/models/system_info.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 /// The accents offered in Settings › Appearance, three per line. One that comes
-/// from the configuration and is none of them is shown first.
+/// from the configuration and is none of them is shown first. The cursor stops
+/// on the whole block; A enters it, and the ring then goes from colour to
+/// colour while the check stays on the one in use.
 class AccentSwatchGrid extends StatelessWidget {
   const AccentSwatchGrid({super.key, required this.row});
 
   final SettingsRowState row;
 
-  static const _columns = 3;
+  static const _columns = RowLook.swatchColumns;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +37,11 @@ class AccentSwatchGrid extends StatelessWidget {
       for (final (index, choice) in settingsAccentChoices.indexed)
         _tile(context, index, strings.text(choice.label), choice.color),
     ];
-    return Column(
+    final surfaces = context.style.surfaces;
+    final decoration = surfaces.consoleSwatches(
+      focused: row.focused && !row.editing,
+    );
+    final grid = Column(
       children: [
         for (var start = 0; start < tiles.length; start += _columns) ...[
           if (start > 0) SizedBox(height: gap),
@@ -52,15 +58,27 @@ class AccentSwatchGrid extends StatelessWidget {
         ],
       ],
     );
+    return AnimatedContainer(
+      duration: context.motion.fast,
+      curve: context.motion.standard,
+      // The ring is wider than the line: the colours must not move.
+      padding: surfaces.consoleDetailsPadding.subtract(decoration.padding),
+      decoration: decoration,
+      child: grid,
+    );
   }
+
+  /// Position of the saved colour.
+  int? get _inUse => row.def.editor?.position(row.settings);
 
   Widget _tile(BuildContext context, int position, String label, Color color) {
     final style = context.style;
     final surfaces = style.surfaces;
-    final active = row.position == position;
+    final aimed = row.editing && row.position == position;
+    final active = position == (row.editing ? _inUse : row.position);
     final onChanged = row.onChanged;
     return ConsoleCard(
-      focused: row.focused && active,
+      focused: aimed,
       active: active,
       onTap: onChanged == null ? null : () => onChanged(position),
       child: Row(
