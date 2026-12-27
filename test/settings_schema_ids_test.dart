@@ -86,6 +86,25 @@ void main() {
     expect(value(3), '3 réglages');
   });
 
+  test('the brightness is greyed on an external screen', () {
+    final row = rows.firstWhere(
+      (row) => row.machine == MachineSetting.brightness,
+    );
+    String? reason({required bool external}) => row.unavailable!(
+      SettingsView(
+        guideBinding: Binding.guideButton(),
+        gamepadCount: 0,
+        machine: MachineValues(
+          loaded: true,
+          brightness: .5,
+          externalScreen: external,
+        ),
+      ),
+    );
+    expect(reason(external: false), isNull);
+    expect(reason(external: true), 'Not available on this screen');
+  });
+
   test('a second press confirms within the window only', () {
     final press = PressAgain();
     Duration at(int seconds) => Duration(seconds: seconds);

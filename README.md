@@ -146,7 +146,9 @@ their respective publishers; no game is provided with this project.</sub>
   running behind it. Brightness, volume and global CPU/performance settings
   (including CPU boost, SMT and CPU cores) are persisted in
   `~/.local/state/switch-launcher/` and restored on startup across reboots.
-  - *Controls*: brightness and volume sliders and the audio output; **Wi-Fi**,
+  - *Controls*: brightness (greyed out while an external screen is connected:
+    only the built-in panel can be dimmed) and volume sliders and the audio
+    output; **Wi-Fi**,
     **Bluetooth** and **Airplane** tiles (**A** toggles; enabling Airplane mode
     asks for a second **A** within 4 s to avoid cutting Bluetooth by mistake;
     airplane = all radios off) and a **WireGuard** line (← / →: *Turned off* or
@@ -334,7 +336,8 @@ their respective publishers; no game is provided with this project.</sub>
   `hidden_entries`) and *Close software* (if running).
 
 ### Status bar & profile
-- **Profile**: name (`user_name`, typed with the virtual keyboard), avatar
+- **Profile**: the home screen shows the avatar only. *Settings › Profile*
+  holds the name (`user_name`, typed with the virtual keyboard), the avatar
   (colored initial or a picture chosen in *Settings › Profile › Choose a
   picture…*), and *Activity statistics* (total play time, played games count,
   top 5 most played and 5 most recently launched games from `play_time.json` and

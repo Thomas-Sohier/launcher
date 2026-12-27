@@ -528,6 +528,18 @@ void main() {
       ...line,
   ];
 
+  test('the brightness is greyed on an external screen', () {
+    const settings = QuickSettings(brightness: .5, volume: .5);
+    const builtIn = QuickMachine(settings: settings);
+    const docked = QuickMachine(settings: settings, externalScreen: true);
+    expect(builtIn.enabled(QuickRow.brightness), isTrue);
+    expect(
+      docked.blockedReason(QuickRow.brightness),
+      'Not available on this screen',
+    );
+    expect(docked.enabled(QuickRow.volume), isTrue);
+  });
+
   test('the extra rows are folded, and only there when they work', () {
     const machine = QuickMachine(
       settings: QuickSettings(

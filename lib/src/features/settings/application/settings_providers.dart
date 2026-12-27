@@ -41,6 +41,7 @@ import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/providers/desktop_mode_providers.dart';
 import 'package:switch_launcher/src/providers/diagnostics_providers.dart';
+import 'package:switch_launcher/src/providers/dock_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/led_providers.dart';
@@ -896,6 +897,7 @@ final _machineValuesProvider = Provider.autoDispose<MachineValues>((ref) {
   return MachineValues(
     loaded: ref.watch(quickValuesReadProvider),
     brightness: brightness,
+    externalScreen: ref.watch(onExternalScreenProvider),
     volume: volume,
     audioRoutes: ref.watch(audioRoutesProvider),
     toggles: ref.watch(systemTogglesProvider),

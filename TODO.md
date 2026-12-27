@@ -118,6 +118,9 @@ constatés sont dans [`BUGS.md`](BUGS.md).
 
 ## À valider sur la cible (*roadmap*)
 
+- [ ] **Luminosité grisée sur écran externe** : sur la Legion Go, brancher puis
+  débrancher l'écran, menu rapide ouvert, puis Paramètres › Apparence ouverts,
+  avec *Smart dock mode* activé puis coupé.
 - [ ] **Ajouter une application** : sur la Legion Go, durée de l'analyse
   (`programs: … ms` dans `launcher.log`), programmes inutiles à écarter, et
   part des applications sans image parce que leur icône n'existe qu'en SVG

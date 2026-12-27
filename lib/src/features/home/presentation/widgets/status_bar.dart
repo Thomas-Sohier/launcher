@@ -1,8 +1,8 @@
 // Layer 5 — top status bar (§5.1).
 //
-// Left: round user avatar, name and machine. Centre: section filters. Right: a
-// capsule with the tunnel, the network, Bluetooth, the controller batteries,
-// the machine's own battery (only when it has one), the date and the clock.
+// Left: round user avatar. Centre: section filters. Right: a capsule with the
+// tunnel, the network, Bluetooth, the controller batteries, the machine's own
+// battery (only when it has one), the date and the clock.
 // Touching it opens the quick menu. Each item is toggleable in Settings › Home
 // › Status bar.
 
@@ -35,7 +35,6 @@ class StatusBar extends StatelessWidget {
     this.network = const NetworkUnknown(),
     this.batteries = const [],
     this.battery,
-    this.deviceLabel,
     this.now = DateTime.now,
     this.tunnelSlot,
     this.bluetoothSlot,
@@ -53,9 +52,6 @@ class StatusBar extends StatelessWidget {
 
   /// The machine's own battery; null hides the indicator.
   final BatteryStatus? battery;
-
-  /// Name of the machine, next to the user's. Omitted when null or blank.
-  final String? deviceLabel;
 
   /// Source of the clock, injected so captures show a fixed time.
   final DateTime Function() now;
@@ -94,7 +90,11 @@ class StatusBar extends StatelessWidget {
             Expanded(
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: _profile(context),
+                child: UserAvatar(
+                  userName: prefs.userName,
+                  avatar: parseProfileAvatar(prefs.avatar),
+                  size: m.avatarSize,
+                ),
               ),
             ),
             if (centerSlot case final center?) ...[
@@ -114,47 +114,6 @@ class StatusBar extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _profile(BuildContext context) {
-    final home = context.style.home;
-    final userName = prefs.userName.trim();
-    final device = deviceLabel?.trim() ?? '';
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        UserAvatar(
-          userName: prefs.userName,
-          avatar: parseProfileAvatar(prefs.avatar),
-          size: metrics.avatarSize,
-        ),
-        if (userName.isNotEmpty || device.isNotEmpty)
-          SizedBox(width: home.statusBarGap),
-        if (userName.isNotEmpty)
-          Flexible(
-            child: Text(
-              userName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: home.userName,
-            ),
-          ),
-        if (userName.isNotEmpty && device.isNotEmpty)
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: context.style.space.md),
-            child: Text('·', style: home.metaSeparator),
-          ),
-        if (device.isNotEmpty)
-          Flexible(
-            child: Text(
-              device,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: home.deviceName,
-            ),
-          ),
-      ],
     );
   }
 

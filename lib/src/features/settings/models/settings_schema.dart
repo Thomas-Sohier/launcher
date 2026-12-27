@@ -936,8 +936,9 @@ final List<CatDef> kSettingsSchema = [
         look: RowLook.slider,
         machine: MachineSetting.brightness,
         machineEditor: _levelEditor((m) => m.brightness),
-        unavailable: (v) =>
-            _machineReason(v, ready: v.machine.brightness != null),
+        unavailable: (v) => v.machine.externalScreen
+            ? 'Not available on this screen'
+            : _machineReason(v, ready: v.machine.brightness != null),
       ),
       RowDef(
         'Night light',

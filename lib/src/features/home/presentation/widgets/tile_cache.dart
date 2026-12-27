@@ -75,19 +75,13 @@ class TileCache {
             raise: context.style.focus.tileRaise,
             child: DecoratedBox(
               decoration: home.tileShadow(radius, selected: focused),
-              // The other tiles step back behind a veil of the background: the
-              // same look as a lower opacity, without a layer per tile.
-              child: DecoratedBox(
-                position: DecorationPosition.foreground,
-                decoration: home.tileVeil(radius, selected: focused),
-                child: tile(
-                  entry: entry,
-                  width: width,
-                  height: height,
-                  radius: radius,
-                  favorite: favorite,
-                  session: session,
-                ),
+              child: tile(
+                entry: entry,
+                width: width,
+                height: height,
+                radius: radius,
+                favorite: favorite,
+                session: session,
               ),
             ),
           );

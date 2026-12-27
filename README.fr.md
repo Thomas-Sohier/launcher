@@ -157,7 +157,8 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   globaux (dont boost CPU, SMT et cœurs CPU) sont enregistrés dans
   `~/.local/state/switch-launcher/` et rétablis au démarrage après un
   redémarrage.
-  - *Réglages* : jauges de luminosité et de volume et sortie audio ; tuiles
+  - *Réglages* : jauges de luminosité (grisée quand un écran externe est
+    branché : seule la dalle interne se règle) et de volume, sortie audio ; tuiles
     **Wi-Fi**, **Bluetooth** et **Avion** (**A** bascule ; activer le mode
     avion demande un second appui sur **A** dans les 4 s pour éviter de couper
     le Bluetooth par erreur ; avion = toutes les radios coupées) et une ligne
@@ -354,7 +355,8 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   dans `hidden_entries`) et *Fermer le logiciel* (si en cours).
 
 ### Barre d'état & profil
-- **Profil** : nom (`user_name`, saisi au clavier virtuel), avatar (initiale
+- **Profil** : l'accueil ne montre que l'avatar. *Paramètres › Profil* réunit le
+  nom (`user_name`, saisi au clavier virtuel), l'avatar (initiale
   colorée ou image choisie dans *Paramètres › Profil › Choisir une image…*), et
   *Statistiques d'activité* (temps de jeu total, nombre de jeux joués, top 5 des
   plus joués et 5 derniers lancements issus de `play_time.json` et `history.json`).

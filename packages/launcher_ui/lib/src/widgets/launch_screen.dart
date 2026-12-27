@@ -1,5 +1,5 @@
 // The full-screen "a game is starting" screen: its artwork, blurred and
-// darkened, behind a large sharp copy, the title, a thin progress indicator
+// veiled, behind a large sharp copy, the title, a thin progress indicator
 // and the controller hints.
 //
 // The backdrop costs nothing per frame: the decoded artwork is blurred once
@@ -206,7 +206,7 @@ class _LaunchScreenState extends State<LaunchScreen> {
                   )
                 else if (_backdrop case final backdrop?)
                   RawImage(image: backdrop, fit: BoxFit.cover),
-                DecoratedBox(decoration: launch.shade),
+                ColoredBox(color: style.colors.launchVeil),
               ],
             ),
           ),

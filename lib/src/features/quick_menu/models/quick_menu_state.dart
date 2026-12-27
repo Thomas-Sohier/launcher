@@ -273,6 +273,7 @@ class QuickMachine {
     this.controllerProfileSupported = false,
     this.wireGuard = const WireGuardUnavailable(),
     this.toggles = const SystemToggles(),
+    this.externalScreen = false,
   });
 
   final QuickSettings settings;
@@ -285,9 +286,13 @@ class QuickMachine {
   final WireGuardState wireGuard;
   final SystemToggles toggles;
 
+  /// The session shows on an external screen: the brightness of the built-in
+  /// panel would change nothing the player sees.
+  final bool externalScreen;
+
   /// Whether the machine can offer [row] at all.
   bool available(QuickRow row) => switch (row) {
-    QuickRow.brightness => settings.brightness != null,
+    QuickRow.brightness => settings.brightness != null && !externalScreen,
     QuickRow.volume => settings.volume != null,
     QuickRow.audioOutput => audioRoutes.isNotEmpty,
     QuickRow.wifi => radios.wifi != null,

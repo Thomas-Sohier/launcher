@@ -29,12 +29,21 @@ final externalDisplayPortProvider = Provider<ExternalDisplayPort>(
   (_) => createExternalDisplayPort(),
 );
 
-/// Whether an external display is plugged in. Nothing is followed while Smart
-/// dock is off: it reports none.
-final externalDisplayConnectedProvider = StreamProvider<bool>((ref) {
+final _externalDisplayProvider = StreamProvider.autoDispose<bool>(
+  (ref) => ref.watch(externalDisplayPortProvider).watchExternalConnected(),
+);
+
+/// The session shows on the external screen while there is one. Followed only
+/// while something on screen depends on it.
+final onExternalScreenProvider = Provider.autoDispose<bool>(
+  (ref) => ref.watch(_externalDisplayProvider.select((s) => s.value ?? false)),
+);
+
+/// The same for Smart dock: nothing is followed while it is off, and it
+/// reports none.
+final externalDisplayConnectedProvider = Provider<bool>((ref) {
   final enabled = ref.watch(settingsProvider.select((s) => s.energy.smartDock));
-  if (!enabled) return Stream.value(false);
-  return ref.watch(externalDisplayPortProvider).watchExternalConnected();
+  return enabled && ref.watch(onExternalScreenProvider);
 });
 
 @immutable
@@ -82,7 +91,7 @@ class DockSyncNotifier extends Notifier<DockState> {
     ref.onDispose(() => unawaited(screens.setInternalCut(cut: false)));
 
     ref.listen<bool>(
-      externalDisplayConnectedProvider.select((s) => s.value ?? false),
+      externalDisplayConnectedProvider,
       (_, __) => _scheduleSync(),
       fireImmediately: true,
     );
@@ -107,7 +116,7 @@ class DockSyncNotifier extends Notifier<DockState> {
   Future<void> _sync() async {
     if (!ref.mounted) return;
     final enabled = ref.read(settingsProvider).energy.smartDock;
-    final connected = ref.read(externalDisplayConnectedProvider).value ?? false;
+    final connected = ref.read(externalDisplayConnectedProvider);
     final shouldDock = enabled && connected;
 
     switch (state) {

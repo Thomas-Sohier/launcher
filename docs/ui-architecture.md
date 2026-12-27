@@ -658,7 +658,7 @@ un backend attend un événement du noyau, il ne vérifie pas à intervalle fixe
 | Fenêtres X11 (gamescope) | connexion X lisible | — |
 | Fin d'un jeu Steam, d'enfants orphelins | `pidfd` (`ProcessPort.exited`) | 250 ms |
 | Réseau, batteries des manettes | netlink | 5 s, 15 s |
-| Écran externe (*Smart dock mode*) | uevent `drm`, option activée seulement | 15 s |
+| Écran externe (*Smart dock mode*) | uevent `drm`, option activée, ou menu rapide / Paramètres ouverts (luminosité grisée) | 15 s |
 | Wi-Fi, Bluetooth, mode avion | uevent `rfkill`, menu ouvert seulement | 3 s |
 | Batterie de la machine | signal D-Bus UPower | — |
 | Réseaux Wi-Fi, tunnels WireGuard | signaux D-Bus NetworkManager, Paramètres ouverts (ou menu rapide, pour WireGuard) seulement | 5 s |
@@ -894,12 +894,19 @@ Toutes les surfaces, états actifs et cadres de focus consomment les tokens
 uniques de `packages/launcher_ui/lib/src/theme/` :
 
 - **Surfaces** (`LauncherColors`) :
-  - `background` (`#0B0E14`) : fond principal des pages.
-  - `surface` (`#12161F`) : tiroirs (`QuickMenu`, `OverlayMenu`), modales.
-  - `chrome` (`#0D1118`) : barre haute, rail vertical `L`/`R` du menu rapide,
+  - `background` (`#1B212C`) : fond principal des pages.
+  - `surface` (`#252D3B`) : tiroirs (`QuickMenu`, `OverlayMenu`), modales.
+  - `chrome` (`#1F2632`) : barre haute, rail vertical `L`/`R` du menu rapide,
     sidebar (`SettingsPage`, `GameConfigPage`) et pied de page des glyphes.
-  - `tile` (blanc 4,5 %), `focusedFill` (blanc 8 %), `divider` (blanc 7,5 %).
-  - `onSurface` (`#F4F7FB`), `muted` (`#8D9EB2`).
+  - `dockButton` (`#435168`) : boutons ronds de l'accueil, nettement plus clairs
+    que le fond.
+  - `tile` (blanc 7 %), `focusedFill` (blanc 12 %), `divider` (blanc 12 %).
+  - `onSurface` (`#F4F7FB`), `muted` (`#A5B4C7`).
+  - `packages/launcher_ui/test/colors_contrast_test.dart` garde les textes à
+    4,5:1 au moins sur chaque surface. Le fond de l'indicateur natif
+    (`native/daemon/src/osd_wayland.cc`) reprend `surface`.
+- **Jaquettes** : montrées telles quelles, sans dégradé ni voile. Seul le fond
+  flouté de l'écran de lancement reçoit un voile uni (`launchVeil`).
 - **Focus manette ≠ État actif** (`LauncherFocusStyle` & `LauncherColors`) :
   - **Focus** : contour fixe **blanc net 2 px** (`focusOutline`, `#F4F7FB`)
     avec halo discret `accentHalo` (28 % de `accent`). Aucune pulsation

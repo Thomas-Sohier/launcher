@@ -133,16 +133,6 @@ class HomeStyle {
     height: 1.5,
   );
 
-  /// Player's name and machine, beside the profile picture.
-  TextStyle get userName => TextStyle(
-    color: colors.onSurface,
-    fontSize: subtitleSize,
-    fontWeight: FontWeight.w500,
-    height: 1.5,
-  );
-  TextStyle get deviceName =>
-      userName.copyWith(color: colors.muted, fontWeight: FontWeight.w400);
-
   /// Name of a section in the filter bar.
   TextStyle filterLabel({required bool active}) => TextStyle(
     color: active ? colors.accentOn : colors.muted,
@@ -295,27 +285,6 @@ class HomeStyle {
     borderRadius: _radii.borderSm,
   );
 
-  /// Darkening over a cover: dense at the bottom, light in the middle.
-  BoxDecoration get coverScrim => BoxDecoration(
-    gradient: LinearGradient(
-      begin: Alignment.bottomCenter,
-      end: Alignment.topCenter,
-      stops: const [0, .5, 1],
-      colors: [
-        colors.coverScrimBottom,
-        colors.coverScrimMiddle,
-        colors.coverScrimTop,
-      ],
-    ),
-  );
-
-  /// Veil over the tiles around the selected one, which show at 88 %.
-  BoxDecoration tileVeil(double radius, {required bool selected}) =>
-      BoxDecoration(
-        color: selected ? null : colors.background.withValues(alpha: .12),
-        borderRadius: tileBorder(radius),
-      );
-
   /// Under the centred stage, and around the last-launch line at its bottom.
   double get stageBottomPadding => 8 * _px;
   double get lastLaunchBottom => 16 * _px;
@@ -426,9 +395,9 @@ class HomeStyle {
   /// Round dock button.
   BoxDecoration get dockDisc => BoxDecoration(
     shape: BoxShape.circle,
-    color: colors.surface,
+    color: colors.dockButton,
     border: Border.all(
-      color: colors.onSurface.withValues(alpha: .09),
+      color: colors.onSurface.withValues(alpha: .16),
       width: _hairline,
     ),
   );

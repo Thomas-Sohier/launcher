@@ -21,60 +21,64 @@ class LauncherColors extends ThemeExtension<LauncherColors> {
   // --- Surfaces -------------------------------------------------------------
 
   /// Page background of every screen.
-  final Color background = const Color(0xFF0B0E14);
+  final Color background = const Color(0xFF1B212C);
 
   /// Drawers (`QuickMenu`, `OverlayMenu`), modals and right panels.
-  final Color surface = const Color(0xFF12161F);
+  final Color surface = const Color(0xFF252D3B);
 
   /// Translucent drawer surface for Quick Menu & Guide (alpha 96 %).
-  final Color bgDrawer = const Color(0xF511161F);
+  final Color bgDrawer = const Color(0xF5242C3A);
 
   /// Translucent right detail pane of Settings (alpha 65 %).
-  final Color bgDetailPane = const Color(0xA612161F);
+  final Color bgDetailPane = const Color(0xA6252D3B);
 
   /// Top bar, L/R rail, sidebar and controller hints footer.
-  final Color chrome = const Color(0xFF0D1118);
+  final Color chrome = const Color(0xFF1F2632);
 
-  /// Control surface at rest (4.5 % white).
-  final Color tile = const Color(0x0CFFFFFF);
+  /// Control surface at rest (7 % white).
+  final Color tile = const Color(0x12FFFFFF);
 
   /// Console card surfaces (handoff tokens).
-  final Color cardIdle = const Color(0x0BFFFFFF);
-  final Color cardElevated = const Color(0x0FFFFFFF);
+  final Color cardIdle = const Color(0x12FFFFFF);
+  final Color cardElevated = const Color(0x1AFFFFFF);
   final Color segmentedTrack = const Color(0x66080B10);
 
-  /// Artwork placeholder on the home tiles.
-  final Color tilePlaceholder = const Color(0xFF181D29);
-  final Color coverFallbackTop = const Color(0xFF1B2331);
-  final Color coverFallbackBottom = const Color(0xFF11161F);
+  /// Round buttons of the home dock: well above [background], so they read as
+  /// buttons without the focus.
+  final Color dockButton = const Color(0xFF435168);
 
-  /// Fill of a hovered or focused row (8 % white over any surface).
-  final Color focusedFill = const Color(0x14FFFFFF);
+  /// Artwork placeholder on the home tiles.
+  final Color tilePlaceholder = const Color(0xFF2A3342);
+  final Color coverFallbackTop = const Color(0xFF3A475B);
+  final Color coverFallbackBottom = const Color(0xFF2A3343);
+
+  /// Fill of a hovered or focused row (12 % white over any surface).
+  final Color focusedFill = const Color(0x1FFFFFFF);
 
   /// Keys of the virtual keyboard: the characters, and the darker keys that
   /// act on the text.
-  final Color keyFill = const Color(0xFF1E2430);
-  final Color keyFillSpecial = const Color(0xFF11151E);
+  final Color keyFill = const Color(0xFF364154);
+  final Color keyFillSpecial = const Color(0xFF2A3342);
 
   // --- Content --------------------------------------------------------------
 
   final Color onSurface = const Color(0xFFF4F7FB);
   final Color rowLabel = const Color(0xFFEEF2F6);
   final Color textSecondary = const Color(0xFFCBD5E1);
-  final Color muted = const Color(0xFF8D9EB2);
-  final Color textSubtle = const Color(0xFF6E7F94);
+  final Color muted = const Color(0xFFA5B4C7);
+  final Color textSubtle = const Color(0xFF9AAABE);
 
   /// Icons and descriptions of the console rows (mock-up tones).
-  final Color rowIcon = const Color(0xFF9FB0C4);
-  final Color rowDescription = const Color(0xFF8B9CB0);
+  final Color rowIcon = const Color(0xFFAFBECF);
+  final Color rowDescription = const Color(0xFFA3B2C5);
 
   /// Description on a card filled with the accent.
-  final Color accentCardText = const Color(0xFFB4C4D8);
-  final Color tileStatus = const Color(0xFF7D8DA0);
-  final Color rowChevron = const Color(0xFF74869B);
-  final Color sidebarText = const Color(0xFF94A3B8);
-  final Color inactiveIcon = const Color(0xFF5B697A);
-  final Color segmentInactiveText = const Color(0xFF9EB0C4);
+  final Color accentCardText = const Color(0xFFC3D0E0);
+  final Color tileStatus = const Color(0xFF93A3B7);
+  final Color rowChevron = const Color(0xFF9AAABE);
+  final Color sidebarText = const Color(0xFFABB9CB);
+  final Color inactiveIcon = const Color(0xFF8090A5);
+  final Color segmentInactiveText = const Color(0xFFB2C0D1);
 
   /// Content drawn on an [accent] fill, with guaranteed contrast.
   Color get onAccent =>
@@ -98,14 +102,14 @@ class LauncherColors extends ThemeExtension<LauncherColors> {
 
   // --- Lines ----------------------------------------------------------------
 
-  /// Hairline separator (7.5 % white).
+  /// Hairline separator (12 % white).
   ///
   /// `borderSubtle` is kept as a distinct semantic alias of the same value for
   /// cards.
-  final Color divider = const Color(0x13FFFFFF);
-  final Color dividerSoft = const Color(0x0EFFFFFF);
-  final Color borderSubtle = const Color(0x13FFFFFF);
-  final Color borderHairline = const Color(0x1AFFFFFF);
+  final Color divider = const Color(0x1FFFFFFF);
+  final Color dividerSoft = const Color(0x17FFFFFF);
+  final Color borderSubtle = const Color(0x1FFFFFFF);
+  final Color borderHairline = const Color(0x29FFFFFF);
 
   // --- Status ---------------------------------------------------------------
 
@@ -127,7 +131,7 @@ class LauncherColors extends ThemeExtension<LauncherColors> {
 
   /// Battery glyph of the status bars, and a radio that is off.
   final Color batteryGlyph = const Color(0xFFA7F3D0);
-  final Color radioOff = const Color(0xFF5B697A);
+  final Color radioOff = const Color(0xFF8090A5);
 
   /// Low battery / caution state.
   final Color warning = const Color(0xFFFBBF24);
@@ -139,6 +143,9 @@ class LauncherColors extends ThemeExtension<LauncherColors> {
   final Color serviceUp = const Color(0xFF86EFAC);
 
   // --- Scrims and shadows ---------------------------------------------------
+
+  /// Even veil over the blurred artwork of the launch screen, under its texts.
+  Color get launchVeil => background.withValues(alpha: .74);
 
   /// Veil behind a modal panel.
   final Color scrim = const Color(0xAD000000);
@@ -155,13 +162,13 @@ class LauncherColors extends ThemeExtension<LauncherColors> {
 
   final Color sliderTrack = const Color(0x24FFFFFF);
   final Color toggleOffTrack = const Color(0x29FFFFFF);
-  final Color sliderThumbBorder = const Color(0xFF0D1118);
+  final Color sliderThumbBorder = const Color(0xFF1F2632);
   final Color toggleOffKnob = const Color(0xFFFFFFFF);
   final Color glyphFill = const Color(0x26FFFFFF);
   final Color scrollbarThumb = const Color(0x4DFFFFFF);
 
   /// Toast pill: elevated slate at 95 % opacity.
-  final Color toastFill = const Color(0xF212161F);
+  final Color toastFill = const Color(0xF22F394A);
 
   // --- QR code ----------------------------------------------------------------
 
@@ -173,11 +180,6 @@ class LauncherColors extends ThemeExtension<LauncherColors> {
 
   /// Text and glyphs drawn over cover art.
   final Color onArtwork = const Color(0xFFFFFFFF);
-
-  /// Stops of the darkening scrim over a cover: bottom, middle, top.
-  final Color coverScrimBottom = const Color(0xE6070A10);
-  final Color coverScrimMiddle = const Color(0x33070A10);
-  final Color coverScrimTop = const Color(0x59070A10);
 
   // --- Focus & active derived -----------------------------------------------
 

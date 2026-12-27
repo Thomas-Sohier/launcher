@@ -17,6 +17,7 @@ class MachineValues {
   const MachineValues({
     this.loaded = false,
     this.brightness,
+    this.externalScreen = false,
     this.volume,
     this.audioRoutes = const [],
     this.toggles = const SystemToggles(),
@@ -32,6 +33,9 @@ class MachineValues {
 
   /// 0..1; null when the machine has no such control.
   final double? brightness;
+
+  /// The session shows on an external screen, which [brightness] is not for.
+  final bool externalScreen;
   final double? volume;
   final List<AudioRoute> audioRoutes;
   final SystemToggles toggles;
@@ -54,6 +58,7 @@ class MachineValues {
       other is MachineValues &&
       other.loaded == loaded &&
       other.brightness == brightness &&
+      other.externalScreen == externalScreen &&
       other.volume == volume &&
       listEquals(other.audioRoutes, audioRoutes) &&
       other.toggles == toggles &&
@@ -67,6 +72,7 @@ class MachineValues {
   int get hashCode => Object.hash(
     loaded,
     brightness,
+    externalScreen,
     volume,
     Object.hashAll(audioRoutes),
     toggles,

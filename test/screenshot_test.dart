@@ -126,6 +126,7 @@ import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
+import 'package:switch_launcher/src/providers/dock_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/level_osd_provider.dart';
@@ -1700,6 +1701,7 @@ void main() {
     Map<String, String> enhancements = const {},
     ScalingFilter scalingFilter = ScalingFilter.fsr,
     Color accent = const Color(0xFF38BDF8),
+    bool externalScreen = false,
   }) {
     final quickTheme = LauncherTheme(accent: accent);
     return Stack(
@@ -1725,6 +1727,7 @@ void main() {
             enhancements: enhancements,
             scalingFilter: scalingFilter,
             accent: accent,
+            externalScreen: externalScreen,
           ),
         ),
       ],
@@ -1805,6 +1808,16 @@ void main() {
       2560,
       1600,
       quickMenu(selected: QuickRow.brightness),
+    ),
+  );
+  testWidgets(
+    'quick menu on an external screen 2560x1600',
+    (t) => capture(
+      t,
+      'quick_menu_external_screen_2560x1600',
+      2560,
+      1600,
+      quickMenu(selected: QuickRow.volume, externalScreen: true),
     ),
   );
   testWidgets(
@@ -4277,6 +4290,7 @@ class _QuickMenuHost extends StatelessWidget {
     this.enhancements = const {},
     this.scalingFilter = ScalingFilter.fsr,
     this.accent = const Color(0xFF38BDF8),
+    this.externalScreen = false,
   });
 
   final List<QuickPin> pins;
@@ -4284,6 +4298,7 @@ class _QuickMenuHost extends StatelessWidget {
   final Map<String, String> enhancements;
   final ScalingFilter scalingFilter;
   final Color accent;
+  final bool externalScreen;
 
   final QuickMenuState menu;
   final bool inGame;
@@ -4296,6 +4311,7 @@ class _QuickMenuHost extends StatelessWidget {
         stringsProvider.overrideWithValue(const AppStrings('fr')),
         quickMenuStateProvider.overrideWithValue(menu),
         quickValuesReadProvider.overrideWithValue(true),
+        onExternalScreenProvider.overrideWithValue(externalScreen),
         systemTogglesProvider.overrideWith(_MockupToggles.new),
         audioRoutesProvider.overrideWith(_MockupRoutes.new),
         quickPinsProvider.overrideWithValue(ValueList(pins)),

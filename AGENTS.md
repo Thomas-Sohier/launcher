@@ -105,6 +105,7 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `options_details_energy_1920x1080.png` | panneau Informations avec la consommation mesurée : moyenne, puis TDP 10 W et 15 W (watts, autonomie, charge GPU) |
 | `quick_menu_2560x1600.png` | menu rapide, onglet *Réglages*, à droite (français) : heure et batteries, jauges de luminosité et volume, sortie audio, tuiles Wi-Fi / Bluetooth / Avion, tunnel WireGuard, tuiles Mode nuit, Microphone, Pavé tactile et Gyroscope |
 | `quick_menu_brightness_2560x1600.png` | même menu, *Luminosité* sélectionnée (marge haute dégagée sous l'en-tête) |
+| `quick_menu_external_screen_2560x1600.png` | même menu avec un écran externe branché : *Luminosité* grisée, avec la raison |
 | `quick_menu_graphics_mako_2560x1600.png`, `quick_menu_graphics_optiscaler_2560x1600.png` | onglet *Graphismes* : micro-barre pipeline actif (`OptiScaler → MAKO`), dépliants exclusifs pleine hauteur avec sous-titre de catégorie (MAKO ouvert / OptiScaler replié, puis inversement avec jauge *Netteté OptiScaler*) |
 | `quick_menu_perf_tab_2560x1600.png` | onglet *Performance* : profil (défaut / Prey), mesures en direct, ventilateur, consommation du jeu, puis mode, TDP, *Limite d'images* sélectionnée, rafraîchissement |
 | `quick_menu_accent_violet_2560x1600.png` | menu rapide en jeu avec couleur d'accentuation *Violet* |

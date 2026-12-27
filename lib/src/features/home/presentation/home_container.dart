@@ -36,7 +36,6 @@ import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/providers/feedback_providers.dart';
-import 'package:switch_launcher/src/providers/system_providers.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
@@ -114,9 +113,6 @@ class _StatusBarHost extends ConsumerWidget {
     return StatusBar(
       prefs: prefs,
       metrics: metrics,
-      deviceLabel: ref.watch(
-        systemInfoProvider.select((info) => info.value?.machine),
-      ),
       centerSlot: showFilters ? const _SectionFilterBar() : null,
       // Each item subscribes on its own: a battery tick rebuilds only it, and
       // a hidden item does not keep its poller running.

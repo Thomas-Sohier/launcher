@@ -46,9 +46,9 @@ bool isLevelKind(OsdKind kind) noexcept {
 constexpr double kPi = 3.14159265358979323846;
 
 // Dark launcher-matched surface palette.
-constexpr double kBgR = 0x14 / 255.0;
-constexpr double kBgG = 0x14 / 255.0;
-constexpr double kBgB = 0x18 / 255.0;
+constexpr double kBgR = 0x25 / 255.0;
+constexpr double kBgG = 0x2D / 255.0;
+constexpr double kBgB = 0x3B / 255.0;
 constexpr double kBgA = 0.92;
 
 // Cyan accent (#00D2FF).

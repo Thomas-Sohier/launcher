@@ -450,6 +450,17 @@ void main() {
       ),
     );
 
+    testWidgets('the player is their avatar alone, without a name', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        settings: const Settings(user: UserSettings(name: 'Camille')),
+      );
+      expect(find.byType(UserAvatar), findsOneWidget);
+      expect(find.text('Camille'), findsNothing);
+    });
+
     testWidgets('own battery: charging, low, absent, hidden', (tester) async {
       await pump(
         tester,

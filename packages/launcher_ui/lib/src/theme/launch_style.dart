@@ -65,20 +65,6 @@ class LaunchStyle {
 
   // --- Surfaces -------------------------------------------------------------
 
-  /// Darkening over the backdrop, denser towards the text and the hints.
-  BoxDecoration get shade => BoxDecoration(
-    gradient: LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      stops: const [0, .55, 1],
-      colors: [
-        colors.shadow.withValues(alpha: .42),
-        colors.shadow.withValues(alpha: .6),
-        colors.shadow.withValues(alpha: .84),
-      ],
-    ),
-  );
-
   BorderRadius get artworkBorder => BorderRadius.circular(18 * unit);
 
   /// Soft shadow lifting the artwork off the backdrop.

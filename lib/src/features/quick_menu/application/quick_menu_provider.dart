@@ -11,6 +11,7 @@ import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_provider.dart';
 import 'package:switch_launcher/src/providers/audio_route_providers.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
+import 'package:switch_launcher/src/providers/dock_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
 import 'package:switch_launcher/src/providers/level_osd_provider.dart';
@@ -145,6 +146,7 @@ final quickMachineProvider = Provider.autoDispose(
         .isSupported,
     wireGuard: ref.watch(wireGuardProvider),
     toggles: ref.watch(systemTogglesProvider),
+    externalScreen: ref.watch(onExternalScreenProvider),
   ),
 );
 
