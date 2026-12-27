@@ -74,7 +74,7 @@ class HomeStyle {
 
   /// How far the name of a dock button may reach on each side of its disc of
   /// [size].
-  double dockLabelOverhang(double size) => size * 1.5;
+  double dockLabelOverhang(double size) => size;
 
   double get lastLaunchIconGap => statusIconSize * .45;
 
@@ -285,10 +285,9 @@ class HomeStyle {
     borderRadius: _radii.borderSm,
   );
 
-  /// Under the centred stage, and around the last-launch line at its bottom.
-  double get stageBottomPadding => 8 * _px;
+  /// Under the last-launch line, and the room it asks for under the dock.
   double get lastLaunchBottom => 16 * _px;
-  double get lastLaunchRoom => 76 * _px;
+  double get lastLaunchRoom => 60 * _px;
 
   /// Last-launch line.
   TextStyle get lastLaunch =>

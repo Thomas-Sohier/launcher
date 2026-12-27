@@ -124,6 +124,7 @@ Le rendu est une **inspiration fonctionnelle et visuelle de type réplica**, san
 
 **Dock (bas)**
 - Rangée de **boutons ronds** centrée (sections / actions rapides) : ex. Toutes les apps, Catégories, Média, Galerie, Manettes, Paramètres, Power. Composition configurable.
+- Boutons de 66 px sur la maquette 1280×720, multipliés par *Taille de l'interface*, à mi-hauteur entre les vignettes et le pied de page.
 - État focalisé visible (halo / agrandissement).
 
 **Paramètres** — catégories *Profil*, *Apparence*, *Accueil*, *Audio*,

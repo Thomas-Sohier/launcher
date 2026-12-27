@@ -91,7 +91,9 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   triable avec **+** (récent, A–Z, Z–A) et cherchable avec **−** (clavier
   virtuel ; **B** efface d'abord la recherche avant de quitter).
   Dossiers et *Tous les logiciels* s'affichent en grille de **5** colonnes
-  (*Colonnes de la grille*, de 3 à 10). Le titre de la tuile sélectionnée
+  (*Colonnes de la grille*, de 3 à 10), par rangées entières : les tuiles
+  rétrécissent un peu quand cela fait tenir une rangée de plus. Le titre de la
+  tuile sélectionnée
   tient sur la largeur de la carte, en 2 lignes au plus. Rangée et grille sont
   alignées sur les bords du contenu des barres haute et basse (même retrait) ;
   la barre haute ne répète pas le nom du dossier ouvert, le fil d'Ariane du
@@ -140,7 +142,10 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   (écriture accordée par `deploy/udev/99-switch-launcher-legion-go.rules`).
 - **Sortie audio** : quand PipeWire expose au moins deux sorties (y compris les
   sinks filter-chain `[Audio/Sink]` comme `Legion GO`), le menu rapide affiche
-  la ligne *Sortie audio* pour basculer avec **Gauche/Droite**.
+  la ligne *Sortie audio* pour basculer avec **Gauche/Droite**. Chaque sortie
+  porte le nom de ce qu'elle est (*Haut-parleurs*, *Casque*, *HDMI /
+  DisplayPort*, *Bluetooth*, *Audio USB*) avec son icône, et dessous le nom de
+  l'écran ou de l'appareil quand il en a un (lu avec `pw-dump`).
 - **Capture d'écran** : le bouton capture d'écran (`ui_screenshot`) enregistre
   un PNG dans `~/Pictures/switch-launcher/` via `grim` et affiche un toast de
   confirmation.

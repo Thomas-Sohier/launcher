@@ -4,6 +4,8 @@
 // decoration, spacing and animation duration comes from `context.style` and
 // `context.motion`.
 
+import 'dart:math' as math;
+
 import 'package:launcher_ui/src/theme/launcher_motion.dart';
 import 'package:launcher_ui/src/theme/launcher_style.dart';
 import 'package:launcher_ui/src/theme/lucide_icons.dart';
@@ -644,6 +646,7 @@ class ConsoleStepperRow extends StatelessWidget {
     super.key,
     required this.label,
     required this.valueText,
+    this.icon,
     this.description,
     this.focused = false,
     this.disabledReason,
@@ -654,6 +657,7 @@ class ConsoleStepperRow extends StatelessWidget {
 
   final String label;
   final String valueText;
+  final IconData? icon;
   final String? description;
   final bool focused;
 
@@ -674,53 +678,68 @@ class ConsoleStepperRow extends StatelessWidget {
       focused: focused,
       dimmed: !enabled,
       onTap: enabled ? onTap : null,
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: style.text.consoleRowLabel,
-                ),
-                if (disabledReason ?? description case final description?)
+      child: LayoutBuilder(
+        builder: (context, constraints) => Row(
+          children: [
+            if (icon case final icon?) ...[
+              Icon(
+                icon,
+                size: surfaces.consoleIconSize,
+                color: style.colors.rowIcon,
+              ),
+              SizedBox(width: surfaces.consoleIconGap),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   Text(
-                    description,
+                    label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: style.text.consoleRowDescription,
+                    style: style.text.consoleRowLabel,
                   ),
-              ],
+                  if (disabledReason ?? description case final description?)
+                    Text(
+                      description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style.text.consoleRowDescription,
+                    ),
+                ],
+              ),
             ),
-          ),
-          SizedBox(width: surfaces.consoleInlineGap),
-          _ConsoleChevron(
-            icon: LucideIcons.chevronLeft,
-            onTap: enabled ? onPrev : null,
-          ),
-          SizedBox(width: surfaces.consoleStepperGap),
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              minWidth: surfaces.consoleStepperValueMinWidth,
+            SizedBox(width: surfaces.consoleInlineGap),
+            _ConsoleChevron(
+              icon: LucideIcons.chevronLeft,
+              onTap: enabled ? onPrev : null,
             ),
-            child: Text(
-              valueText,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: style.text.consoleValue,
+            SizedBox(width: surfaces.consoleStepperGap),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                minWidth: surfaces.consoleStepperValueMinWidth,
+                // A long value is cut short: the label keeps its place.
+                maxWidth: math.max(
+                  surfaces.consoleStepperValueMinWidth,
+                  constraints.maxWidth * surfaces.consoleStepperValueShare,
+                ),
+              ),
+              child: Text(
+                valueText,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style.text.consoleValue,
+              ),
             ),
-          ),
-          SizedBox(width: surfaces.consoleStepperGap),
-          _ConsoleChevron(
-            icon: LucideIcons.chevronRight,
-            onTap: enabled ? onNext : null,
-          ),
-        ],
+            SizedBox(width: surfaces.consoleStepperGap),
+            _ConsoleChevron(
+              icon: LucideIcons.chevronRight,
+              onTap: enabled ? onNext : null,
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -244,7 +244,9 @@ la largeur entre les marges (`gridTileWidth`) ; la hauteur suit
 (`gridTileHeight`), donc les tuiles gardent le format d'image réglé. Si une
 tuile serait plus haute que la zone, elle rétrécit et la grille se centre
 (`gridStart`). Autant de rangées visibles que la hauteur en tient
-(`gridVisibleRows`, au moins une), défilement par rangées. Rangée et grille
+(`gridVisibleRows`, au moins une), défilement par rangées entières ; une
+rangée de plus est ajoutée quand les tuiles gardent au moins 80 % de leur taille
+(60 % pour passer d'une rangée à deux). Rangée et grille
 partent de `ResponsiveMetrics.rowStart` (= `safeInset`), le retrait du contenu
 des barres haute et basse : première carte et bord droit de la grille sont à
 l'aplomb de leurs bords. La barre haute n'affiche pas le nom du dossier ouvert

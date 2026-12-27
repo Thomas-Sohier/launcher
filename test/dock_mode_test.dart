@@ -78,10 +78,7 @@ class _FakeAudioRoutePort implements AudioRoutePort {
       throw const AudioRouteException('failed to switch');
     }
     setDefaultCalls.add(id);
-    routes = [
-      for (final r in routes)
-        AudioRoute(id: r.id, name: r.name, isDefault: r.id == id),
-    ];
+    routes = [for (final r in routes) r.copyWith(isDefault: r.id == id)];
   }
 }
 
@@ -350,7 +347,12 @@ void main() {
       audio = _FakeAudioRoutePort(
         initialRoutes: const [
           AudioRoute(id: 'eq-legion', name: 'Legion GO', isDefault: true),
-          AudioRoute(id: 'hdmi-0', name: 'Rembrandt HDMI 1', isDefault: false),
+          AudioRoute(
+            id: 'hdmi-0',
+            name: '',
+            isDefault: false,
+            kind: AudioRouteKind.display,
+          ),
         ],
       );
       display = _FakeExternalDisplay();

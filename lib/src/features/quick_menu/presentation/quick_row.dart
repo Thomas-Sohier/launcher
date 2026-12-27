@@ -4,6 +4,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/features/audio/models/audio_route_label.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
@@ -237,7 +238,11 @@ class QuickRowItem extends ConsumerWidget {
           touch: touch,
         );
       default:
+        final output = row == QuickRow.audioOutput
+            ? ref.watch(quickMachineProvider.select((m) => m.audioRoute?.kind))
+            : null;
         return ConsoleStepperRow(
+          icon: output == null ? null : audioRouteIcon(output),
           label: label,
           valueText: view.text,
           description: detail,

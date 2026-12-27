@@ -62,11 +62,7 @@ class AudioRoutesNotifier extends Notifier<List<AudioRoute>> {
     final target = routes[nextIndex];
     state = List.unmodifiable([
       for (final route in routes)
-        AudioRoute(
-          id: route.id,
-          name: route.name,
-          isDefault: route.id == target.id,
-        ),
+        route.copyWith(isDefault: route.id == target.id),
     ]);
     try {
       await _port.setDefault(target.id);

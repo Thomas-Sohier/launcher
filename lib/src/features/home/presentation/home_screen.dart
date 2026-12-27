@@ -67,9 +67,10 @@ class HomeScreen extends StatelessWidget {
                     ),
                     child: statusBuilder(metrics),
                   ),
-                  // The home stage centres the title band, the row and the dock
-                  // between the top bar and the footer. An open folder is a
-                  // grid instead: it fills the stage and hides the dock.
+                  // The home stage spreads the row and the dock evenly between
+                  // the top bar and the footer, so the dock sits halfway
+                  // between the tiles and the footer. An open folder is a grid
+                  // instead: it fills the stage and hides the dock.
                   if (folder == null)
                     Expanded(child: _stage(context, metrics))
                   else
@@ -89,19 +90,17 @@ class HomeScreen extends StatelessWidget {
         builder: (context, constraints) {
           final home = context.style.home;
           final rowHeight = metrics.titleBandHeight + metrics.tileHeight;
-          final group = rowHeight + metrics.dockTopGap + metrics.dockHeight;
-          // Under the dock, once the stage is centred.
-          final below = (constraints.maxHeight - group) / 2;
+          // Under the dock: a third of what the row and the dock leave.
+          final below =
+              (constraints.maxHeight - rowHeight - metrics.dockHeight) / 3;
           return Stack(
             children: [
               Positioned.fill(
-                bottom: home.stageBottomPadding,
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SizedBox(height: rowHeight, child: tilesBuilder(metrics)),
-                    SizedBox(height: metrics.dockTopGap),
                     dockBuilder(metrics),
                   ],
                 ),

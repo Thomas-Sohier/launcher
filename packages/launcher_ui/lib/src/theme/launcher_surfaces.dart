@@ -356,6 +356,9 @@ class LauncherSurfaces {
   double get consoleChevronSmallSize => 14 * _px;
   double get consoleChevronSmallBox => 24 * _px;
   double get consoleStepperValueMinWidth => 74 * _px;
+
+  /// Most of the row the value may take.
+  final double consoleStepperValueShare = .5;
   double get consoleStepperGap => 6 * _px;
   double get consoleTunnelMinWidth => 58 * _px;
   double get consoleGlyphSize => 18 * _px;

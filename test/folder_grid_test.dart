@@ -261,6 +261,21 @@ void main() {
     expect(m.gridViewportHeight, lessThan(m.centerHeight - m.titleBandHeight));
   });
 
+  test(
+    'five portrait tiles on a TV at 130 %: two whole rows fill the height',
+    () {
+      final m = ResponsiveMetrics.of(
+        _screen,
+        uiScale: 1.3,
+        tileAspectRatio: .75,
+        gridColumns: 5,
+      );
+      expect(m.gridVisibleRows, 2);
+      final free = m.centerHeight - m.titleBandHeight - m.gridViewportHeight;
+      expect(free, inInclusiveRange(0, m.gridGap + 1e-6));
+    },
+  );
+
   group('home', () {
     Future<ProviderContainer> pumpHome(
       WidgetTester tester, {

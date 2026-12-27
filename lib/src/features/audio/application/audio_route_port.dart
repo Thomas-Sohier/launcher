@@ -3,6 +3,9 @@
 
 import 'package:flutter/foundation.dart';
 
+/// What the sound comes out of.
+enum AudioRouteKind { speakers, headphones, display, bluetooth, usb, other }
+
 /// One available audio output sink.
 @immutable
 class AudioRoute {
@@ -10,24 +13,38 @@ class AudioRoute {
     required this.id,
     required this.name,
     required this.isDefault,
+    this.kind = AudioRouteKind.other,
   });
 
   final String id;
+
+  /// Name of the device: what tells it from another one of its [kind]. Empty
+  /// when the kind says it all (the built-in speakers).
   final String name;
   final bool isDefault;
+  final AudioRouteKind kind;
+
+  AudioRoute copyWith({bool? isDefault}) => AudioRoute(
+    id: id,
+    name: name,
+    isDefault: isDefault ?? this.isDefault,
+    kind: kind,
+  );
 
   @override
   bool operator ==(Object other) =>
       other is AudioRoute &&
       other.id == id &&
       other.name == name &&
-      other.isDefault == isDefault;
+      other.isDefault == isDefault &&
+      other.kind == kind;
 
   @override
-  int get hashCode => Object.hash(id, name, isDefault);
+  int get hashCode => Object.hash(id, name, isDefault, kind);
 
   @override
-  String toString() => 'AudioRoute($id: $name${isDefault ? ' *' : ''})';
+  String toString() =>
+      'AudioRoute($id: ${kind.name} $name${isDefault ? ' *' : ''})';
 }
 
 /// Failure when reading or switching the audio output route.

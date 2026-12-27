@@ -4,6 +4,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart' show IconData;
+import 'package:switch_launcher/src/features/audio/models/audio_route_label.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_loaded.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
@@ -126,9 +127,16 @@ final quickRowViewProvider = Provider.autoDispose
         text: values.text(row),
         fraction: values.fraction(row),
         toggle: values.toggle(row),
-        detail: row == QuickRow.tdp && machine.settings.tdp == null
-            ? strings.text('Adjusting switches to the custom mode')
-            : null,
+        detail: switch (row) {
+          QuickRow.tdp when machine.settings.tdp == null => strings.text(
+            'Adjusting switches to the custom mode',
+          ),
+          QuickRow.audioOutput => switch (machine.audioRoute) {
+            null => null,
+            final route => audioRouteDetail(route),
+          },
+          _ => null,
+        },
         // Nothing is known before the first read: no reason to give yet.
         reason: blocked == null
             ? null
@@ -173,7 +181,6 @@ class _Values {
     final settings = machine.settings;
     final perf = machine.perf;
     final display = perf.display;
-    final routes = machine.audioRoutes;
     return switch (row) {
       QuickRow.brightness => switch (settings.brightness) {
         null => _none,
@@ -184,10 +191,10 @@ class _Values {
         _ when settings.volumeMuted => strings.text('Muted'),
         final v => quickPercent(v),
       },
-      QuickRow.audioOutput =>
-        (routes.where((r) => r.isDefault).firstOrNull ?? routes.firstOrNull)
-                ?.name ??
-            _none,
+      QuickRow.audioOutput => switch (machine.audioRoute) {
+        null => _none,
+        final route => audioRouteLabel(route, strings),
+      },
       QuickRow.fpsLimit => switch (display.fpsLimit) {
         null => _none,
         final fps => quickFps(strings, fps),

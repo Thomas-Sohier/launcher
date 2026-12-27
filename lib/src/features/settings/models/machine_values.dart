@@ -5,6 +5,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:switch_launcher/src/domain/gamepad_target.dart';
 import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
+import 'package:switch_launcher/src/features/audio/models/audio_route_label.dart';
 import 'package:switch_launcher/src/features/controllers/models/detected_controllers.dart';
 import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
@@ -110,12 +111,12 @@ class AudioRouteEditor<S> extends RowEditor<S> {
   @override
   S write(S source, int position) => source;
   @override
-  String label(S source, int position, AppStrings strings) =>
-      position < 0 ? '' : routes(source).elementAtOrNull(position)?.name ?? '';
+  String label(S source, int position, AppStrings strings) => position < 0
+      ? ''
+      : labels(source, strings).elementAtOrNull(position) ?? '';
   @override
-  List<String> labels(S source, AppStrings strings) => [
-    for (final route in routes(source)) route.name,
-  ];
+  List<String> labels(S source, AppStrings strings) =>
+      audioRouteLabels(routes(source), strings);
 }
 
 /// Position among the rates of the screen, from the slowest.

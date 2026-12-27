@@ -290,6 +290,11 @@ class QuickMachine {
   /// panel would change nothing the player sees.
   final bool externalScreen;
 
+  /// The output in use, the first one while none says it is.
+  AudioRoute? get audioRoute =>
+      audioRoutes.where((r) => r.isDefault).firstOrNull ??
+      audioRoutes.firstOrNull;
+
   /// Whether the machine can offer [row] at all.
   bool available(QuickRow row) => switch (row) {
     QuickRow.brightness => settings.brightness != null && !externalScreen,

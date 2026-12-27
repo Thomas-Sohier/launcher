@@ -91,6 +91,7 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `level_osd_volume_2560x1600.png` | indicateur de volume (OSD) en haut à gauche : icône, barre de niveau, « 45 % » |
 | `home_last_launch_1920x1080.png` | accueil avec historique : « Dernier lancement : RetroArch · il y a 2 h · 12 h jouées » dans la bande vide sous la rangée |
 | `home_dock_1920x1080.png` | accueil, focus sur le dock |
+| `home_tv_1920x1080.png`, `home_grid_tv_1920x1080.png` | sur un téléviseur, interface à 130 % et cinq tuiles portrait par rangée : accueil avec les boutons ronds à mi-hauteur entre tuiles et pied de page, puis grille de deux rangées entières |
 | `home_favorites_1920x1080.png` | accueil, rangée des favoris (Y) |
 | `home_all_software_1920x1080.png` | rangée coupée à la limite par défaut (12), tuile « Tous les logiciels » sélectionnée |
 | `home_all_software_grid_1920x1080.png` | grille « Tous les logiciels » filtrée (Steam), rappel « R ‹ Steam · 7 › » |
@@ -105,7 +106,7 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `options_details_energy_1920x1080.png` | panneau Informations avec la consommation mesurée : moyenne, puis TDP 10 W et 15 W (watts, autonomie, charge GPU) |
 | `quick_menu_2560x1600.png` | menu rapide, onglet *Réglages*, à droite (français) : heure et batteries, jauges de luminosité et volume, sortie audio, tuiles Wi-Fi / Bluetooth / Avion, tunnel WireGuard, tuiles Mode nuit, Microphone, Pavé tactile et Gyroscope |
 | `quick_menu_brightness_2560x1600.png` | même menu, *Luminosité* sélectionnée (marge haute dégagée sous l'en-tête) |
-| `quick_menu_external_screen_2560x1600.png` | même menu avec un écran externe branché : *Luminosité* grisée, avec la raison |
+| `quick_menu_external_screen_2560x1600.png` | même menu avec un écran externe branché : *Luminosité* grisée, avec la raison ; *Sortie audio* « HDMI / DisplayPort », icône écran et nom long du téléviseur coupé |
 | `quick_menu_graphics_mako_2560x1600.png`, `quick_menu_graphics_optiscaler_2560x1600.png` | onglet *Graphismes* : micro-barre pipeline actif (`OptiScaler → MAKO`), dépliants exclusifs pleine hauteur avec sous-titre de catégorie (MAKO ouvert / OptiScaler replié, puis inversement avec jauge *Netteté OptiScaler*) |
 | `quick_menu_perf_tab_2560x1600.png` | onglet *Performance* : profil (défaut / Prey), mesures en direct, ventilateur, consommation du jeu, puis mode, TDP, *Limite d'images* sélectionnée, rafraîchissement |
 | `quick_menu_accent_violet_2560x1600.png` | menu rapide en jeu avec couleur d'accentuation *Violet* |

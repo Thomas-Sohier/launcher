@@ -77,11 +77,6 @@ final dockSyncProvider = NotifierProvider<DockSyncNotifier, DockState>(
 );
 
 class DockSyncNotifier extends Notifier<DockState> {
-  static final RegExp _externalAudioPattern = RegExp(
-    r'hdmi|displayport|\bdp\b',
-    caseSensitive: false,
-  );
-
   Future<void> _pending = Future<void>.value();
 
   @override
@@ -143,7 +138,7 @@ class DockSyncNotifier extends Notifier<DockState> {
       final routes = ref.read(audioRoutesProvider);
       savedRouteId = routes.where((r) => r.isDefault).firstOrNull?.id;
       final externalRoute = routes
-          .where((r) => _externalAudioPattern.hasMatch(r.name))
+          .where((r) => r.kind == AudioRouteKind.display)
           .firstOrNull;
       if (externalRoute != null && !externalRoute.isDefault) {
         await ref.read(audioRoutesProvider.notifier).setRoute(externalRoute.id);

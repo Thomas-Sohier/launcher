@@ -35,7 +35,7 @@ void main() {
         closeTo(1080, 0.001),
       );
       expect(
-        m.titleBandHeight + m.tileHeight + m.dockTopGap + m.dockHeight,
+        m.titleBandHeight + m.tileHeight + m.dockHeight,
         lessThanOrEqualTo(m.centerHeight),
       );
     });
@@ -57,7 +57,7 @@ void main() {
         at(m.avatarSize, 36);
         at(m.safeInset, 28);
         at(m.rowStart, 32);
-        at(m.dockButtonSize, 44);
+        at(m.dockButtonSize, 66);
         at(m.tileSize, 292);
         at(m.tileHeight, 292);
         at(m.tileGap, 16);
@@ -74,11 +74,7 @@ void main() {
           expect(m.scale, closeTo(normal.scale * uiScale, 1e-9));
           // The name of the focused dock button hangs under it.
           expect(
-            m.titleBandHeight +
-                m.tileHeight +
-                m.dockTopGap +
-                m.dockHeight +
-                56 * m.scale,
+            m.titleBandHeight + m.tileHeight + m.dockHeight + 100 * m.scale,
             lessThanOrEqualTo(m.centerHeight),
             reason: '$size at $uiScale',
           );

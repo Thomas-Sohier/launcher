@@ -89,7 +89,8 @@ their respective publishers; no game is provided with this project.</sub>
   the whole catalog, filterable with **L/R**, sortable with **+** (recent,
   A–Z, Z–A) and searchable with **−** (virtual keyboard; **B** clears the
   search before leaving). Folders and *All software* are
-  shown as a grid of **5** columns (*Grid columns*, from 3 to 10). The title of
+  shown as a grid of **5** columns (*Grid columns*, from 3 to 10), with whole
+  rows only: tiles shrink a little when that fits one more row. The title of
   the selected tile fits the width of the card, on 2 lines at most. Row and grid
   are aligned with the content edges of the top and bottom bars (same inset);
   the top bar does not repeat the name of the open folder, the breadcrumb in the
@@ -132,7 +133,10 @@ their respective publishers; no game is provided with this project.</sub>
   present (writable via `deploy/udev/99-switch-launcher-legion-go.rules`).
 - **Audio output switching**: when PipeWire exposes at least two outputs
   (including `[Audio/Sink]` filter-chain sinks such as `Legion GO`), the quick
-  menu shows an *Audio output* row to switch with **Left/Right**.
+  menu shows an *Audio output* row to switch with **Left/Right**. Each output
+  is named after what it is (*Speakers*, *Headphones*, *HDMI / DisplayPort*,
+  *Bluetooth*, *USB audio*) with its icon, and the name of the screen or device
+  underneath when it has one (read with `pw-dump`).
 - **Screenshots**: pressing the screenshot action (`ui_screenshot`) saves a PNG
   to `~/Pictures/switch-launcher/` via `grim` and shows a confirmation toast.
 - **Charge limit**: *Settings › Power & display › Charge limit* stops charging before

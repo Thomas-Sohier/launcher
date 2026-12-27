@@ -118,6 +118,8 @@ constatés sont dans [`BUGS.md`](BUGS.md).
 
 ## À valider sur la cible (*roadmap*)
 
+- [ ] **Type des sorties audio** (`pw-dump`) : sur la Legion Go, noms et icônes
+  avec un casque jack, un casque Bluetooth et un DAC USB branchés.
 - [ ] **Luminosité grisée sur écran externe** : sur la Legion Go, brancher puis
   débrancher l'écran, menu rapide ouvert, puis Paramètres › Apparence ouverts,
   avec *Smart dock mode* activé puis coupé.

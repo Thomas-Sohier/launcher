@@ -45,7 +45,6 @@ class ResponsiveMetrics {
     required this.gridRowInset,
     required this.dockButtonSize,
     required this.dockGap,
-    required this.dockTopGap,
     required this.centerHeight,
   });
 
@@ -123,9 +122,6 @@ class ResponsiveMetrics {
   final double dockButtonSize;
   final double dockGap;
 
-  /// Space between the row and the dock.
-  final double dockTopGap;
-
   /// Number of tiles fully visible before the row scrolls.
   int get visibleTiles => math.max(
     1,
@@ -144,17 +140,18 @@ class ResponsiveMetrics {
   static const double _pxTitleGap = 16;
   static const double _pxTileGap = 16;
   static const double _pxTileRadius = 12;
-  static const double _pxDockTop = 28;
-  static const double _pxDockButton = 44;
-  static const double _pxDockGap = 12;
+  static const double _pxDockButton = 66;
+  static const double _pxDockGap = 18;
   static const double _pxFooter = 40;
-  // Kept free around the stage: the name hanging under the focused dock button
-  // and the focus frame above the title.
-  static const double _pxStageClearance = 40;
+  // Least room shared above the title, between the row and the dock, and under
+  // it, where the name of the focused button hangs.
+  static const double _pxStageClearance = 72;
   static const int _minRowColumns = 3;
   static const int _maxRowColumns = 5;
-  // Smallest scale a grid tile accepts to fit one more row.
-  static const double _minGridShrink = 0.85;
+  // Smallest scale a grid tile accepts to fit one more row, and a second one:
+  // a single row leaves the emptiest screen.
+  static const double _minGridShrink = 0.8;
+  static const double _minGridShrinkToTwo = 0.6;
 
   factory ResponsiveMetrics.of(
     Size size, {
@@ -201,10 +198,7 @@ class ResponsiveMetrics {
     var tileHeight = tileWidth / tileAspectRatio;
     final tileRoom = math.max(
       0.0,
-      centerHeight -
-          titleBandHeight -
-          (_pxDockTop + _pxStageClearance) * px -
-          dockHeight,
+      centerHeight - titleBandHeight - _pxStageClearance * px - dockHeight,
     );
     if (tileHeight > tileRoom) {
       tileHeight = tileRoom;
@@ -235,10 +229,11 @@ class ResponsiveMetrics {
             1,
             ((gridRoom + gridGap) / (gridTileHeight + gridGap) + 1e-6).floor(),
           );
-    // One more row when it only costs the tiles a little of their size:
-    // better than a band of empty space under the last row.
+    // One more whole row when the tiles stay large enough: better than a band
+    // of empty space under the last row, which looks like a cut grid.
     final denser = (gridRoom + gridGap) / (gridVisibleRows + 1) - gridGap;
-    if (gridTileHeight > 0 && denser >= gridTileHeight * _minGridShrink) {
+    final least = gridVisibleRows == 1 ? _minGridShrinkToTwo : _minGridShrink;
+    if (gridTileHeight > 0 && denser >= gridTileHeight * least) {
       gridVisibleRows += 1;
       gridTileHeight = denser;
       gridTileWidth = gridTileHeight * tileAspectRatio;
@@ -283,7 +278,6 @@ class ResponsiveMetrics {
       gridRowInset: gridRowInset,
       dockButtonSize: _pxDockButton * px,
       dockGap: _pxDockGap * px,
-      dockTopGap: _pxDockTop * px,
     );
   }
 

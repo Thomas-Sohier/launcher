@@ -1,9 +1,12 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
 import 'package:switch_launcher/src/features/audio/application/linux_audio_route.dart';
+import 'package:switch_launcher/src/features/audio/models/audio_route_label.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/audio_route_providers.dart';
 
 const _legionGoWpctlStatus = '''
@@ -31,6 +34,74 @@ Video
  │      99. Should be ignored
 ''';
 
+/// What `pw-dump` answers on a Legion Go plugged into a television, cut down
+/// to the sinks and their cards.
+String _dump({String screen = 'HDMI'}) => jsonEncode([
+  _node(36, {
+    'node.description': 'Legion GO',
+    'node.virtual': true,
+    'node.driver-id': 71,
+  }),
+  _node(71, {
+    'node.description': 'Ryzen HD Audio Controller Stéréo analogique',
+    'device.id': 52,
+    'card.profile.device': 3,
+    'device.api': 'alsa',
+    'device.bus': 'pci',
+  }),
+  _node(86, {
+    'node.description': 'Radeon High Definition Audio Controller (HDMI)',
+    'device.id': 56,
+    'card.profile.device': 2,
+    'device.api': 'alsa',
+    'device.bus': 'pci',
+  }),
+  _node(90, {'node.description': 'WH-1000XM5', 'device.api': 'bluez5'}),
+  _node(91, {
+    'node.description': 'DAC Pro',
+    'device.id': 57,
+    'card.profile.device': 0,
+    'device.bus': 'usb',
+  }),
+  _card(52, [('Input', 0, 'mic', null), ('Output', 3, 'speaker', null)]),
+  _card(56, [('Output', 2, 'hdmi', screen)]),
+  _card(57, [('Output', 0, 'analog', null)]),
+]);
+
+Map<String, Object?> _node(int id, Map<String, Object?> props) => {
+  'id': id,
+  'info': {
+    'props': {'media.class': 'Audio/Sink', ...props},
+  },
+};
+
+Map<String, Object?> _card(
+  int id,
+  List<(String, int, String, String?)> ports,
+) => {
+  'id': id,
+  'info': {
+    'params': {
+      'Route': [
+        for (final (direction, device, type, product) in ports)
+          {
+            'direction': direction,
+            'device': device,
+            'info': [
+              if (product == null) 1 else 2,
+              'port.type',
+              type,
+              if (product != null) ...['device.product.name', product],
+            ],
+          },
+      ],
+    },
+  },
+};
+
+AudioRoute _raw(String id) =>
+    AudioRoute(id: id, name: 'node $id', isDefault: id == '86');
+
 void main() {
   group('LinuxAudioRoute', () {
     test('parses Sinks and Audio/Sink Filters while preserving default', () {
@@ -43,6 +114,72 @@ void main() {
         ),
         AudioRoute(id: '36', name: 'Legion GO', isDefault: true),
       ]);
+    });
+
+    test('pw-dump tells what each output is', () {
+      final routes = LinuxAudioRoute.describe([
+        for (final id in ['71', '36', '86', '90', '91', '99']) _raw(id),
+      ], _dump());
+      expect(
+        [for (final r in routes) (r.id, r.kind, r.name)],
+        [
+          ('71', AudioRouteKind.speakers, ''),
+          // The equaliser plays through the speakers.
+          ('36', AudioRouteKind.speakers, 'Legion GO'),
+          // "HDMI" is no name for a screen.
+          ('86', AudioRouteKind.display, ''),
+          ('90', AudioRouteKind.bluetooth, 'WH-1000XM5'),
+          ('91', AudioRouteKind.usb, 'DAC Pro'),
+          // Unknown to pw-dump: left as wpctl names it.
+          ('99', AudioRouteKind.other, 'node 99'),
+        ],
+      );
+      expect(routes.singleWhere((r) => r.isDefault).id, '86');
+
+      final named = LinuxAudioRoute.describe([_raw('86')], _dump(screen: 'LG'));
+      expect(named.single.name, 'LG');
+    });
+
+    test('without a usable pw-dump, the name decides', () async {
+      for (final dump in [
+        ProcessResult(0, 1, '', 'no pipewire'),
+        ProcessResult(0, 0, 'not json', ''),
+      ]) {
+        final routes = await LinuxAudioRoute(
+          runner: (exe, _) async => exe == 'wpctl'
+              ? ProcessResult(
+                  0,
+                  0,
+                  _legionGoWpctlStatus.replaceFirst(
+                    'Legion GO',
+                    'Rembrandt HDMI',
+                  ),
+                  '',
+                )
+              : dump,
+        ).listRoutes();
+        expect(
+          [for (final r in routes) r.kind],
+          [AudioRouteKind.other, AudioRouteKind.display],
+        );
+      }
+    });
+
+    test('labels name the kind, and the device only to tell two apart', () {
+      const strings = AppStrings('fr');
+      final routes = LinuxAudioRoute.describe([
+        for (final id in ['71', '36', '86', '90']) _raw(id),
+      ], _dump(screen: 'LG'));
+      expect(audioRouteLabels(routes, strings), [
+        'Haut-parleurs',
+        'Haut-parleurs · Legion GO',
+        'HDMI / DisplayPort',
+        'Bluetooth',
+      ]);
+      expect(
+        [for (final r in routes) audioRouteDetail(r)],
+        [null, 'Legion GO', 'LG', 'WH-1000XM5'],
+      );
     });
 
     test('setDefault passes fixed wpctl argv and wraps failures', () async {

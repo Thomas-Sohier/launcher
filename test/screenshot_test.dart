@@ -281,9 +281,24 @@ const _legionValues = MachineValues(
   brightness: .75,
   volume: .65,
   audioRoutes: [
-    AudioRoute(id: '1', name: 'Haut-parleurs', isDefault: true),
-    AudioRoute(id: '2', name: 'Casque USB-C', isDefault: false),
-    AudioRoute(id: '3', name: 'HDMI / Dock', isDefault: false),
+    AudioRoute(
+      id: '1',
+      name: '',
+      isDefault: true,
+      kind: AudioRouteKind.speakers,
+    ),
+    AudioRoute(
+      id: '36',
+      name: 'Legion GO',
+      isDefault: false,
+      kind: AudioRouteKind.speakers,
+    ),
+    AudioRoute(
+      id: '3',
+      name: '',
+      isDefault: false,
+      kind: AudioRouteKind.display,
+    ),
   ],
   toggles: SystemToggles(
     nightMode: ToggleReady(on: false),
@@ -656,7 +671,11 @@ void main() {
 
     /// More artwork files to have decoded at capture time.
     List<String> covers = const [],
+
+    /// Settings of the home drawn, when they are not the sample's.
+    Settings? homeSettings,
   }) async {
+    final home = (homeSettings ?? config.settings).home;
     if (softShadows) debugDisableShadows = false;
     tester.view
       ..devicePixelRatio = 1.0
@@ -693,11 +712,11 @@ void main() {
         if (file.existsSync()) {
           final metrics = ResponsiveMetrics.of(
             Size(w, h),
-            overscanFraction: config.settings.home.overscanSafeAreaFraction,
-            tileAspectRatio: config.settings.home.tileAspectRatio,
-            cornerRadiusFraction: config.settings.home.cornerRadiusFraction,
+            overscanFraction: home.overscanSafeAreaFraction,
+            tileAspectRatio: home.tileAspectRatio,
+            cornerRadiusFraction: home.cornerRadiusFraction,
             uiScale: uiScale,
-            gridColumns: config.settings.home.gridColumns,
+            gridColumns: home.gridColumns,
           );
           // Both the row and the open-folder grid decode at their own width:
           // warm each cache entry, or the golden catches a half-loaded tile.
@@ -820,7 +839,7 @@ void main() {
 
   /// A row cut at [HomeSettings.defaultRowLimit] ends on the "All software" tile, drawn with
   /// its own glyph rather than a preview of the artworks already on screen.
-  Widget homeAllSoftware({bool opened = false}) {
+  Widget homeAllSoftware({bool opened = false, Settings? settings}) {
     final apps = [
       for (var i = 0; i < HomeSettings.defaultRowLimit + 2; i++)
         CatalogApplicationAdapter(
@@ -841,7 +860,7 @@ void main() {
       children: apps,
     );
     return _homePreview(
-      settings: config.settings,
+      settings: settings ?? config.settings,
       theme: theme,
       focus: FocusState(
         sections: [
@@ -853,7 +872,9 @@ void main() {
         folderPath: [if (opened) all.id],
         libraryFilter: opened ? LibraryFilter.steam : LibraryFilter.all,
         tileIndex: opened ? 0 : HomeSettings.defaultRowLimit,
-        tilesPerRow: ResponsiveMetrics.of(const Size(1920, 1080)).gridColumns,
+        tilesPerRow:
+            settings?.home.gridColumns ??
+            ResponsiveMetrics.of(const Size(1920, 1080)).gridColumns,
       ),
       assetsRoot: '/nonexistent',
     );
@@ -1419,6 +1440,40 @@ void main() {
       1920,
       1080,
       homeAllSoftware(opened: true),
+    ),
+  );
+  // A living-room TV: larger interface, five portrait tiles across.
+  final tv = config.settings.copyWith(
+    uiScale: 1.3,
+    home: config.settings.home.copyWith(tileAspectRatio: .75, gridColumns: 5),
+  );
+  testWidgets(
+    'home on a TV at 130 % 1920x1080',
+    (t) => capture(
+      t,
+      'home_tv_1920x1080',
+      1920,
+      1080,
+      _homePreview(
+        settings: tv,
+        theme: theme,
+        focus: FocusState(sections: sections, tileIndex: 1),
+        assetsRoot: '/nonexistent',
+      ),
+      uiScale: 1.3,
+      homeSettings: tv,
+    ),
+  );
+  testWidgets(
+    'grid of two rows on a TV at 130 % 1920x1080',
+    (t) => capture(
+      t,
+      'home_grid_tv_1920x1080',
+      1920,
+      1080,
+      homeAllSoftware(opened: true, settings: tv),
+      uiScale: 1.3,
+      homeSettings: tv,
     ),
   );
   testWidgets(
@@ -4313,7 +4368,9 @@ class _QuickMenuHost extends StatelessWidget {
         quickValuesReadProvider.overrideWithValue(true),
         onExternalScreenProvider.overrideWithValue(externalScreen),
         systemTogglesProvider.overrideWith(_MockupToggles.new),
-        audioRoutesProvider.overrideWith(_MockupRoutes.new),
+        audioRoutesProvider.overrideWith(
+          externalScreen ? _TvRoutes.new : _MockupRoutes.new,
+        ),
         quickPinsProvider.overrideWithValue(ValueList(pins)),
         quickPinObstacleProvider.overrideWith((ref, option) => obstacle),
         missingEnhancementsProvider.overrideWith(() => _FixedMissing(const {})),
@@ -4404,8 +4461,37 @@ class _MockupQuickSettings extends QuickSettingsNotifier {
 class _MockupRoutes extends AudioRoutesNotifier {
   @override
   List<AudioRoute> build() => const [
-    AudioRoute(id: '1', name: 'Haut-parleurs', isDefault: true),
-    AudioRoute(id: '2', name: 'Casque USB-C', isDefault: false),
+    AudioRoute(
+      id: '1',
+      name: '',
+      isDefault: true,
+      kind: AudioRouteKind.speakers,
+    ),
+    AudioRoute(
+      id: '2',
+      name: 'Casque USB-C',
+      isDefault: false,
+      kind: AudioRouteKind.headphones,
+    ),
+  ];
+}
+
+/// Playing through the television, whose name is long.
+class _TvRoutes extends AudioRoutesNotifier {
+  @override
+  List<AudioRoute> build() => const [
+    AudioRoute(
+      id: '1',
+      name: '',
+      isDefault: false,
+      kind: AudioRouteKind.speakers,
+    ),
+    AudioRoute(
+      id: '3',
+      name: 'Samsung Neo QLED QN90C 55 pouces du salon',
+      isDefault: true,
+      kind: AudioRouteKind.display,
+    ),
   ];
 }
 
