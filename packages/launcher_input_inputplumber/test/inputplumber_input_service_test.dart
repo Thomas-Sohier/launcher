@@ -980,6 +980,30 @@ void main() {
       expect(src.targets, isEmpty);
     });
 
+    test('cible déjà en place au démarrage (ordre différent) : pas réécrite',
+        () async {
+      final ready = FakeSource()..current = ['keyboard', 'xb360', 'mouse'];
+      final other = InputPlumberInputService(source: ready);
+      addTearDown(other.dispose);
+      await other.start([]);
+      expect(ready.targets, isEmpty);
+      await other.setTargetGamepad('xb360');
+      expect(ready.targets, isEmpty);
+    });
+
+    test('cible en trop ou dupliquée à la reprise : réécrite proprement',
+        () async {
+      await link(InputPlumberLink.lost);
+      src.reset();
+      src.current = ['xb360', 'xb360', 'keyboard', 'mouse'];
+      await link(InputPlumberLink.returned);
+      await clock.drain();
+      expect(src.targets, [
+        ['xb360', 'keyboard', 'mouse'],
+      ]);
+      expect(src.current, ['xb360', 'keyboard', 'mouse']);
+    });
+
     test('setTargetGamepad switches target only on change and restores it',
         () async {
       src.targets.clear();

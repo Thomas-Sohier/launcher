@@ -4,15 +4,16 @@
 import 'dart:async';
 
 import 'package:dbus/dbus.dart';
+import 'package:launcher_input_inputplumber/src/composite_device_selection.dart';
 import 'package:launcher_input_inputplumber/src/inputplumber_source.dart';
 import 'package:logging/logging.dart';
 
 final _log = Logger('input');
 
 const _service = 'org.shadowblip.InputPlumber';
-const _defaultComposite = '/org/shadowblip/InputPlumber/CompositeDevice0';
+const _defaultComposite = defaultCompositeDevicePath;
 const _fallbackTarget = '/org/shadowblip/InputPlumber/devices/target/dbus0';
-const _compositeIface = 'org.shadowblip.Input.CompositeDevice';
+const _compositeIface = compositeDeviceInterface;
 const _targetIface = 'org.shadowblip.Input.DBusDevice';
 const _virtualIface = 'org.shadowblip.Input.Target';
 const _root = '/org/shadowblip/InputPlumber';
@@ -47,6 +48,7 @@ class DBusInputPlumberSource implements InputPlumberSource {
 
   final String _preferredPath;
   String _compositePath;
+  bool _resolved = false;
   String _activeTargetPath = _fallbackTarget;
   DBusClient? _client;
   DBusRemoteObject? _composite;
@@ -64,6 +66,15 @@ class DBusInputPlumberSource implements InputPlumberSource {
         path: DBusObjectPath(_compositePath),
       );
 
+  Future<DBusRemoteObject> _resolveObj() async {
+    if (!_resolved) {
+      _compositePath = await _findComposite();
+      _composite = null;
+      _resolved = true;
+    }
+    return _obj;
+  }
+
   Future<T> _guard<T>(
     Future<T> Function() call, {
     Duration timeout = _timeout,
@@ -80,14 +91,16 @@ class DBusInputPlumberSource implements InputPlumberSource {
 
   @override
   Future<String?> deviceName() => _guard(() async {
-        final v = await _obj.getProperty(_compositeIface, 'Name');
+        final obj = await _resolveObj();
+        final v = await obj.getProperty(_compositeIface, 'Name');
         return v.asString();
       });
 
   @override
   Future<int> readInterceptMode() => _guard(
         () async {
-          final v = await _obj.getProperty(_compositeIface, 'InterceptMode');
+          final obj = await _resolveObj();
+          final v = await obj.getProperty(_compositeIface, 'InterceptMode');
           return v.asUint32();
         },
         timeout: _fastTimeout,
@@ -96,7 +109,8 @@ class DBusInputPlumberSource implements InputPlumberSource {
   @override
   Future<void> setInterceptMode(int mode) => _guard(
         () async {
-          await _obj.setProperty(
+          final obj = await _resolveObj();
+          await obj.setProperty(
               _compositeIface, 'InterceptMode', DBusUint32(mode));
         },
         timeout: _fastTimeout,
@@ -105,7 +119,8 @@ class DBusInputPlumberSource implements InputPlumberSource {
   @override
   Future<void> setInterceptActivation(InterceptActivation activation) => _guard(
         () async {
-          await _obj.callMethod(
+          final obj = await _resolveObj();
+          await obj.callMethod(
             _compositeIface,
             'SetInterceptActivation',
             [
@@ -120,7 +135,8 @@ class DBusInputPlumberSource implements InputPlumberSource {
 
   @override
   Future<void> setTargetDevices(List<String> types) => _guard(() async {
-        await _obj.callMethod(
+        final obj = await _resolveObj();
+        await obj.callMethod(
           _compositeIface,
           'SetTargetDevices',
           [DBusArray.string(types)],
@@ -132,7 +148,8 @@ class DBusInputPlumberSource implements InputPlumberSource {
   Future<List<String>?> readTargetDevices() async {
     try {
       return await _guard(() async {
-        final v = await _obj.getProperty(_compositeIface, 'TargetDevices');
+        final obj = await _resolveObj();
+        final v = await obj.getProperty(_compositeIface, 'TargetDevices');
         final types = <String>[];
         for (final path in v.asArray()) {
           final type = await DBusRemoteObject(
@@ -153,7 +170,8 @@ class DBusInputPlumberSource implements InputPlumberSource {
   Future<String?> readProfilePath() async {
     try {
       return await _guard(() async {
-        final v = await _obj.getProperty(_compositeIface, 'ProfilePath');
+        final obj = await _resolveObj();
+        final v = await obj.getProperty(_compositeIface, 'ProfilePath');
         final path = v.asString();
         return path.isEmpty ? null : path;
       });
@@ -166,7 +184,8 @@ class DBusInputPlumberSource implements InputPlumberSource {
   Future<String?> readProfileYaml() async {
     try {
       return await _guard(() async {
-        final response = await _obj.callMethod(
+        final obj = await _resolveObj();
+        final response = await obj.callMethod(
           _compositeIface,
           'GetProfileYaml',
           const [],
@@ -182,7 +201,8 @@ class DBusInputPlumberSource implements InputPlumberSource {
 
   @override
   Future<void> loadProfileFromYaml(String yaml) => _guard(() async {
-        await _obj.callMethod(
+        final obj = await _resolveObj();
+        await obj.callMethod(
           _compositeIface,
           'LoadProfileFromYaml',
           [DBusString(yaml)],
@@ -192,7 +212,8 @@ class DBusInputPlumberSource implements InputPlumberSource {
 
   @override
   Future<void> loadProfilePath(String path) => _guard(() async {
-        await _obj.callMethod(
+        final obj = await _resolveObj();
+        await obj.callMethod(
           _compositeIface,
           'LoadProfilePath',
           [DBusString(path)],
@@ -231,13 +252,30 @@ class DBusInputPlumberSource implements InputPlumberSource {
     if (signal.values.isEmpty || signal.values[0] is! DBusObjectPath) return;
     final path = _pathOf(signal.values[0]);
     if (!_compositePattern.hasMatch(path)) return;
-    // Une autre manette qui se branche ne fait pas reposer les réglages.
-    final ours = path == _compositePath;
-    if (signal.name == 'InterfacesAdded') {
-      _link.add(ours ? InputPlumberLink.returned : InputPlumberLink.changed);
-    } else if (signal.name == 'InterfacesRemoved' && ours) {
-      _link.add(InputPlumberLink.lost);
+    final linkEvent = classifyCompositeObjectSignal(
+      signalName: signal.name,
+      objectPath: path,
+      currentCompositePath: _compositePath,
+      interfaces: _signalInterfaces(signal),
+    );
+    if (linkEvent != null) _link.add(linkEvent);
+  }
+
+  static Set<String>? _signalInterfaces(DBusSignal signal) {
+    if (signal.values.length < 2) return null;
+    try {
+      if (signal.name == 'InterfacesRemoved') {
+        return signal.values[1].asStringArray().toSet();
+      }
+      if (signal.name == 'InterfacesAdded') {
+        return {
+          for (final key in signal.values[1].asDict().keys) key.asString(),
+        };
+      }
+    } on Object {
+      // Charge utile inattendue : repli conservateur.
     }
+    return null;
   }
 
   void _onProperties(DBusSignal signal) {
@@ -263,6 +301,7 @@ class DBusInputPlumberSource implements InputPlumberSource {
   Future<void> refresh() => _guard(() async {
         _compositePath = await _findComposite();
         _composite = null;
+        _resolved = true;
         final target = await _targetPath();
         if (target != _activeTargetPath) {
           _activeTargetPath = target;
@@ -275,19 +314,36 @@ class DBusInputPlumberSource implements InputPlumberSource {
         }
       });
 
-  /// La manette habituelle, sinon la première annoncée.
+  /// La manette principale (hors périphériques auxiliaires comme `CEC Remote`).
   Future<String> _findComposite() async {
     final objects = await DBusRemoteObjectManager(
       _client ??= DBusClient.system(),
       name: _service,
       path: DBusObjectPath(_root),
     ).getManagedObjects().then(
-          (o) => o.keys.map((p) => p.value).where(_compositePattern.hasMatch),
-          onError: (Object _) => const <String>[],
+          (o) => o,
+          onError: (Object _) =>
+              const <DBusObjectPath, Map<String, Map<String, DBusValue>>>{},
         );
-    final found = objects.toList()..sort();
-    if (found.isEmpty || found.contains(_preferredPath)) return _preferredPath;
-    return found.first;
+    final composites = <String, String?>{};
+    for (final entry in objects.entries) {
+      final path = entry.key.value;
+      if (!_compositePattern.hasMatch(path)) continue;
+      final rawName = entry.value[_compositeIface]?['Name'];
+      final name = rawName is DBusString ? rawName.value : null;
+      composites[path] = name;
+    }
+    final selected = selectCompositeDevicePath(
+      composites,
+      preferredPath: _preferredPath,
+    );
+    if (selected != _preferredPath && composites.containsKey(_preferredPath)) {
+      _log.info(
+        'InputPlumber selected $selected (${composites[selected]}) '
+        'over $_preferredPath (${composites[_preferredPath]})',
+      );
+    }
+    return selected;
   }
 
   @override
@@ -333,7 +389,8 @@ class DBusInputPlumberSource implements InputPlumberSource {
 
   Future<String> _targetPath() async {
     try {
-      final v = await _obj.getProperty(_compositeIface, 'DbusDevices');
+      final obj = await _resolveObj();
+      final v = await obj.getProperty(_compositeIface, 'DbusDevices');
       final paths = v.asArray().map(
             (e) => e is DBusObjectPath ? e.value : e.asString(),
           );

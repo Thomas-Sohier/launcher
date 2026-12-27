@@ -172,7 +172,12 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     }
     await _loadLauncherProfile();
     try {
-      await _writeTargets();
+      final existing = await _source.readTargetDevices();
+      if (existing != null && _hasTargets(existing)) {
+        _settings.targets = _targetDevices;
+      } else {
+        await _writeTargets();
+      }
     } on Object catch (e) {
       _errors.report('InputPlumber: $e');
     }
@@ -465,6 +470,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   }
 
   bool _hasTargets(List<String> types) =>
+      types.length == _targetDevices.length &&
       types.toSet().containsAll(_targetDevices);
 
   static bool _sameList(List<String> a, List<String> b) {
