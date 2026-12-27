@@ -21,7 +21,7 @@ language     = "auto" # auto, fr or en
 update_channel = "stable"
 
 # Visual identity (§5.4, §5.6)
-accent                 = "#00E5FF"   # focus/selection colour (cyan default)
+accent                 = "#38BDF8"   # focus/selection colour (Cyan Bazzite default)
 background             = "bg.png"    # optional; omit for pure black
 tile_aspect_ratio      = 1.0         # square by default (Switch replica)
 corner_radius_fraction = 0.012       # near-square corners like the console

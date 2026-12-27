@@ -39,9 +39,6 @@ class LauncherFocusStyle {
   final int pulsePasses = 0;
   final Duration pop = const Duration(milliseconds: 140);
 
-  // Colour at pulse position [t] (kept for compatibility; focus stays white).
-  Color pulseColor(double t) => colors.focusOutline;
-
   Color glow(double t, double opacity) =>
       colors.accentHalo.withValues(alpha: colors.accentHalo.a * opacity);
 

@@ -9,12 +9,12 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/gamepad_target.dart';
 import 'package:switch_launcher/src/features/battery/application/charge_limit_port.dart';
 import 'package:switch_launcher/src/features/catalog/application/installed_applications.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_profile_editor.dart';
 import 'package:switch_launcher/src/features/diagnostics/application/rescue_port.dart';
-import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_actions.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
@@ -29,6 +29,7 @@ import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.
 import 'package:switch_launcher/src/features/settings/application/connection_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/library_summary_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_saver.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_port.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_provider.dart';
@@ -304,6 +305,8 @@ class SettingsActions {
           if (!set && ref.mounted) {
             _fail(_strings.text('Could not switch the audio output'));
           }
+        case MachineSetting.virtualController:
+          await _saveVirtualController(position);
         case MachineSetting.refreshRate:
           final machine = ref.read(settingsViewProvider).machine;
           final rate = machine.screenRates.elementAtOrNull(position);
@@ -350,20 +353,6 @@ class SettingsActions {
       animations: defaults.animations,
       quickPins: defaults.quickPins,
       quickMenuComplete: defaults.quickMenuComplete,
-    );
-  }
-
-  /// Adds [option] at the end of the quick menu's own list, or takes it out.
-  Future<void> toggleQuickPin(EnhancementOption option) async {
-    final settings = ref.read(settingsProvider);
-    final pins = [...settings.quickPins];
-    final added = !pins.remove(option.key);
-    if (added) pins.add(option.key);
-    await _save(
-      settings.copyWith(quickPins: pins),
-      _strings.text(
-        added ? 'Added to the quick menu' : 'Removed from the quick menu',
-      ),
     );
   }
 
@@ -464,45 +453,40 @@ class SettingsActions {
     if (row.machine case final setting?) return _saveMachine(setting, position);
     final editor = row.editor;
     final settings = ref.read(settingsProvider);
-    final isVirtualController = row.label == 'Virtual controller';
-    final current = isVirtualController
-        ? settings.copyWith(
-            targetGamepad: ref.read(globalTargetGamepadProvider),
-          )
-        : settings;
-    if (editor == null || editor.position(current) == position) return;
-    final next = editor.write(current, position);
+    if (editor == null || editor.position(settings) == position) return;
+    final next = editor.write(settings, position);
     // A new language confirms in that language.
     final strings = next.language == settings.language
         ? _strings
         : AppStrings(next.language);
     final confirmation = strings.labelled(
       row.displayLabel,
-      editor.label(current, position, strings),
+      editor.label(settings, position, strings),
     );
-    if (isVirtualController) {
-      return _saveVirtualController(next, confirmation);
-    }
     await _save(next, confirmation);
   }
 
-  /// The controller takes the new target before the choice is kept: refused by
-  /// it or by a file, both go back. Each failure has announced itself.
-  Future<void> _saveVirtualController(
-    Settings next,
-    String confirmation,
-  ) async {
-    final profiles = ref.read(controllerProfilesProvider.notifier);
-    final before = ref.read(controllerProfilesProvider).global.targetGamepad;
-    if (!await profiles.setGlobalTarget(next.targetGamepad)) return;
-    if (!ref.mounted) return;
-    final editor = ref.read(controllerProfileEditorProvider);
-    final applied = await editor.apply(null);
-    if (!ref.mounted) return;
-    if (applied && await _save(next, confirmation)) return;
-    if (!ref.mounted) return;
-    await profiles.setGlobalTarget(before);
-    if (applied && ref.mounted) await editor.apply(null);
+  /// Kept by the controller profiles, never by `config.toml`, through the
+  /// editor the game configuration uses. A refusal has announced itself.
+  Future<void> _saveVirtualController(int position) async {
+    final target = GamepadTarget.values.elementAtOrNull(position);
+    if (target == null || target == ref.read(globalTargetGamepadProvider)) {
+      return;
+    }
+    final view = ref.read(settingsViewProvider);
+    final row = kSettingsSchema
+        .expand((category) => category.rows)
+        .firstWhere((row) => row.id == SettingsRowId.virtualController);
+    final confirmation = _strings.labelled(
+      row.displayLabel,
+      row.machineEditor!.label(view, position, _strings),
+    );
+    final kept = await ref
+        .read(controllerProfileEditorProvider)
+        .setTarget(null, target);
+    if (!ref.mounted || !kept) return;
+    // A file that refused it has put the former target back.
+    if (ref.read(globalTargetGamepadProvider) == target) _toast(confirmation);
   }
 
   /// Adds a folder picked in the browser; its games appear once it is scanned.
@@ -849,17 +833,8 @@ class SettingsActions {
     }
   }
 
-  /// False when it could not be written, which has been said.
-  Future<bool> _save(Settings settings, String confirmation) async {
-    try {
-      await ref.read(configProvider.notifier).saveSettings(settings);
-      _toast(confirmation);
-      return true;
-    } catch (error) {
-      _fail(_strings.labelled('Could not save setting', error));
-      return false;
-    }
-  }
+  Future<bool> _save(Settings settings, String confirmation) =>
+      ref.read(settingsSaverProvider).save(settings, confirmation);
 
   Future<void> _saveSections(
     List<MenuSection> Function(List<MenuSection> sections) change,

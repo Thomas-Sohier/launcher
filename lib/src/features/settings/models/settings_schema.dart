@@ -46,16 +46,64 @@ enum RowLook {
   static const maxSegments = 4;
 }
 
+/// Names a category in the code, whatever its texts read.
+enum SettingsCategoryId {
+  profile,
+  appearance,
+  home,
+  audio,
+  performance,
+  library,
+  applications,
+  controllers,
+  power,
+  connections,
+  system,
+}
+
+/// Names the rows and headings the code aims at; the others have none.
+enum SettingsRowId {
+  activityStatistics,
+  connectedControllers,
+  virtualController,
+  automaticSources,
+  steamLibrary,
+  flatpakApplications,
+  emulation,
+  desktopEntries,
+  localGameFolders,
+  gameFolders,
+  refreshCatalogue,
+  softwareUpdate,
+  systemInformation,
+  systemHealth,
+  resetSettings,
+  wireless,
+  wifi,
+  bluetooth,
+  airplane,
+  networksNearby,
+  refreshNetworks,
+  wireGuardVpn,
+  wireGuard,
+  importTunnel,
+  importTunnelFromPhone,
+  bluetoothPeripherals,
+  fullLists,
+  wifiNetworks,
+  bluetoothDevices,
+  wireGuardTunnels,
+}
+
 class RowDef {
   const RowDef(
     this.label, {
+    this.id,
+    this.figure = true,
     this.value,
     this.action,
     this.editor,
-    this.swatch,
     this.toggle,
-    this.level,
-    this.preview,
     this.isSectionHeading = false,
     this.navigates = false,
     this.isCommand = false,
@@ -76,8 +124,14 @@ class RowDef {
     this.slot,
   }) : assert(machine == null || machineEditor != null);
 
-  /// Names the row in the code; displayed too without a [title].
+  /// Names the row in the schema; displayed too without a [title].
   final String label;
+
+  /// Set on the rows the code aims at.
+  final SettingsRowId? id;
+
+  /// Its [value] is read digit by digit, not as a name.
+  final bool figure;
 
   /// What is displayed when it is not [label] (an AppStrings key).
   final String? title;
@@ -173,9 +227,6 @@ class RowDef {
       (enabledWhen?.call(settings) ?? true) &&
       (underSwitch?.call(settings) ?? true);
 
-  /// Colour shown before the value (accent row).
-  final Color Function(Settings settings)? swatch;
-
   /// An on/off setting, drawn as a switch: A flips it and saves at once.
   final RowToggle<Settings>? toggle;
 
@@ -198,12 +249,6 @@ class RowDef {
       view.machine.sensors.gyroscope ?? false,
     _ => toggle?.read(settings),
   };
-
-  /// 0..1 drawn as a level bar before the value (volume).
-  final double Function(Settings settings)? level;
-
-  /// Aspect ratio of the miniature tile drawn before the value (tile shape).
-  final double? Function(Settings settings)? preview;
 
   /// Informational rows and section headings are skipped by controller focus.
   bool get isSelectable =>
@@ -266,11 +311,12 @@ List<int> selectableRowIndexesIn(
 
 class CatDef {
   const CatDef(
+    this.id,
     this.title,
     this.icon,
     this.rows, {
     this.zone = 'System',
-    this.browsable = false,
+    this.subtitle,
     this.listsApplications = false,
     this.embedsGameConfig = false,
     String? label,
@@ -279,8 +325,13 @@ class CatDef {
   /// Sidebar zone label (AppStrings key).
   final String zone;
 
-  /// Names the category in the code; [label] is what is displayed.
+  final SettingsCategoryId id;
+
+  /// Names the category in the schema; [label] is what is displayed.
   final String title;
+
+  /// Under the heading of the category (AppStrings key).
+  final String? subtitle;
 
   /// AppStrings key.
   final String label;
@@ -290,13 +341,9 @@ class CatDef {
   /// The content is the list of the added applications instead of [rows].
   final bool listsApplications;
 
-  /// The content mounts the unified `GameConfigView(embedded: true)`.
+  /// The content is the game configuration (`GameConfigEmbeddedView`)
+  /// instead of [rows].
   final bool embedsGameConfig;
-
-  /// Read-only category: every row (but headings) takes the focus even
-  /// without an action, so the controller can scroll a page longer than the
-  /// screen. A on such a row only plays the boundary sound.
-  final bool browsable;
 
   /// Whether at least one row of this category is shown on [machine].
   bool isShown([MachineCapabilities machine = const MachineCapabilities()]) =>
@@ -309,7 +356,7 @@ class CatDef {
   List<int> selectableRowIndexesFor(
     Settings settings, [
     MachineCapabilities machine = const MachineCapabilities(),
-  ]) => selectableRowIndexesIn(rows, settings, machine, browsable: browsable);
+  ]) => selectableRowIndexesIn(rows, settings, machine);
 }
 
 const settingsAccentChoices = <({String label, Color color})>[
@@ -528,10 +575,11 @@ final _batteryRefreshEditor = ChoiceEditor<Settings, int>(
       _refreshLabel(s.powerProfile.batteryRefreshRate, strings),
 );
 
-final _targetGamepadEditor = ChoiceEditor<Settings, GamepadTarget>(
+/// Read only, as the other values of the machine: `SettingsActions` writes it.
+final _virtualControllerEditor = ChoiceEditor<SettingsView, GamepadTarget>(
   options: GamepadTarget.values,
-  isCurrent: (s, target) => s.targetGamepad == target,
-  apply: (s, target) => s.copyWith(targetGamepad: target),
+  isCurrent: (v, target) => v.machine.targetGamepad == target,
+  apply: (v, target) => v,
   optionLabel: (target, strings) => switch (target) {
     GamepadTarget.xb360 => 'Xbox 360',
     GamepadTarget.ds5 => strings.text('DualSense (Gyro + touchpad)'),
@@ -736,15 +784,6 @@ String? _sensorReason(SettingsView v, PadSensor sensor) =>
 String? _refreshRateReason(SettingsView v) =>
     _machineReason(v, ready: v.machine.screenRates.isNotEmpty);
 
-String? _noResolution(SettingsView v) =>
-    'Not available: the session always uses the native resolution';
-
-String? _noFanCurve(SettingsView v) =>
-    'Not available: the firmware drives the fan';
-
-String? _noEqualizer(SettingsView v) =>
-    'Not available: the system has no equalizer';
-
 String? _noWifiRadio(SettingsView v) =>
     v.radios.wifi == null ? 'Unavailable' : null;
 
@@ -774,9 +813,6 @@ String? _noTunnel(SettingsView v) =>
 
 List<WireGuardTunnel> _tunnelsOf(SettingsView v) => v.wireGuard.tunnels;
 
-String? _noAutoLogin(SettingsView v) =>
-    'Not available: set by the system session';
-
 NumberEditor<SettingsView> _levelEditor(
   double? Function(MachineValues machine) read, {
   int minimum = 5,
@@ -789,29 +825,6 @@ NumberEditor<SettingsView> _levelEditor(
   read: (v) => ((read(v.machine) ?? 0) * 100).round(),
   apply: (v, percent) => v,
 );
-
-/// What an equalizer would offer; none is current since none exists.
-final _equalizerEditor = ChoiceEditor<SettingsView, String>(
-  options: const ['Standard', 'Games & Voice', 'Bass +'],
-  isCurrent: (v, option) => false,
-  apply: (v, option) => v,
-  optionLabel: (option, strings) => strings.text(option),
-  customLabel: (v, strings) => '',
-);
-
-/// What the panel and the fan would offer; none is current since nothing on
-/// the system sets them.
-final _resolutionEditor = _unsetEditor(const ['800p', '1200p', '1600p']);
-final _fanCurveEditor = _unsetEditor(const ['Quiet', 'Auto', 'Turbo']);
-
-ChoiceEditor<SettingsView, String> _unsetEditor(List<String> options) =>
-    ChoiceEditor(
-      options: options,
-      isCurrent: (v, option) => false,
-      apply: (v, option) => v,
-      optionLabel: (option, strings) => strings.text(option),
-      customLabel: (v, strings) => '',
-    );
 
 String _unavailable(SettingsView v, Settings s, AppStrings strings) =>
     strings.text('Unavailable');
@@ -831,861 +844,958 @@ bool _desktopMode(MachineCapabilities m) => m.hasDesktopMode;
 
 final List<CatDef> kSettingsSchema = [
   // --- Zone: Interface -------------------------------------------------------
-  CatDef('Profile', LucideIcons.user, zone: 'Interface', [
-    const RowDef('Play statistics', isSectionHeading: true, divided: false),
-    const RowDef(
-      'Activity statistics',
-      value: activityStatsSummary,
-      action: SettingsRowAction.openActivityStats,
-      navigates: true,
-    ),
-    const RowDef('User session', isSectionHeading: true),
-    RowDef(
-      'Local playtime tracking',
-      description: 'Records session duration for each application',
-      toggle: RowToggle(
-        read: (s) => s.trackPlayTime,
-        apply: (s, {required on}) => s.copyWith(trackPlayTime: on),
+  CatDef(
+    SettingsCategoryId.profile,
+    'Profile',
+    LucideIcons.user,
+    zone: 'Interface',
+    [
+      const RowDef('Play statistics', isSectionHeading: true, divided: false),
+      const RowDef(
+        'Activity statistics',
+        id: SettingsRowId.activityStatistics,
+        value: activityStatsSummary,
+        action: SettingsRowAction.openActivityStats,
+        navigates: true,
       ),
-    ),
-    const RowDef('Automatic login at startup', unavailable: _noAutoLogin),
-    const RowDef('Identity', isSectionHeading: true),
-    RowDef(
-      'Name',
-      value: (v, s, strings) =>
-          s.user.name.trim().isEmpty ? strings.text('Not set') : s.user.name,
-      action: SettingsRowAction.editUserName,
-      opensKeyboard: true,
-    ),
-    RowDef('Picture', editor: _avatarEditor),
-    RowDef(
-      'Choose a picture…',
-      value: (v, s, strings) => strings.text('Browse'),
-      action: SettingsRowAction.pickAvatarPicture,
-      navigates: true,
-    ),
-  ]),
-  CatDef('Appearance', LucideIcons.palette, zone: 'Interface', [
-    const RowDef(
-      'System accent colour',
-      isSectionHeading: true,
-      description:
-          'Applies uniformly to active tiles, segments, sliders, icons and '
-          'Legion Go LED rings.',
-    ),
-    RowDef(
-      'Accent colour',
-      editor: _accentEditor,
-      swatch: (s) => s.accent,
-      look: RowLook.swatches,
-    ),
-    const RowDef('Readability and behaviour', isSectionHeading: true),
-    RowDef(
-      'Interface size',
-      look: RowLook.slider,
-      editor: NumberEditor<Settings>(
-        minimum: (Settings.minUiScale * 100).round(),
-        maximum: (Settings.maxUiScale * 100).round(),
-        step: 5,
-        largeStep: 25,
-        format: percentLabel,
-        read: (s) => (s.uiScale * 100).round(),
-        apply: (s, percent) => s.copyWith(uiScale: percent / 100),
-      ),
-    ),
-    RowDef(
-      'Interface animations',
-      description: 'Smooth transitions of the drawers and the controller focus',
-      toggle: RowToggle(
-        read: (s) => s.animations,
-        apply: (s, {required on}) => s.copyWith(animations: on),
-      ),
-    ),
-    RowDef(
-      'Complete quick menu by default',
-      description:
-          'Shows every expert setting (GPU, CPU, SMT) as soon as it opens',
-      toggle: RowToggle(
-        read: (s) => s.quickMenuComplete,
-        apply: (s, {required on}) => s.copyWith(quickMenuComplete: on),
-      ),
-    ),
-    const RowDef('Screen', isSectionHeading: true),
-    RowDef(
-      'Brightness',
-      look: RowLook.slider,
-      machine: MachineSetting.brightness,
-      machineEditor: _levelEditor((m) => m.brightness),
-      unavailable: (v) =>
-          _machineReason(v, ready: v.machine.brightness != null),
-    ),
-    RowDef(
-      'Night light',
-      description: 'Reduces blue light in the evening',
-      action: SettingsRowAction.toggleNightMode,
-      unavailable: (v) => _toggleReason(v.machine.toggles.nightMode),
-    ),
-  ]),
-  CatDef('Home', LucideIcons.house, zone: 'Interface', [
-    const RowDef('Layout', isSectionHeading: true),
-    RowDef('Folder organisation', editor: _folderSourcesEditor),
-    RowDef(
-      'Tile order',
-      editor: _homeOrderEditor,
-      description: 'Last launched first, or the order of the configuration',
-    ),
-    RowDef('Tile shape', editor: _tileRatioEditor, look: RowLook.segments),
-    RowDef(
-      'Home filters',
-      description: 'Shows the bar of the sources, changed with L and R',
-      toggle: RowToggle(
-        read: (s) => s.home.filters,
-        apply: (s, {required on}) =>
-            s.copyWith(home: s.home.copyWith(filters: on)),
-      ),
-    ),
-    const RowDef('Grid density', isSectionHeading: true),
-    RowDef(
-      'Tiles per row',
-      editor: NumberEditor<Settings>(
-        minimum: HomeSettings.minRowLimit,
-        maximum: HomeSettings.maxRowLimit,
-        read: (s) => s.home.rowLimit,
-        apply: (s, limit) => s.copyWith(home: s.home.copyWith(rowLimit: limit)),
-      ),
-    ),
-    RowDef(
-      'Grid columns',
-      description: 'Tiles across the home screen and the folder grids',
-      editor: NumberEditor<Settings>(
-        minimum: HomeSettings.minGridColumns,
-        maximum: HomeSettings.maxGridColumns,
-        read: (s) => s.home.gridColumns,
-        apply: (s, columns) =>
-            s.copyWith(home: s.home.copyWith(gridColumns: columns)),
-      ),
-    ),
-    const RowDef('Status bar and shortcuts', isSectionHeading: true),
-    RowDef(
-      'Clock in the status bar',
-      editor: _clockEditor,
-      look: RowLook.segments,
-    ),
-    RowDef(
-      'Show date',
-      toggle: RowToggle(
-        read: (s) => s.statusBar.showDate,
-        apply: (s, {required on}) =>
-            s.copyWith(statusBar: s.statusBar.copyWith(showDate: on)),
-      ),
-    ),
-    RowDef(
-      'Show console battery',
-      toggle: RowToggle(
-        read: (s) => s.statusBar.showBattery,
-        apply: (s, {required on}) =>
-            s.copyWith(statusBar: s.statusBar.copyWith(showBattery: on)),
-      ),
-    ),
-    RowDef(
-      'Show TrueStrike controller battery',
-      description: 'Shows the left / right level in the top bar',
-      toggle: RowToggle(
-        read: (s) => s.statusBar.showControllerBattery,
-        apply: (s, {required on}) => s.copyWith(
-          statusBar: s.statusBar.copyWith(showControllerBattery: on),
+      const RowDef('User session', isSectionHeading: true),
+      RowDef(
+        'Local playtime tracking',
+        description: 'Records session duration for each application',
+        toggle: RowToggle(
+          read: (s) => s.trackPlayTime,
+          apply: (s, {required on}) => s.copyWith(trackPlayTime: on),
         ),
       ),
-    ),
-    RowDef(
-      'Show the network',
-      toggle: RowToggle(
-        read: (s) => s.statusBar.showNetwork,
-        apply: (s, {required on}) =>
-            s.copyWith(statusBar: s.statusBar.copyWith(showNetwork: on)),
+      const RowDef('Identity', isSectionHeading: true),
+      RowDef(
+        'Name',
+        value: (v, s, strings) =>
+            s.user.name.trim().isEmpty ? strings.text('Not set') : s.user.name,
+        action: SettingsRowAction.editUserName,
+        opensKeyboard: true,
       ),
-    ),
-    RowDef(
-      'Desktop mode button in the dock',
-      description: 'Adds quick access to the KDE Plasma desktop',
-      toggle: RowToggle(
-        read: (s) => s.home.showDesktopButton,
-        apply: (s, {required on}) =>
-            s.copyWith(home: s.home.copyWith(showDesktopButton: on)),
+      RowDef('Picture', editor: _avatarEditor),
+      RowDef(
+        'Choose a picture…',
+        value: (v, s, strings) => strings.text('Browse'),
+        action: SettingsRowAction.pickAvatarPicture,
+        navigates: true,
       ),
-      needs: _desktopMode,
-    ),
-  ]),
-  CatDef('Audio', LucideIcons.volume2, zone: 'Interface', [
-    const RowDef('Output and Legion Go speakers', isSectionHeading: true),
-    RowDef(
-      'Output device',
-      look: RowLook.segments,
-      machine: MachineSetting.audioOutput,
-      machineEditor: AudioRouteEditor((v) => v.machine.audioRoutes),
-      unavailable: (v) =>
-          _machineReason(v, ready: v.machine.audioRoutes.isNotEmpty),
-    ),
-    RowDef(
-      'Master volume',
-      icon: LucideIcons.volume2,
-      look: RowLook.slider,
-      machine: MachineSetting.volume,
-      machineEditor: _levelEditor((m) => m.volume, minimum: 0),
-      unavailable: (v) => _machineReason(v, ready: v.machine.volume != null),
-    ),
-    RowDef(
-      'Built-in speaker equalizer',
-      look: RowLook.segments,
-      machineEditor: _equalizerEditor,
-      unavailable: _noEqualizer,
-    ),
-    const RowDef('Input and interface effects', isSectionHeading: true),
-    RowDef(
-      'Mute microphone',
-      description: 'Synced with the quick menu',
-      action: SettingsRowAction.toggleMicrophoneMute,
-      unavailable: (v) => _toggleReason(v.machine.toggles.microphone),
-    ),
-    RowDef(
-      'Launcher sound effects',
-      description: 'Discreet sounds when moving with the controller',
-      toggle: RowToggle(
-        read: (s) => s.sound.effects,
-        apply: (s, {required on}) =>
-            s.copyWith(sound: s.sound.copyWith(effects: on)),
+    ],
+  ),
+  CatDef(
+    SettingsCategoryId.appearance,
+    'Appearance',
+    LucideIcons.palette,
+    zone: 'Interface',
+    [
+      const RowDef(
+        'System accent colour',
+        isSectionHeading: true,
+        description:
+            'Applies uniformly to active tiles, segments, sliders, icons and '
+            'Legion Go LED rings.',
       ),
-    ),
-    RowDef(
-      'Effect volume',
-      look: RowLook.slider,
-      editor: NumberEditor<Settings>(
-        minimum: 5,
-        maximum: 100,
-        step: 5,
-        largeStep: 20,
-        format: percentLabel,
-        read: (s) => (s.sound.volume * 100).round(),
-        apply: (s, percent) =>
-            s.copyWith(sound: s.sound.copyWith(volume: percent / 100)),
+      RowDef('Accent colour', editor: _accentEditor, look: RowLook.swatches),
+      const RowDef('Readability and behaviour', isSectionHeading: true),
+      RowDef(
+        'Interface size',
+        look: RowLook.slider,
+        editor: NumberEditor<Settings>(
+          minimum: (Settings.minUiScale * 100).round(),
+          maximum: (Settings.maxUiScale * 100).round(),
+          step: 5,
+          largeStep: 25,
+          format: percentLabel,
+          read: (s) => (s.uiScale * 100).round(),
+          apply: (s, percent) => s.copyWith(uiScale: percent / 100),
+        ),
       ),
-      level: (s) => s.sound.volume,
-      enabledWhen: (s) => s.sound.effects,
-    ),
-  ]),
+      RowDef(
+        'Interface animations',
+        description:
+            'Smooth transitions of the drawers and the controller focus',
+        toggle: RowToggle(
+          read: (s) => s.animations,
+          apply: (s, {required on}) => s.copyWith(animations: on),
+        ),
+      ),
+      RowDef(
+        'Complete quick menu by default',
+        description:
+            'Shows every expert setting (GPU, CPU, SMT) as soon as it opens',
+        toggle: RowToggle(
+          read: (s) => s.quickMenuComplete,
+          apply: (s, {required on}) => s.copyWith(quickMenuComplete: on),
+        ),
+      ),
+      const RowDef('Screen', isSectionHeading: true),
+      RowDef(
+        'Brightness',
+        look: RowLook.slider,
+        machine: MachineSetting.brightness,
+        machineEditor: _levelEditor((m) => m.brightness),
+        unavailable: (v) =>
+            _machineReason(v, ready: v.machine.brightness != null),
+      ),
+      RowDef(
+        'Night light',
+        description: 'Reduces blue light in the evening',
+        action: SettingsRowAction.toggleNightMode,
+        unavailable: (v) => _toggleReason(v.machine.toggles.nightMode),
+      ),
+    ],
+  ),
+  CatDef(
+    SettingsCategoryId.home,
+    'Home',
+    LucideIcons.house,
+    zone: 'Interface',
+    [
+      const RowDef('Layout', isSectionHeading: true),
+      RowDef('Folder organisation', editor: _folderSourcesEditor),
+      RowDef(
+        'Tile order',
+        editor: _homeOrderEditor,
+        description: 'Last launched first, or the order of the configuration',
+      ),
+      RowDef('Tile shape', editor: _tileRatioEditor, look: RowLook.segments),
+      RowDef(
+        'Home filters',
+        description: 'Shows the bar of the sources, changed with L and R',
+        toggle: RowToggle(
+          read: (s) => s.home.filters,
+          apply: (s, {required on}) =>
+              s.copyWith(home: s.home.copyWith(filters: on)),
+        ),
+      ),
+      const RowDef('Grid density', isSectionHeading: true),
+      RowDef(
+        'Tiles per row',
+        editor: NumberEditor<Settings>(
+          minimum: HomeSettings.minRowLimit,
+          maximum: HomeSettings.maxRowLimit,
+          read: (s) => s.home.rowLimit,
+          apply: (s, limit) =>
+              s.copyWith(home: s.home.copyWith(rowLimit: limit)),
+        ),
+      ),
+      RowDef(
+        'Grid columns',
+        description: 'Tiles across the home screen and the folder grids',
+        editor: NumberEditor<Settings>(
+          minimum: HomeSettings.minGridColumns,
+          maximum: HomeSettings.maxGridColumns,
+          read: (s) => s.home.gridColumns,
+          apply: (s, columns) =>
+              s.copyWith(home: s.home.copyWith(gridColumns: columns)),
+        ),
+      ),
+      const RowDef('Status bar and shortcuts', isSectionHeading: true),
+      RowDef(
+        'Clock in the status bar',
+        editor: _clockEditor,
+        look: RowLook.segments,
+      ),
+      RowDef(
+        'Show date',
+        toggle: RowToggle(
+          read: (s) => s.statusBar.showDate,
+          apply: (s, {required on}) =>
+              s.copyWith(statusBar: s.statusBar.copyWith(showDate: on)),
+        ),
+      ),
+      RowDef(
+        'Show console battery',
+        toggle: RowToggle(
+          read: (s) => s.statusBar.showBattery,
+          apply: (s, {required on}) =>
+              s.copyWith(statusBar: s.statusBar.copyWith(showBattery: on)),
+        ),
+      ),
+      RowDef(
+        'Show TrueStrike controller battery',
+        description: 'Shows the left / right level in the top bar',
+        toggle: RowToggle(
+          read: (s) => s.statusBar.showControllerBattery,
+          apply: (s, {required on}) => s.copyWith(
+            statusBar: s.statusBar.copyWith(showControllerBattery: on),
+          ),
+        ),
+      ),
+      RowDef(
+        'Show the network',
+        toggle: RowToggle(
+          read: (s) => s.statusBar.showNetwork,
+          apply: (s, {required on}) =>
+              s.copyWith(statusBar: s.statusBar.copyWith(showNetwork: on)),
+        ),
+      ),
+      RowDef(
+        'Desktop mode button in the dock',
+        description: 'Adds quick access to the KDE Plasma desktop',
+        toggle: RowToggle(
+          read: (s) => s.home.showDesktopButton,
+          apply: (s, {required on}) =>
+              s.copyWith(home: s.home.copyWith(showDesktopButton: on)),
+        ),
+        needs: _desktopMode,
+      ),
+    ],
+  ),
+  CatDef(
+    SettingsCategoryId.audio,
+    'Audio',
+    LucideIcons.volume2,
+    zone: 'Interface',
+    [
+      const RowDef('Output and Legion Go speakers', isSectionHeading: true),
+      RowDef(
+        'Output device',
+        look: RowLook.segments,
+        machine: MachineSetting.audioOutput,
+        machineEditor: AudioRouteEditor((v) => v.machine.audioRoutes),
+        unavailable: (v) =>
+            _machineReason(v, ready: v.machine.audioRoutes.isNotEmpty),
+      ),
+      RowDef(
+        'Master volume',
+        icon: LucideIcons.volume2,
+        look: RowLook.slider,
+        machine: MachineSetting.volume,
+        machineEditor: _levelEditor((m) => m.volume, minimum: 0),
+        unavailable: (v) => _machineReason(v, ready: v.machine.volume != null),
+      ),
+      const RowDef('Input and interface effects', isSectionHeading: true),
+      RowDef(
+        'Mute microphone',
+        description: 'Synced with the quick menu',
+        action: SettingsRowAction.toggleMicrophoneMute,
+        unavailable: (v) => _toggleReason(v.machine.toggles.microphone),
+      ),
+      RowDef(
+        'Launcher sound effects',
+        description: 'Discreet sounds when moving with the controller',
+        toggle: RowToggle(
+          read: (s) => s.sound.effects,
+          apply: (s, {required on}) =>
+              s.copyWith(sound: s.sound.copyWith(effects: on)),
+        ),
+      ),
+      RowDef(
+        'Effect volume',
+        look: RowLook.slider,
+        editor: NumberEditor<Settings>(
+          minimum: 5,
+          maximum: 100,
+          step: 5,
+          largeStep: 20,
+          format: percentLabel,
+          read: (s) => (s.sound.volume * 100).round(),
+          apply: (s, percent) =>
+              s.copyWith(sound: s.sound.copyWith(volume: percent / 100)),
+        ),
+        enabledWhen: (s) => s.sound.effects,
+      ),
+    ],
+  ),
 
   // --- Zone: Games & apps ----------------------------------------------------
   const CatDef(
+    SettingsCategoryId.performance,
     'Performance & game profiles',
     LucideIcons.gauge,
+    subtitle: 'Unified Global and Per-game screen · same view as Game profile',
     [],
     zone: 'Games & apps',
     embedsGameConfig: true,
   ),
-  CatDef('Library', LucideIcons.gamepad2, zone: 'Games & apps', [
-    const RowDef('Automatic sources', isSectionHeading: true, divided: false),
-    RowDef(
-      'Steam library',
-      description: 'Games installed with Steam',
-      toggle: RowToggle(
-        read: (s) => s.sources.steam,
-        apply: (s, {required on}) =>
-            s.copyWith(sources: s.sources.copyWith(steam: on)),
+  CatDef(
+    SettingsCategoryId.library,
+    'Library',
+    LucideIcons.gamepad2,
+    subtitle:
+        'Automatic sources (Steam, Flatpak, emulation) and scanned game folders',
+    zone: 'Games & apps',
+    [
+      const RowDef(
+        'Automatic sources',
+        id: SettingsRowId.automaticSources,
+        isSectionHeading: true,
+        divided: false,
       ),
-    ),
-    RowDef(
-      'Flatpak applications',
-      description: 'Applications and launchers installed via Flatpak',
-      toggle: RowToggle(
-        read: (s) => s.sources.flatpak,
-        apply: (s, {required on}) =>
-            s.copyWith(sources: s.sources.copyWith(flatpak: on)),
+      RowDef(
+        'Steam library',
+        id: SettingsRowId.steamLibrary,
+        description: 'Games installed with Steam',
+        toggle: RowToggle(
+          read: (s) => s.sources.steam,
+          apply: (s, {required on}) =>
+              s.copyWith(sources: s.sources.copyWith(steam: on)),
+        ),
       ),
-    ),
-    RowDef(
-      'Emulation & ROMs',
-      description: 'Configured emulators and system folders',
-      toggle: RowToggle(
-        read: (s) => s.sources.emulation,
-        apply: (s, {required on}) =>
-            s.copyWith(sources: s.sources.copyWith(emulation: on)),
+      RowDef(
+        'Flatpak applications',
+        id: SettingsRowId.flatpakApplications,
+        description: 'Applications and launchers installed via Flatpak',
+        toggle: RowToggle(
+          read: (s) => s.sources.flatpak,
+          apply: (s, {required on}) =>
+              s.copyWith(sources: s.sources.copyWith(flatpak: on)),
+        ),
       ),
-    ),
-    RowDef(
-      'Desktop entries (.desktop)',
-      description: 'Disabled by default · includes Linux system tools',
-      toggle: RowToggle(
-        read: (s) => s.sources.desktop,
-        apply: (s, {required on}) =>
-            s.copyWith(sources: s.sources.copyWith(desktop: on)),
+      RowDef(
+        'Emulation & ROMs',
+        id: SettingsRowId.emulation,
+        description: 'Configured emulators and system folders',
+        toggle: RowToggle(
+          read: (s) => s.sources.emulation,
+          apply: (s, {required on}) =>
+              s.copyWith(sources: s.sources.copyWith(emulation: on)),
+        ),
       ),
-    ),
-    const RowDef('Local game folders', isSectionHeading: true),
-    // Drawn as the card listing them.
-    RowDef(
-      'Game folders',
-      value: (v, s, strings) =>
-          strings.folderCount(s.sources.gameFolders.length),
-      action: SettingsRowAction.manageGameFolders,
-      navigates: true,
-    ),
-    const RowDef(
-      'Add a game folder…',
-      icon: LucideIcons.folderPlus,
-      description:
-          'Automatically scans Linux executables, AppImages and .exe files',
-      action: SettingsRowAction.addGameFolder,
-      navigates: true,
-    ),
-    const RowDef('Launch and synchronisation', isSectionHeading: true),
-    RowDef(
-      'Windows executable runner (.exe)',
-      description: 'Used to launch games from local folders on Bazzite',
-      editor: _runnerEditor,
-      unavailable: _noRunner,
-    ),
-    RowDef(
-      'Close Steam after exiting a game',
-      description: 'Frees RAM as soon as a Steam title closes',
-      toggle: RowToggle(
-        read: (s) => s.sources.closeSteamAfterGame,
-        apply: (s, {required on}) =>
-            s.copyWith(sources: s.sources.copyWith(closeSteamAfterGame: on)),
+      RowDef(
+        'Desktop entries (.desktop)',
+        id: SettingsRowId.desktopEntries,
+        description: 'Disabled by default · includes Linux system tools',
+        toggle: RowToggle(
+          read: (s) => s.sources.desktop,
+          apply: (s, {required on}) =>
+              s.copyWith(sources: s.sources.copyWith(desktop: on)),
+        ),
       ),
-      enabledWhen: (s) => s.sources.steam,
-    ),
-    const RowDef(
-      'Refresh the catalogue',
-      icon: LucideIcons.refreshCw,
-      description: 'Re-indexes Steam, Flatpak, emulation and local folders',
-      action: SettingsRowAction.rescanLibrary,
-      isCommand: true,
-    ),
-    RowDef(
-      'Global game configuration',
-      icon: LucideIcons.gauge,
-      description: 'TDP, frequency, OptiScaler, MAKO and per-game profiles',
-      value: (v, s, strings) => strings.text('By default'),
-      action: SettingsRowAction.openGameConfig,
-      navigates: true,
-    ),
-  ]),
+      const RowDef(
+        'Local game folders',
+        id: SettingsRowId.localGameFolders,
+        isSectionHeading: true,
+      ),
+      // Drawn as the card listing them.
+      RowDef(
+        'Game folders',
+        id: SettingsRowId.gameFolders,
+        value: (v, s, strings) =>
+            strings.folderCount(s.sources.gameFolders.length),
+        action: SettingsRowAction.manageGameFolders,
+        navigates: true,
+      ),
+      const RowDef(
+        'Add a game folder…',
+        icon: LucideIcons.folderPlus,
+        description:
+            'Automatically scans Linux executables, AppImages and .exe files',
+        action: SettingsRowAction.addGameFolder,
+        navigates: true,
+      ),
+      const RowDef('Launch and synchronisation', isSectionHeading: true),
+      RowDef(
+        'Windows executable runner (.exe)',
+        description: 'Used to launch games from local folders on Bazzite',
+        editor: _runnerEditor,
+        unavailable: _noRunner,
+      ),
+      RowDef(
+        'Close Steam after exiting a game',
+        description: 'Frees RAM as soon as a Steam title closes',
+        toggle: RowToggle(
+          read: (s) => s.sources.closeSteamAfterGame,
+          apply: (s, {required on}) =>
+              s.copyWith(sources: s.sources.copyWith(closeSteamAfterGame: on)),
+        ),
+        enabledWhen: (s) => s.sources.steam,
+      ),
+      const RowDef(
+        'Refresh the catalogue',
+        id: SettingsRowId.refreshCatalogue,
+        icon: LucideIcons.refreshCw,
+        description: 'Re-indexes Steam, Flatpak, emulation and local folders',
+        action: SettingsRowAction.rescanLibrary,
+        isCommand: true,
+      ),
+      RowDef(
+        'Global game configuration',
+        icon: LucideIcons.gauge,
+        description: 'TDP, frequency, OptiScaler, MAKO and per-game profiles',
+        value: (v, s, strings) => v.globalProfileSettings == 0
+            ? ''
+            : strings.settingCount(v.globalProfileSettings),
+        action: SettingsRowAction.openGameConfig,
+        navigates: true,
+      ),
+    ],
+  ),
   const CatDef(
+    SettingsCategoryId.applications,
     'Applications',
     LucideIcons.appWindow,
+    subtitle:
+        'Visual list of applications, artwork and individual launch settings',
     [],
     zone: 'Games & apps',
     listsApplications: true,
   ),
 
   // --- Zone: Hardware & power ------------------------------------------------
-  CatDef('Controllers', LucideIcons.layoutGrid, zone: 'Hardware & power', [
-    const RowDef(
-      'Devices',
-      title: 'Detected devices',
-      value: _controllerCount,
-      isSectionHeading: true,
-      divided: false,
-    ),
-    const RowDef(
-      'Connected controllers',
-      title: 'Open the controller manager',
-      description: 'Connected controllers, Bluetooth pairing and batteries',
-      action: SettingsRowAction.openControllers,
-      navigates: true,
-    ),
-    const RowDef('Virtual profile and input', isSectionHeading: true),
-    RowDef(
-      'Virtual controller',
-      title: 'Default virtual controller (InputPlumber)',
-      look: RowLook.segments,
-      editor: _targetGamepadEditor,
-      needs: _controllerProfile,
-      description:
-          'DualSense mode exposes the Legion Go native gyroscope and right touchpad to supported games.',
-    ),
-    RowDef(
-      'Guide button',
-      title: 'Launcher Guide button',
-      icon: LucideIcons.gamepad2,
-      value: (v, s, strings) => v.guideBinding.describe(),
-      action: SettingsRowAction.reassignGuide,
-      needs: _guideLearning,
-      description: 'Short press to open the in-game overlay',
-    ),
-    RowDef(
-      'Touchpad',
-      title: 'Right touchpad active in launcher',
-      action: SettingsRowAction.toggleTouchpad,
-      unavailable: (v) => _sensorReason(v, PadSensor.touchpad),
-      description: 'Moves the cursor in menus and desktop windows',
-    ),
-    RowDef(
-      'Gyroscope',
-      title: 'Gyroscope enabled by default',
-      action: SettingsRowAction.toggleGyroscope,
-      unavailable: (v) => _sensorReason(v, PadSensor.gyroscope),
-      description: 'Synced with the quick menu',
-    ),
-    const RowDef(
-      'Feedback & lighting',
-      icon: LucideIcons.sparkles,
-      value: _ledSummary,
-      isSectionHeading: true,
-    ),
-    RowDef(
-      'Vibration',
-      title: 'Vibration intensity',
-      look: RowLook.segments,
-      editor: _rumbleIntensityEditor,
-      needs: _rumble,
-    ),
-    RowDef(
-      'Joystick LEDs',
-      title: 'Joystick LEDs (RGB rings)',
-      look: RowLook.segments,
-      editor: _ledModeEditor,
-      needs: _leds,
-    ),
-  ]),
-  CatDef('Power & display', LucideIcons.zap, zone: 'Hardware & power', [
-    // Screen, dock and sleep belong to the console session: elsewhere another
-    // session drives the display.
-    const RowDef(
-      'Legion Go display (8.8″) and dock',
-      isSectionHeading: true,
-      divided: false,
-    ),
-    RowDef(
-      'Default resolution',
-      look: RowLook.segments,
-      machineEditor: _resolutionEditor,
-      unavailable: _noResolution,
-      needs: _blanking,
-    ),
-    RowDef(
-      'Native refresh rate',
-      look: RowLook.segments,
-      machine: MachineSetting.refreshRate,
-      machineEditor: RefreshRateEditor((v) => v.machine),
-      unavailable: _refreshRateReason,
-      needs: _blanking,
-    ),
-    RowDef(
-      'HDR',
-      action: SettingsRowAction.toggleHdr,
-      unavailable: (v) => _toggleReason(v.machine.toggles.hdr),
-      needs: _blanking,
-      description: 'Synced with the quick menu',
-    ),
-    RowDef(
-      'Smart dock mode',
-      toggle: RowToggle(
-        read: (s) => s.energy.smartDock,
-        apply: (s, {required on}) =>
-            s.copyWith(energy: s.energy.copyWith(smartDock: on)),
+  CatDef(
+    SettingsCategoryId.controllers,
+    'Controllers',
+    LucideIcons.layoutGrid,
+    subtitle:
+        'TrueStrike controllers, InputPlumber, Guide button, vibration and joystick LED rings',
+    zone: 'Hardware & power',
+    [
+      const RowDef(
+        'Devices',
+        title: 'Detected devices',
+        value: _controllerCount,
+        isSectionHeading: true,
+        divided: false,
       ),
-      needs: _blanking,
-      description:
-          'Turns off the internal display and routes audio to HDMI when an external display is detected',
-    ),
-    RowDef(
-      'Screen off',
-      editor: _screenOffEditor,
-      needs: _blanking,
-      description: 'Idle on the home screen · the console stays awake',
-    ),
-    RowDef(
-      'Auto sleep',
-      title: 'Automatic sleep',
-      editor: _autoSleepEditor,
-      needs: _blankingOnBattery,
-      description: 'On battery after the screen turns off',
-    ),
-    const RowDef('Battery', title: 'Battery and fan', isSectionHeading: true),
-    const RowDef(
-      'Charge limit',
-      title: 'Limit charge to 80 %',
-      action: SettingsRowAction.toggleChargeLimit,
-      needs: _chargeLimit,
-      description:
-          'Preserves battery health while the Legion Go stays plugged in or docked',
-    ),
-    RowDef(
-      'Fan curve',
-      title: 'Fan curve (Z1 Extreme)',
-      look: RowLook.segments,
-      machineEditor: _fanCurveEditor,
-      unavailable: _noFanCurve,
-      needs: _battery,
-    ),
-    RowDef(
-      'Low battery warning',
-      title: 'Low battery warning (console)',
-      editor: _lowBatteryWarningEditor,
-      needs: _battery,
-    ),
-    RowDef(
-      'Controller low battery warning',
-      title: 'Low battery warning (TrueStrike controllers)',
-      editor: _lowControllerBatteryWarningEditor,
-      description: 'Monitors the left and right controllers separately',
-    ),
-    const RowDef(
-      'AC / Battery',
-      title: 'AC / Battery profile',
-      value: acBatterySummary,
-      isSectionHeading: true,
-    ),
-    RowDef(
-      'AC / Battery profile',
-      title: 'Automatic AC / Battery switching',
-      toggle: RowToggle(
-        read: (s) => s.powerProfile.enabled,
-        apply: (s, {required on}) =>
-            s.copyWith(powerProfile: s.powerProfile.copyWith(enabled: on)),
+      const RowDef(
+        'Connected controllers',
+        id: SettingsRowId.connectedControllers,
+        title: 'Open the controller manager',
+        description: 'Connected controllers, Bluetooth pairing and batteries',
+        action: SettingsRowAction.openControllers,
+        navigates: true,
       ),
-      needs: _battery,
-      description:
-          'Adjusts TDP and refresh rate based on power source (per-game profiles take priority)',
-    ),
-    RowDef(
-      'AC TDP',
-      title: 'TDP on AC',
-      look: RowLook.slider,
-      needs: _battery,
-      underSwitch: _powerProfileOn,
-      editor: NumberEditor<Settings>(
-        minimum: PowerProfileSettings.minTdpWatts,
-        maximum: PowerProfileSettings.maxTdpWatts,
-        format: ecoTdpLabel,
-        read: (s) => s.powerProfile.acTdpWatts,
-        apply: (s, watts) => s.copyWith(
-          powerProfile: s.powerProfile.copyWith(acTdpWatts: watts),
+      const RowDef('Virtual profile and input', isSectionHeading: true),
+      RowDef(
+        'Virtual controller',
+        id: SettingsRowId.virtualController,
+        title: 'Default virtual controller (InputPlumber)',
+        look: RowLook.segments,
+        machine: MachineSetting.virtualController,
+        machineEditor: _virtualControllerEditor,
+        needs: _controllerProfile,
+        description:
+            'DualSense mode exposes the Legion Go native gyroscope and right touchpad to supported games.',
+      ),
+      RowDef(
+        'Guide button',
+        title: 'Launcher Guide button',
+        icon: LucideIcons.gamepad2,
+        value: (v, s, strings) => v.guideBinding.describe(),
+        action: SettingsRowAction.reassignGuide,
+        needs: _guideLearning,
+        description: 'Short press to open the in-game overlay',
+      ),
+      RowDef(
+        'Touchpad',
+        title: 'Right touchpad active in launcher',
+        action: SettingsRowAction.toggleTouchpad,
+        unavailable: (v) => _sensorReason(v, PadSensor.touchpad),
+        description: 'Moves the cursor in menus and desktop windows',
+      ),
+      RowDef(
+        'Gyroscope',
+        title: 'Gyroscope enabled by default',
+        action: SettingsRowAction.toggleGyroscope,
+        unavailable: (v) => _sensorReason(v, PadSensor.gyroscope),
+        description: 'Synced with the quick menu',
+      ),
+      const RowDef(
+        'Feedback & lighting',
+        icon: LucideIcons.sparkles,
+        value: _ledSummary,
+        isSectionHeading: true,
+      ),
+      RowDef(
+        'Vibration',
+        title: 'Vibration intensity',
+        look: RowLook.segments,
+        editor: _rumbleIntensityEditor,
+        needs: _rumble,
+      ),
+      RowDef(
+        'Joystick LEDs',
+        title: 'Joystick LEDs (RGB rings)',
+        look: RowLook.segments,
+        editor: _ledModeEditor,
+        needs: _leds,
+      ),
+    ],
+  ),
+  CatDef(
+    SettingsCategoryId.power,
+    'Power & display',
+    LucideIcons.zap,
+    subtitle:
+        '8.8″ 60/144 Hz panel, smart dock, 80 % limit, AC/Battery profile and Auto Eco mode',
+    zone: 'Hardware & power',
+    [
+      // Screen, dock and sleep belong to the console session: elsewhere another
+      // session drives the display.
+      const RowDef(
+        'Legion Go display (8.8″) and dock',
+        isSectionHeading: true,
+        divided: false,
+      ),
+      RowDef(
+        'Native refresh rate',
+        look: RowLook.segments,
+        machine: MachineSetting.refreshRate,
+        machineEditor: RefreshRateEditor((v) => v.machine),
+        unavailable: _refreshRateReason,
+        needs: _blanking,
+      ),
+      RowDef(
+        'HDR',
+        action: SettingsRowAction.toggleHdr,
+        unavailable: (v) => _toggleReason(v.machine.toggles.hdr),
+        needs: _blanking,
+        description: 'Synced with the quick menu',
+      ),
+      RowDef(
+        'Smart dock mode',
+        toggle: RowToggle(
+          read: (s) => s.energy.smartDock,
+          apply: (s, {required on}) =>
+              s.copyWith(energy: s.energy.copyWith(smartDock: on)),
+        ),
+        needs: _blanking,
+        description:
+            'Turns off the internal display and routes audio to HDMI when an external display is detected',
+      ),
+      RowDef(
+        'Screen off',
+        editor: _screenOffEditor,
+        needs: _blanking,
+        description: 'Idle on the home screen · the console stays awake',
+      ),
+      RowDef(
+        'Auto sleep',
+        title: 'Automatic sleep',
+        editor: _autoSleepEditor,
+        needs: _blankingOnBattery,
+        description: 'On battery after the screen turns off',
+      ),
+      const RowDef('Battery', isSectionHeading: true),
+      const RowDef(
+        'Charge limit',
+        title: 'Limit charge to 80 %',
+        action: SettingsRowAction.toggleChargeLimit,
+        needs: _chargeLimit,
+        description:
+            'Preserves battery health while the Legion Go stays plugged in or docked',
+      ),
+      RowDef(
+        'Low battery warning',
+        title: 'Low battery warning (console)',
+        editor: _lowBatteryWarningEditor,
+        needs: _battery,
+      ),
+      RowDef(
+        'Controller low battery warning',
+        title: 'Low battery warning (TrueStrike controllers)',
+        editor: _lowControllerBatteryWarningEditor,
+        description: 'Monitors the left and right controllers separately',
+      ),
+      const RowDef(
+        'AC / Battery',
+        title: 'AC / Battery profile',
+        value: acBatterySummary,
+        isSectionHeading: true,
+      ),
+      RowDef(
+        'AC / Battery profile',
+        title: 'Automatic AC / Battery switching',
+        toggle: RowToggle(
+          read: (s) => s.powerProfile.enabled,
+          apply: (s, {required on}) =>
+              s.copyWith(powerProfile: s.powerProfile.copyWith(enabled: on)),
+        ),
+        needs: _battery,
+        description:
+            'Adjusts TDP and refresh rate based on power source (per-game profiles take priority)',
+      ),
+      RowDef(
+        'AC TDP',
+        title: 'TDP on AC',
+        look: RowLook.slider,
+        needs: _battery,
+        underSwitch: _powerProfileOn,
+        editor: NumberEditor<Settings>(
+          minimum: PowerProfileSettings.minTdpWatts,
+          maximum: PowerProfileSettings.maxTdpWatts,
+          format: ecoTdpLabel,
+          read: (s) => s.powerProfile.acTdpWatts,
+          apply: (s, watts) => s.copyWith(
+            powerProfile: s.powerProfile.copyWith(acTdpWatts: watts),
+          ),
         ),
       ),
-    ),
-    RowDef(
-      'AC refresh rate',
-      title: 'Refresh rate on AC',
-      look: RowLook.segments,
-      needs: _battery,
-      underSwitch: _powerProfileOn,
-      editor: _acRefreshEditor,
-    ),
-    RowDef(
-      'Battery TDP',
-      title: 'TDP on battery',
-      look: RowLook.slider,
-      needs: _battery,
-      underSwitch: _powerProfileOn,
-      editor: NumberEditor<Settings>(
-        minimum: PowerProfileSettings.minTdpWatts,
-        maximum: PowerProfileSettings.maxTdpWatts,
-        format: ecoTdpLabel,
-        read: (s) => s.powerProfile.batteryTdpWatts,
-        apply: (s, watts) => s.copyWith(
-          powerProfile: s.powerProfile.copyWith(batteryTdpWatts: watts),
+      RowDef(
+        'AC refresh rate',
+        title: 'Refresh rate on AC',
+        look: RowLook.segments,
+        needs: _battery,
+        underSwitch: _powerProfileOn,
+        editor: _acRefreshEditor,
+      ),
+      RowDef(
+        'Battery TDP',
+        title: 'TDP on battery',
+        look: RowLook.slider,
+        needs: _battery,
+        underSwitch: _powerProfileOn,
+        editor: NumberEditor<Settings>(
+          minimum: PowerProfileSettings.minTdpWatts,
+          maximum: PowerProfileSettings.maxTdpWatts,
+          format: ecoTdpLabel,
+          read: (s) => s.powerProfile.batteryTdpWatts,
+          apply: (s, watts) => s.copyWith(
+            powerProfile: s.powerProfile.copyWith(batteryTdpWatts: watts),
+          ),
         ),
       ),
-    ),
-    RowDef(
-      'Battery refresh rate',
-      title: 'Refresh rate on battery',
-      look: RowLook.segments,
-      needs: _battery,
-      underSwitch: _powerProfileOn,
-      editor: _batteryRefreshEditor,
-    ),
-    const RowDef(
-      'Eco',
-      title: 'Automatic Eco mode',
-      value: autoEcoSummary,
-      isSectionHeading: true,
-    ),
-    RowDef(
-      'Auto eco mode',
-      title: 'Enable Eco mode below a battery threshold',
-      toggle: RowToggle(
-        read: (s) => s.eco.enabled,
-        apply: (s, {required on}) =>
-            s.copyWith(eco: s.eco.copyWith(enabled: on)),
+      RowDef(
+        'Battery refresh rate',
+        title: 'Refresh rate on battery',
+        look: RowLook.segments,
+        needs: _battery,
+        underSwitch: _powerProfileOn,
+        editor: _batteryRefreshEditor,
       ),
-      needs: _battery,
-      description:
-          'Automatically caps power and frame rate to finish your session',
-    ),
-    RowDef(
-      'Eco threshold',
-      title: 'Trigger threshold',
-      look: RowLook.slider,
-      needs: _battery,
-      underSwitch: _ecoOn,
-      editor: NumberEditor<Settings>(
-        minimum: BatteryEcoSettings.minThresholdPercent,
-        maximum: BatteryEcoSettings.maxThresholdPercent,
-        step: 5,
-        format: _ecoThresholdLabel,
-        read: (s) => s.eco.thresholdPercent,
-        apply: (s, percent) =>
-            s.copyWith(eco: s.eco.copyWith(thresholdPercent: percent)),
+      const RowDef(
+        'Eco',
+        title: 'Automatic Eco mode',
+        value: autoEcoSummary,
+        isSectionHeading: true,
       ),
-    ),
-    RowDef(
-      'Eco TDP',
-      title: 'TDP cap in Eco mode',
-      look: RowLook.slider,
-      needs: _battery,
-      underSwitch: _ecoOn,
-      editor: NumberEditor<Settings>(
-        minimum: BatteryEcoSettings.minTdpWatts,
-        maximum: BatteryEcoSettings.maxTdpWatts,
-        format: ecoTdpLabel,
-        read: (s) => s.eco.tdpWatts,
-        apply: (s, watts) => s.copyWith(eco: s.eco.copyWith(tdpWatts: watts)),
+      RowDef(
+        'Auto eco mode',
+        title: 'Enable Eco mode below a battery threshold',
+        toggle: RowToggle(
+          read: (s) => s.eco.enabled,
+          apply: (s, {required on}) =>
+              s.copyWith(eco: s.eco.copyWith(enabled: on)),
+        ),
+        needs: _battery,
+        description:
+            'Automatically caps power and frame rate to finish your session',
       ),
-    ),
-    RowDef(
-      'Eco FPS limit',
-      title: 'Frame rate limit in Eco mode',
-      needs: _battery,
-      underSwitch: _ecoOn,
-      editor: _ecoFpsEditor,
-    ),
-    const RowDef('Performance', title: '', isSectionHeading: true),
-    const RowDef(
-      'Performance profiles',
-      title: 'Open performance & game profiles',
-      icon: LucideIcons.gauge,
-      action: SettingsRowAction.openGameConfig,
-      navigates: true,
-      description:
-          'Manual TDP settings, GPU clock, OptiScaler, MAKO and per-game profiles',
-    ),
-  ]),
+      RowDef(
+        'Eco threshold',
+        title: 'Trigger threshold',
+        look: RowLook.slider,
+        needs: _battery,
+        underSwitch: _ecoOn,
+        editor: NumberEditor<Settings>(
+          minimum: BatteryEcoSettings.minThresholdPercent,
+          maximum: BatteryEcoSettings.maxThresholdPercent,
+          step: 5,
+          format: _ecoThresholdLabel,
+          read: (s) => s.eco.thresholdPercent,
+          apply: (s, percent) =>
+              s.copyWith(eco: s.eco.copyWith(thresholdPercent: percent)),
+        ),
+      ),
+      RowDef(
+        'Eco TDP',
+        title: 'TDP cap in Eco mode',
+        look: RowLook.slider,
+        needs: _battery,
+        underSwitch: _ecoOn,
+        editor: NumberEditor<Settings>(
+          minimum: BatteryEcoSettings.minTdpWatts,
+          maximum: BatteryEcoSettings.maxTdpWatts,
+          format: ecoTdpLabel,
+          read: (s) => s.eco.tdpWatts,
+          apply: (s, watts) => s.copyWith(eco: s.eco.copyWith(tdpWatts: watts)),
+        ),
+      ),
+      RowDef(
+        'Eco FPS limit',
+        title: 'Frame rate limit in Eco mode',
+        needs: _battery,
+        underSwitch: _ecoOn,
+        editor: _ecoFpsEditor,
+      ),
+      const RowDef('Performance', title: '', isSectionHeading: true),
+      const RowDef(
+        'Performance profiles',
+        title: 'Open performance & game profiles',
+        icon: LucideIcons.gauge,
+        action: SettingsRowAction.openGameConfig,
+        navigates: true,
+        description:
+            'Manual TDP settings, GPU clock, OptiScaler, MAKO and per-game profiles',
+      ),
+    ],
+  ),
 
   // --- Zone: System ----------------------------------------------------------
-  CatDef('Connections', LucideIcons.wifi, [
-    const RowDef('Wireless', isSectionHeading: true),
-    // The machine keeps these, not the configuration.
-    const RowDef(
-      'Wi-Fi',
-      value: _unavailable,
-      action: SettingsRowAction.toggleWifi,
-      unavailable: _noWifiRadio,
-    ),
-    const RowDef(
-      'Bluetooth',
-      value: _unavailable,
-      action: SettingsRowAction.toggleBluetooth,
-      unavailable: _noBluetoothRadio,
-    ),
-    const RowDef(
-      'Airplane mode',
-      action: SettingsRowAction.toggleAirplane,
-      unavailable: _noRadio,
-    ),
-    const RowDef('Networks nearby', isSectionHeading: true, divided: false),
-    const RowDef(
-      'Refresh',
-      action: SettingsRowAction.scanWifi,
-      isCommand: true,
-      unavailable: _noWifiScan,
-    ),
-    // Places taken by what is in range: see [HubSlot].
-    const RowDef('Network in use', slot: HubSlot(HubList.networkInUse)),
-    for (var i = 0; i < HubSlot.nearbyNetworks; i++)
-      RowDef('Nearby network $i', slot: HubSlot(HubList.nearbyNetworks, i)),
-    const RowDef('WireGuard VPN', isSectionHeading: true),
-    const RowDef(
-      'WireGuard',
-      machine: MachineSetting.tunnel,
-      machineEditor: TunnelEditor<SettingsView>(_tunnelsOf),
-      unavailable: _noTunnel,
-    ),
-    const RowDef(
-      'Import a .conf',
-      icon: LucideIcons.upload,
-      description: 'From local storage',
-      action: SettingsRowAction.importTunnel,
-      navigates: true,
-      unavailable: _noWireGuard,
-    ),
-    const RowDef(
-      'Import from phone',
-      icon: LucideIcons.qrCode,
-      description: 'Local transfer via QR code',
-      action: SettingsRowAction.importTunnelFromPhone,
-      navigates: true,
-      unavailable: _noWireGuard,
-    ),
-    const RowDef('Bluetooth peripherals', isSectionHeading: true),
-    for (var i = 0; i < HubSlot.bluetoothDevices; i++)
-      RowDef('Bluetooth device $i', slot: HubSlot(HubList.bluetoothDevices, i)),
-    // The whole lists: every network, pairing, forgetting.
-    const RowDef('Full lists', isSectionHeading: true),
-    const RowDef(
-      'Wi-Fi networks',
-      icon: LucideIcons.wifi,
-      description: 'Every network in range, saved or not',
-      value: wifiSummary,
-      action: SettingsRowAction.openWifiNetworks,
-      navigates: true,
-    ),
-    const RowDef(
-      'Bluetooth devices',
-      icon: LucideIcons.bluetooth,
-      description: 'Search, pair and forget a device',
-      value: bluetoothSummary,
-      action: SettingsRowAction.openBluetoothDevices,
-      navigates: true,
-    ),
-    const RowDef(
-      'WireGuard tunnels',
-      icon: LucideIcons.keyRound,
-      description: 'Add or remove a tunnel',
-      value: wireGuardSummary,
-      action: SettingsRowAction.openWireGuard,
-      navigates: true,
-    ),
-  ]),
-  CatDef('System', LucideIcons.cpu, label: 'System & device', [
-    const RowDef('General and updates', isSectionHeading: true),
-    RowDef(
-      'Language',
-      title: 'Interface language',
-      editor: _languageEditor,
-      look: RowLook.segments,
-    ),
-    RowDef(
-      'Update channel',
-      editor: _updateChannelEditor,
-      look: RowLook.segments,
-    ),
-    // Drawn with the machine details, not as a row of its own.
-    RowDef(
-      'Version',
-      value: (v, s, strings) => kAppVersion,
-      needs: (machine) => false,
-    ),
-    const RowDef(
-      'Software update',
-      title: 'Search for updates',
-      icon: LucideIcons.refreshCw,
-      value: appUpdateSummary,
-      action: SettingsRowAction.checkOrInstallUpdate,
-      isCommand: true,
-      description: 'GitHub Releases · Thomas-Sohier/launcher',
-    ),
-    const RowDef('Machine details', isSectionHeading: true),
-    RowDef(
-      'System information',
-      value: systemInfoSummary,
-      navigates: true,
-      browsableSubPage: true,
-      subRows: [
+  CatDef(
+    SettingsCategoryId.connections,
+    'Connections',
+    LucideIcons.wifi,
+    subtitle:
+        'Wi-Fi networks, band selection, access point pinning (BSSID), WireGuard and Bluetooth',
+    [
+      const RowDef(
+        'Wireless',
+        id: SettingsRowId.wireless,
+        isSectionHeading: true,
+      ),
+      // The machine keeps these, not the configuration.
+      const RowDef(
+        'Wi-Fi',
+        id: SettingsRowId.wifi,
+        value: _unavailable,
+        action: SettingsRowAction.toggleWifi,
+        unavailable: _noWifiRadio,
+      ),
+      const RowDef(
+        'Bluetooth',
+        id: SettingsRowId.bluetooth,
+        value: _unavailable,
+        action: SettingsRowAction.toggleBluetooth,
+        unavailable: _noBluetoothRadio,
+      ),
+      const RowDef(
+        'Airplane mode',
+        id: SettingsRowId.airplane,
+        action: SettingsRowAction.toggleAirplane,
+        unavailable: _noRadio,
+      ),
+      const RowDef(
+        'Networks nearby',
+        id: SettingsRowId.networksNearby,
+        isSectionHeading: true,
+        divided: false,
+      ),
+      const RowDef(
+        'Refresh',
+        id: SettingsRowId.refreshNetworks,
+        action: SettingsRowAction.scanWifi,
+        isCommand: true,
+        unavailable: _noWifiScan,
+      ),
+      // Places taken by what is in range: see [HubSlot].
+      const RowDef('Network in use', slot: HubSlot(HubList.networkInUse)),
+      for (var i = 0; i < HubSlot.nearbyNetworks; i++)
+        RowDef('Nearby network $i', slot: HubSlot(HubList.nearbyNetworks, i)),
+      const RowDef(
+        'WireGuard VPN',
+        id: SettingsRowId.wireGuardVpn,
+        isSectionHeading: true,
+      ),
+      const RowDef(
+        'WireGuard',
+        id: SettingsRowId.wireGuard,
+        machine: MachineSetting.tunnel,
+        machineEditor: TunnelEditor<SettingsView>(_tunnelsOf),
+        unavailable: _noTunnel,
+      ),
+      const RowDef(
+        'Import a .conf',
+        id: SettingsRowId.importTunnel,
+        icon: LucideIcons.upload,
+        description: 'From local storage',
+        action: SettingsRowAction.importTunnel,
+        navigates: true,
+        unavailable: _noWireGuard,
+      ),
+      const RowDef(
+        'Import from phone',
+        id: SettingsRowId.importTunnelFromPhone,
+        icon: LucideIcons.qrCode,
+        description: 'Local transfer via QR code',
+        action: SettingsRowAction.importTunnelFromPhone,
+        navigates: true,
+        unavailable: _noWireGuard,
+      ),
+      const RowDef(
+        'Bluetooth peripherals',
+        id: SettingsRowId.bluetoothPeripherals,
+        isSectionHeading: true,
+      ),
+      for (var i = 0; i < HubSlot.bluetoothDevices; i++)
         RowDef(
-          'Machine',
-          value: (v, s, strings) => _orUnknown(v.system.machine, strings),
+          'Bluetooth device $i',
+          slot: HubSlot(HubList.bluetoothDevices, i),
         ),
-        RowDef(
-          'Operating system',
-          value: (v, s, strings) =>
-              _orUnknown(v.system.operatingSystem, strings),
-        ),
-        RowDef(
-          'Kernel',
-          value: (v, s, strings) => _orUnknown(v.system.kernel, strings),
-        ),
-        RowDef(
-          'Display',
-          value: (v, s, strings) => switch (v.screenSize) {
-            final size? => [
-              strings.resolution(size),
-              if (v.machine.refreshRate case final hz? when hz > 0) '$hz Hz',
-            ].join(' · '),
-            null => strings.text('Unknown'),
-          },
-        ),
-        RowDef(
-          'Disk',
-          value: (v, s, strings) =>
-              switch ((v.system.diskFreeBytes, v.system.diskTotalBytes)) {
-                (final free?, final total?) => strings.diskFree(free, total),
-                _ => strings.text('Unknown'),
-              },
-        ),
-        const RowDef('External storage', value: externalStorageSummary),
-        RowDef(
-          'IP address',
-          value: (v, s, strings) => _orUnknown(v.address, strings),
-        ),
-        RowDef(
-          'Uptime',
-          value: (v, s, strings) => switch (v.system.uptime) {
-            final up? => strings.uptime(up),
-            null => strings.text('Unknown'),
-          },
-        ),
-        RowDef('Launcher version', value: (v, s, strings) => kAppVersion),
-      ],
-    ),
-    const RowDef('Services', isSectionHeading: true),
-    const RowDef(
-      'System health',
-      action: SettingsRowAction.openSystemHealth,
-      navigates: true,
-    ),
-    const RowDef('Diagnostics & rescue', isSectionHeading: true),
-    const RowDef(
-      'Restart the Wi-Fi',
-      title: 'Restart Wi-Fi driver',
-      icon: LucideIcons.wifi,
-      action: SettingsRowAction.restartWifi,
-      isCommand: true,
-      description: 'Reloads the Wi-Fi card if no network responds',
-    ),
-    const RowDef(
-      'Reset controller',
-      title: 'Reset controller (InputPlumber)',
-      icon: LucideIcons.gamepad2,
-      action: SettingsRowAction.resetController,
-      isCommand: true,
-      description: 'Reconnects virtual controllers and restores profiles',
-    ),
-    const RowDef(
-      'Force stop Steam',
-      icon: LucideIcons.shieldAlert,
-      action: SettingsRowAction.forceStopSteam,
-      isCommand: true,
-      description: 'Terminates a stuck Steam client in the background',
-    ),
-    const RowDef(
-      'Export config backup',
-      title: 'Export configuration backup',
-      icon: LucideIcons.hardDriveDownload,
-      action: SettingsRowAction.exportConfigBackup,
-      isCommand: true,
-      description:
-          'Copies settings, per-game profiles and history to the backup folder of the launcher',
-    ),
-    const RowDef(
-      'Logs',
-      title: 'View system logs',
-      icon: LucideIcons.download,
-      action: SettingsRowAction.openLogs,
-      navigates: true,
-      description: 'Shows the latest events of the launcher',
-    ),
-    const RowDef('Reset', title: '', isSectionHeading: true),
-    const RowDef(
-      'Reset launcher settings',
-      icon: LucideIcons.rotateCcw,
-      action: SettingsRowAction.resetInterface,
-      isCommand: true,
-      description: 'Interface, home and sounds go back to their defaults',
-    ),
-  ]),
+      // The whole lists: every network, pairing, forgetting.
+      const RowDef(
+        'Full lists',
+        id: SettingsRowId.fullLists,
+        isSectionHeading: true,
+      ),
+      const RowDef(
+        'Wi-Fi networks',
+        id: SettingsRowId.wifiNetworks,
+        icon: LucideIcons.wifi,
+        description: 'Every network in range, saved or not',
+        value: wifiSummary,
+        action: SettingsRowAction.openWifiNetworks,
+        navigates: true,
+      ),
+      const RowDef(
+        'Bluetooth devices',
+        id: SettingsRowId.bluetoothDevices,
+        icon: LucideIcons.bluetooth,
+        description: 'Search, pair and forget a device',
+        value: bluetoothSummary,
+        action: SettingsRowAction.openBluetoothDevices,
+        navigates: true,
+      ),
+      const RowDef(
+        'WireGuard tunnels',
+        id: SettingsRowId.wireGuardTunnels,
+        icon: LucideIcons.keyRound,
+        description: 'Add or remove a tunnel',
+        value: wireGuardSummary,
+        action: SettingsRowAction.openWireGuard,
+        navigates: true,
+      ),
+    ],
+  ),
+  CatDef(
+    SettingsCategoryId.system,
+    'System',
+    LucideIcons.cpu,
+    subtitle:
+        'Language, updates, service health, hardware info and Bazzite troubleshooting',
+    label: 'System & device',
+    [
+      const RowDef('General and updates', isSectionHeading: true),
+      RowDef(
+        'Language',
+        title: 'Interface language',
+        editor: _languageEditor,
+        look: RowLook.segments,
+      ),
+      RowDef(
+        'Update channel',
+        editor: _updateChannelEditor,
+        look: RowLook.segments,
+      ),
+      const RowDef(
+        'Software update',
+        id: SettingsRowId.softwareUpdate,
+        title: 'Search for updates',
+        icon: LucideIcons.refreshCw,
+        value: appUpdateSummary,
+        action: SettingsRowAction.checkOrInstallUpdate,
+        isCommand: true,
+        description: 'GitHub Releases · Thomas-Sohier/launcher',
+      ),
+      const RowDef('Machine details', isSectionHeading: true),
+      RowDef(
+        'System information',
+        id: SettingsRowId.systemInformation,
+        value: systemInfoSummary,
+        navigates: true,
+        browsableSubPage: true,
+        subRows: [
+          RowDef(
+            'Machine',
+            figure: false,
+            value: (v, s, strings) => _orUnknown(v.system.machine, strings),
+          ),
+          RowDef(
+            'Operating system',
+            figure: false,
+            value: (v, s, strings) =>
+                _orUnknown(v.system.operatingSystem, strings),
+          ),
+          RowDef(
+            'Kernel',
+            value: (v, s, strings) => _orUnknown(v.system.kernel, strings),
+          ),
+          RowDef(
+            'Display',
+            value: (v, s, strings) => switch (v.screenSize) {
+              final size? => [
+                strings.resolution(size),
+                if (v.machine.refreshRate case final hz? when hz > 0) '$hz Hz',
+              ].join(' · '),
+              null => strings.text('Unknown'),
+            },
+          ),
+          RowDef(
+            'Disk',
+            value: (v, s, strings) =>
+                switch ((v.system.diskFreeBytes, v.system.diskTotalBytes)) {
+                  (final free?, final total?) => strings.diskFree(free, total),
+                  _ => strings.text('Unknown'),
+                },
+          ),
+          const RowDef('External storage', value: externalStorageSummary),
+          RowDef(
+            'IP address',
+            value: (v, s, strings) => _orUnknown(v.address, strings),
+          ),
+          RowDef(
+            'Uptime',
+            value: (v, s, strings) => switch (v.system.uptime) {
+              final up? => strings.uptime(up),
+              null => strings.text('Unknown'),
+            },
+          ),
+          RowDef('Launcher version', value: (v, s, strings) => kAppVersion),
+        ],
+      ),
+      const RowDef('Services', isSectionHeading: true),
+      const RowDef(
+        'System health',
+        id: SettingsRowId.systemHealth,
+        action: SettingsRowAction.openSystemHealth,
+        navigates: true,
+      ),
+      const RowDef('Diagnostics & rescue', isSectionHeading: true),
+      const RowDef(
+        'Restart the Wi-Fi',
+        title: 'Restart Wi-Fi driver',
+        icon: LucideIcons.wifi,
+        action: SettingsRowAction.restartWifi,
+        isCommand: true,
+        description: 'Reloads the Wi-Fi card if no network responds',
+      ),
+      const RowDef(
+        'Reset controller',
+        title: 'Reset controller (InputPlumber)',
+        icon: LucideIcons.gamepad2,
+        action: SettingsRowAction.resetController,
+        isCommand: true,
+        description: 'Reconnects virtual controllers and restores profiles',
+      ),
+      const RowDef(
+        'Force stop Steam',
+        icon: LucideIcons.shieldAlert,
+        action: SettingsRowAction.forceStopSteam,
+        isCommand: true,
+        description: 'Terminates a stuck Steam client in the background',
+      ),
+      const RowDef(
+        'Export config backup',
+        title: 'Export configuration backup',
+        icon: LucideIcons.hardDriveDownload,
+        action: SettingsRowAction.exportConfigBackup,
+        isCommand: true,
+        description:
+            'Copies settings, per-game profiles and history to the backup folder of the launcher',
+      ),
+      const RowDef(
+        'Logs',
+        title: 'View system logs',
+        icon: LucideIcons.download,
+        action: SettingsRowAction.openLogs,
+        navigates: true,
+        description: 'Shows the latest events of the launcher',
+      ),
+      const RowDef('Reset', title: '', isSectionHeading: true),
+      const RowDef(
+        'Reset launcher settings',
+        id: SettingsRowId.resetSettings,
+        icon: LucideIcons.rotateCcw,
+        action: SettingsRowAction.resetInterface,
+        isCommand: true,
+        description: 'Interface, home and sounds go back to their defaults',
+      ),
+    ],
+  ),
 ];
 
 /// A machine detail the backend could not read still has a row: an empty value

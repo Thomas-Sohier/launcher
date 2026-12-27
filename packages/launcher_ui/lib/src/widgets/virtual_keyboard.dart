@@ -390,7 +390,7 @@ class _FieldState extends State<_Field> {
                   if (model.isEmpty)
                     if (widget.placeholder case final placeholder?)
                       Positioned.fill(
-                        left: keyboard.caretWidth * 3,
+                        left: keyboard.caretTrail,
                         child: Align(
                           alignment: Alignment.centerLeft,
                           child: Text(

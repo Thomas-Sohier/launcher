@@ -2,14 +2,12 @@
 // when the panel would not fit the screen (large interface on a small one).
 
 import 'package:flutter/widgets.dart';
-import 'package:launcher_ui/src/theme/launcher_colors.dart';
 
 @immutable
 class KeyboardStyle {
-  const KeyboardStyle(this.unit, this.colors);
+  const KeyboardStyle(this.unit);
 
   final double unit;
-  final LauncherColors colors;
 
   static const double _padTop = 22;
   static const double _headerHeight = 46;
@@ -22,22 +20,25 @@ class KeyboardStyle {
   static const double _footerHeight = 46;
   static const double _padBottom = 14;
 
-  /// Height of the panel at unit 1, for [rows] rows of keys.
-  static double _designHeight(int rows) =>
+  /// Rows of keys of the tallest layout.
+  static const int _rows = 6;
+
+  /// Height of the panel at unit 1.
+  static const double _designHeight =
       _padTop +
       _headerHeight +
       _headerGap +
       _fieldHeight +
       _fieldGap +
-      rows * (_keyHeight + _keyGap) +
+      _rows * (_keyHeight + _keyGap) +
       _footerGap +
       _footerHeight +
       _padBottom;
 
   /// [modalUnit], or less so that the panel and a sliver of the screen above
   /// it fit [height].
-  static double unitFor(double modalUnit, double height, {int rows = 6}) {
-    final fit = height / (_designHeight(rows) + 8);
+  static double unitFor(double modalUnit, double height) {
+    final fit = height / (_designHeight + 8);
     return fit < modalUnit ? fit : modalUnit;
   }
 
@@ -54,6 +55,7 @@ class KeyboardStyle {
   double get fieldGap => _fieldGap * unit;
   EdgeInsets get fieldPadding => EdgeInsets.symmetric(horizontal: 24 * unit);
   double get caretWidth => (3 * unit).clamp(2.0, 6.0);
+  double get caretTrail => caretWidth * 3;
   double get caretHeight => 40 * unit;
 
   /// Room kept between the caret and the edges of the field when it scrolls.

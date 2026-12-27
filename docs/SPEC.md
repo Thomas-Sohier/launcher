@@ -92,7 +92,7 @@ Le rendu est une **inspiration fonctionnelle et visuelle de type réplica**, san
 
 **Barre de statut (haut)**
 - Gauche : avatar rond (initiale sur une couleur dérivée du nom, couleur prédéfinie ou image du joueur, `avatar`) + date courte optionnelle (« jeu. 22 oct. ») + titre optionnel (dossier ouvert).
-- Droite : cluster d'état — batterie des manettes sans fil, horloge (`HH:MM` ou 12 h), réseau (Ethernet, Wi-Fi en crans, hors ligne). **Batterie machine masquée** (home server sur HDMI, pas de batterie). Chaque item activable/masquable en config et dans *Paramètres › Apparence › Barre d'état*.
+- Droite : cluster d'état — batterie des manettes sans fil, horloge (`HH:MM` ou 12 h), réseau (Ethernet, Wi-Fi en crans, hors ligne). **Batterie machine masquée** (home server sur HDMI, pas de batterie). Chaque item activable/masquable en config et dans *Paramètres › Accueil*.
 
 **Rangée de vignettes (centre) — cœur de l'écran**
 - Une **rangée horizontale** de tuiles à ratio configurable, coins arrondis, défilement latéral.
@@ -126,9 +126,9 @@ Le rendu est une **inspiration fonctionnelle et visuelle de type réplica**, san
 - Rangée de **boutons ronds** centrée (sections / actions rapides) : ex. Toutes les apps, Catégories, Média, Galerie, Manettes, Paramètres, Power. Composition configurable.
 - État focalisé visible (halo / agrandissement).
 
-**Paramètres** — catégories *Profil*, *Bibliothèque*, *Applications*,
-*Graphismes*, *Affichage*, *Accueil*, *Audio*, *Manettes*, *Connexions* et
-*À propos*.
+**Paramètres** — catégories *Profil*, *Apparence*, *Accueil*, *Audio*,
+*Perfs & profils jeux*, *Bibliothèque*, *Applications*, *Manettes*, *Énergie et
+écran*, *Connexions* et *Système & appareil*.
 - Un réglage à plusieurs valeurs s'édite partout de la même façon : **A** entre
   sur la ligne, **←/→** changent la valeur, **A** enregistre, **B** annule. Un
   oui/non bascule directement sur **A**.
@@ -188,7 +188,7 @@ IP, lus par `SystemInfoPort` (ce qu'un backend ne sait pas lire s'affiche
 - Fond **noir pur** (#000, OLED-friendly, esprit Switch sombre).
 - Couleur d'accent configurable (cyan par défaut) pour sélection/focus.
 - Coins arrondis, ombres discrètes, espacements généreux, chrome minimal.
-- Animations fluides : scale de sélection, easing du défilement, crossfade de l'art. Désactivables (*Paramètres › Affichage › Animations*, `animations`).
+- Animations fluides : scale de sélection, easing du défilement, crossfade de l'art. Désactivables (*Paramètres › Apparence › Animations de l'interface*, `animations`).
 - **Écran de lancement** plein écran : jaquette nette au centre sur sa copie floutée, titre, progression, profil du jeu, rappels B/Y.
 - Dock en icônes ligne monochrome (remplies au focus).
 
@@ -503,7 +503,7 @@ de session rallume les écrans, et le launcher les remet dans l'état voulu à s
 démarrage (sur dock, dalle interne éteinte).
 
 ### Limite de charge de la batterie
-Interrupteur de *Paramètres › Affichage*, masqué si la machine ne sait pas
+Interrupteur de *Paramètres › Énergie et écran*, masqué si la machine ne sait pas
 limiter la charge. Le niveau n'est pas réglable. L'état vient de la machine, relu
 à l'ouverture des Paramètres ; il n'est pas enregistré dans la configuration.
 Contrat `ChargeLimitPort` : écriture par UPower (`EnableChargeThreshold`),
@@ -543,13 +543,13 @@ all_software_sort = "recent"         # recent | title | source (L/R dans la gril
 home_order = "recent"                # recent | config (Paramètres › Accueil)
 home_row_limit = 12                  # 6 à 100 tuiles avant « Tous les logiciels »
 grid_columns = 5                     # 3 à 10 colonnes dans un dossier ouvert / « Tous les logiciels »
-ui_scale = 1.0                       # 0.75 à 1.5 (Paramètres › Affichage)
-animations = true                    # micro-animations (Paramètres › Affichage)
-quick_pins = ["mako_output"]         # options ajoutées au menu rapide (Paramètres › Graphismes)
+ui_scale = 1.0                       # 0.75 à 1.5 (Paramètres › Apparence)
+animations = true                    # micro-animations (Paramètres › Apparence)
+quick_pins = ["mako_output"]         # options ajoutées au menu rapide (Perfs & profils jeux › Graphismes)
 user_name = "Kiosk"
 avatar = "#E6553F"                   # couleur ou chemin d'image (Paramètres › Profil)
 
-[settings.enhancements]              # Paramètres › Graphismes
+[settings.enhancements]              # Paramètres › Perfs & profils jeux › Graphismes
 fsr4 = "off"
 mako = "off"
 mako_steam = "off"                   # jeux Steam, par leurs options de lancement

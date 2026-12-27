@@ -237,7 +237,7 @@ class _Header extends ConsumerWidget {
               Text(summary, style: style.text.quickReading),
           ],
         ),
-        SizedBox(height: surfaces.consoleSmallGap / 2),
+        SizedBox(height: surfaces.consoleHairGap),
         Row(
           children: [
             Expanded(

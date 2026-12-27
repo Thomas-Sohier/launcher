@@ -26,6 +26,7 @@ import 'package:switch_launcher/src/features/game_config/models/game_config_touc
 import 'package:switch_launcher/src/features/game_config/presentation/game_config_rows.dart';
 import 'package:switch_launcher/src/features/game_config/presentation/game_config_view.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/machine_readings.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
@@ -204,7 +205,9 @@ void main() {
     // Settles the profile of the home before the test acts.
     container.read(shellControllerProvider);
     await pumpEventQueue();
-    await container.read(gameConfigMachineReadProvider.notifier).refresh();
+    await container
+        .read(machineReadingsProvider.notifier)
+        .read(gameConfigReadings);
     quick.log.clear();
     return container;
   }
@@ -385,24 +388,6 @@ void main() {
       expect(rowOf(c, field(PerfField.smtEnabled)).disabledReason, isNotNull);
       expect(rowOf(c, field(PerfField.vrs)).disabledReason, isNotNull);
       expect(rowOf(c, field(PerfField.cpuBoost)).disabledReason, isNull);
-    });
-
-    test('vibrance and dead zone do nothing and count for nothing', () async {
-      final c = await start();
-      c.read(shellControllerProvider.notifier).openGameConfig(game: prey);
-      for (final setting in GameConfigUnavailable.values) {
-        final row = rowOf(
-          c,
-          (item) =>
-              item is GameConfigUnavailableItem && item.setting == setting,
-        );
-        expect(row.disabledReason, isNotNull);
-        keys(c)(NavKey.a);
-        keys(c)(NavKey.right);
-      }
-      await pumpEventQueue();
-      expect(c.read(gameConfigOverridesProvider(prey.id)), isEmpty);
-      expect(c.read(gameConfigValuesProvider).hasOverrides, isFalse);
     });
 
     test('HDR belongs to the machine: dimmed for a game', () async {

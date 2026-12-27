@@ -140,6 +140,7 @@ import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
+import 'support/game_config_items.dart';
 import 'support/game_config_preview.dart';
 import 'support/wireguard_samples.dart';
 
@@ -620,8 +621,7 @@ void main() {
               .at(screenUnit(Size(w, h), uiScale))
               .settings;
           for (final width in {
-            settingsStyle.thumbnailSize.round(),
-            settingsStyle.headerCoverSize.round(),
+            settingsStyle.coverSmallSize.round(),
             settingsStyle.coverLargeSize.round(),
             metrics.tileSize.round(),
             metrics.gridTileWidth.round(),
@@ -1995,7 +1995,7 @@ void main() {
     t.view.physicalSize = const Size(1280, 720);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    for (final item in buildGameConfigItems(includeResetAll: false)) {
+    for (final item in allGameConfigItems(includeResetAll: false)) {
       const gaps = {
         'fsr4': EnhancementStatus.notInstalled,
         'mako': EnhancementStatus.notInstalled,
@@ -2013,7 +2013,6 @@ void main() {
         ),
         GameConfigGpuManualItem() => gameConfigItemHelp(item, const {}),
         GameConfigHdrItem() ||
-        GameConfigUnavailableItem() ||
         GameConfigOverrideItem() ||
         GameConfigControllerTargetItem() ||
         GameConfigGyroModeItem() ||
@@ -2373,23 +2372,6 @@ void main() {
           machine: 'Lenovo Legion Go',
           operatingSystem: 'Bazzite Deck',
         ),
-        activityStats: _activity,
-        change: _mockupProfile,
-      ),
-    ),
-  );
-  testWidgets(
-    'Settings profile, greyed login 1280x720',
-    (t) => capture(
-      t,
-      'settings_profile_unavailable_1280x720',
-      1280,
-      720,
-      settings(
-        categoryIndex: catIndex('Profile'),
-        rowIndex: rowIndexOf('Profile', 'Automatic login at startup'),
-        onContent: true,
-        language: 'fr',
         activityStats: _activity,
         change: _mockupProfile,
       ),
@@ -4064,6 +4046,7 @@ const _mockBluetooth = BluetoothReady(
       address: 'AA:BB:CC:DD:EE:03',
       name: 'Sony WH-1000XM5',
       paired: true,
+      isAudio: true,
     ),
     BluetoothDevice(
       address: 'AA:BB:CC:DD:EE:04',
@@ -4079,6 +4062,7 @@ const _bluetooth = BluetoothReady(
       address: 'AA:BB:CC:DD:EE:01',
       name: 'WH-1000XM5',
       paired: true,
+      isAudio: true,
       connected: true,
       batteryPercent: 80,
     ),
@@ -4132,7 +4116,7 @@ class _QuickMenuHost extends StatelessWidget {
         themeProvider.overrideWithValue(LauncherTheme(accent: accent)),
         stringsProvider.overrideWithValue(const AppStrings('fr')),
         quickMenuStateProvider.overrideWithValue(menu),
-        quickValuesReadProvider.overrideWith(_MockupValuesRead.new),
+        quickValuesReadProvider.overrideWithValue(true),
         systemTogglesProvider.overrideWith(_MockupToggles.new),
         audioRoutesProvider.overrideWith(_MockupRoutes.new),
         quickPinsProvider.overrideWithValue(ValueList(pins)),
@@ -4174,7 +4158,7 @@ class _MockupQuickMenuHost extends StatelessWidget {
       themeProvider.overrideWithValue(LauncherTheme(accent: accent)),
       stringsProvider.overrideWithValue(const AppStrings('fr')),
       quickMenuStateProvider.overrideWithValue(menu),
-      quickValuesReadProvider.overrideWith(_MockupValuesRead.new),
+      quickValuesReadProvider.overrideWithValue(true),
       quickPinsProvider.overrideWithValue(ValueList(const [])),
       quickPinObstacleProvider.overrideWith((ref, option) => null),
       missingEnhancementsProvider.overrideWith(() => _FixedMissing(const {})),
@@ -4206,11 +4190,6 @@ class _MockupQuickMenuHost extends StatelessWidget {
     ],
     child: const LauncherScopeHost(child: QuickMenu()),
   );
-}
-
-class _MockupValuesRead extends QuickValuesRead {
-  @override
-  bool build() => true;
 }
 
 class _MockupQuickSettings extends QuickSettingsNotifier {

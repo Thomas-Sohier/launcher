@@ -6,6 +6,7 @@ import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/diagnostics/application/log_viewer_provider.dart';
 import 'package:switch_launcher/src/features/diagnostics/models/log_entry.dart';
+import 'package:switch_launcher/src/features/settings/presentation/grouped_list.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
@@ -96,11 +97,12 @@ class _LogViewerPageState extends ConsumerState<LogViewerPage> {
       children: [
         Padding(
           padding: metrics.listHeadingPadding,
-          child: PageBreadcrumb(
+          child: SettingsBreadcrumb(
             parent: widget.parentTitle ?? strings.text('System'),
-            current: strings.text('Logs'),
+            title: strings.text('Logs'),
           ),
         ),
+        SizedBox(height: style.surfaces.consoleSectionGap),
         Padding(
           padding: EdgeInsets.symmetric(
             horizontal: metrics.contentHorizontalPadding,
@@ -154,16 +156,14 @@ class _LogViewerPageState extends ConsumerState<LogViewerPage> {
                 itemCount: filtered.length,
                 itemBuilder: (context, index) {
                   final key = _itemKeys.putIfAbsent(index, GlobalKey.new);
-                  return _LogEntryRow(
+                  return Touchable(
                     key: key,
-                    entry: filtered[index],
-                    selected: index == state.selectedIndex,
-                    showRule: index < filtered.length - 1,
-                    onTap: widget.fixedState == null
-                        ? () => ref
-                              .read(logViewerProvider.notifier)
-                              .selectIndex(index)
-                        : null,
+                    target: TouchItem(TouchArea.settingsRow, index),
+                    child: _LogEntryRow(
+                      entry: filtered[index],
+                      selected: index == state.selectedIndex,
+                      showRule: index < filtered.length - 1,
+                    ),
                   );
                 },
               ),
@@ -230,17 +230,14 @@ class _FilterBar extends StatelessWidget {
 
 class _LogEntryRow extends StatelessWidget {
   const _LogEntryRow({
-    super.key,
     required this.entry,
     required this.selected,
     required this.showRule,
-    this.onTap,
   });
 
   final LogEntry entry;
   final bool selected;
   final bool showRule;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -255,74 +252,70 @@ class _LogEntryRow extends StatelessWidget {
     };
     final detail = entry.detail;
 
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        decoration: showRule ? style.surfaces.rowRule : null,
-        padding: metrics.rowMargin,
-        child: FocusFrame(
-          active: selected,
-          radius: style.radii.row,
-          child: AnimatedContainer(
-            duration: context.motion.fast,
-            padding: metrics.rowPadding,
-            decoration: style.surfaces.listRow(focused: selected),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(entry.timeLabel, style: style.text.captionMono),
-                    SizedBox(width: metrics.rowActionGap),
-                    Text(
-                      levelLabel,
-                      style: style.text.chipLabel.copyWith(color: levelColor),
-                    ),
-                    SizedBox(width: metrics.rowActionGap),
-                    Flexible(
-                      child: Text(
-                        '[${entry.domain}]',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: style.text.captionMono.copyWith(
-                          color: colors.onSurface,
-                        ),
+    return Container(
+      decoration: showRule ? style.surfaces.rowRule : null,
+      padding: metrics.rowMargin,
+      child: FocusFrame(
+        active: selected,
+        radius: style.radii.row,
+        child: AnimatedContainer(
+          duration: context.motion.fast,
+          padding: metrics.rowPadding,
+          decoration: style.surfaces.listRow(focused: selected),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(entry.timeLabel, style: style.text.captionMono),
+                  SizedBox(width: metrics.rowActionGap),
+                  Text(
+                    levelLabel,
+                    style: style.text.chipLabel.copyWith(color: levelColor),
+                  ),
+                  SizedBox(width: metrics.rowActionGap),
+                  Flexible(
+                    child: Text(
+                      '[${entry.domain}]',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style.text.captionMono.copyWith(
+                        color: colors.onSurface,
                       ),
                     ),
-                  ],
-                ),
-                SizedBox(height: metrics.rowBottomMargin),
-                Text(
-                  entry.message,
-                  maxLines: selected ? 6 : 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: style.text.body,
-                ),
-                if (detail != null && selected) ...[
-                  SizedBox(height: metrics.rowBottomMargin),
-                  Container(
-                    width: double.infinity,
-                    padding: metrics.rowPadding,
-                    decoration: style.surfaces.perfCard,
-                    child: Text(
-                      detail,
-                      maxLines: 12,
-                      overflow: TextOverflow.ellipsis,
-                      style: style.text.captionMono,
-                    ),
                   ),
-                ] else if (detail != null) ...[
-                  SizedBox(height: metrics.rowBottomMargin),
-                  Text(
-                    detail.split('\n').first,
-                    maxLines: 1,
+                ],
+              ),
+              SizedBox(height: metrics.rowBottomMargin),
+              Text(
+                entry.message,
+                maxLines: selected ? 6 : 2,
+                overflow: TextOverflow.ellipsis,
+                style: style.text.body,
+              ),
+              if (detail != null && selected) ...[
+                SizedBox(height: metrics.rowBottomMargin),
+                Container(
+                  width: double.infinity,
+                  padding: metrics.rowPadding,
+                  decoration: style.surfaces.perfCard,
+                  child: Text(
+                    detail,
+                    maxLines: 12,
                     overflow: TextOverflow.ellipsis,
                     style: style.text.captionMono,
                   ),
-                ],
+                ),
+              ] else if (detail != null) ...[
+                SizedBox(height: metrics.rowBottomMargin),
+                Text(
+                  detail.split('\n').first,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: style.text.captionMono,
+                ),
               ],
-            ),
+            ],
           ),
         ),
       ),

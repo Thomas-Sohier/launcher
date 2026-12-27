@@ -23,7 +23,7 @@ import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 // Public compatibility export; catalog aggregation is implemented in the
 // catalog layer, not in this configuration service.
 export 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart'
-    show catalogSectionsProvider, sectionsProvider;
+    show sectionsProvider;
 
 /// Configuration par défaut injectée à la première exécution si aucun fichier n'existe.
 const String kDefaultConfig = '''
@@ -147,15 +147,6 @@ class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
   void _toast(String message, ToastSeverity severity) {
     if (!ref.mounted) return;
     ref.read(toastProvider.notifier).show(message, severity: severity);
-  }
-
-  /// Recharge manuellement la configuration depuis le disque (ex: après modif externe).
-  Future<void> reload() {
-    final loader = _loader;
-    return _enqueue(() async {
-      Log.config.info('config reload requested');
-      _publish(await loader.load());
-    });
   }
 
   /// Persiste le nouveau mapping Guide de façon ciblée (préserve les commentaires TOML).
@@ -289,13 +280,10 @@ final stringsProvider = Provider<AppStrings>((ref) {
 });
 
 /// 🎯 Thème visuel : recrée le LauncherTheme lorsque l'accent change.
-final launcherThemeProvider = Provider<LauncherTheme>((ref) {
+final themeProvider = Provider<LauncherTheme>((ref) {
   final accent = ref.watch(settingsProvider.select((s) => s.accent));
   return LauncherTheme(accent: accent);
 });
-
-/// Alias rétro-compatible pour MaterialApp et les vues.
-final themeProvider = launcherThemeProvider;
 
 /// Répertoire racine où chercher les assets et icônes (~/.config/{appName}/).
 final assetsRootProvider = Provider<String>((ref) {

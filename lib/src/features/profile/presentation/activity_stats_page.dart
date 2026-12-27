@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/profile/application/activity_stats_provider.dart';
+import 'package:switch_launcher/src/features/settings/presentation/grouped_list.dart';
+import 'package:switch_launcher/src/features/settings/presentation/settings_frame.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
@@ -84,9 +86,11 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
       children: [
         Padding(
           padding: metrics.listHeadingPadding,
-          child: PageBreadcrumb(
-            parent: widget.parentTitle ?? strings.text('Profile'),
-            current: strings.text('Activity statistics'),
+          child: SettingsColumn(
+            child: SettingsBreadcrumb(
+              parent: widget.parentTitle ?? strings.text('Profile'),
+              title: strings.text('Activity statistics'),
+            ),
           ),
         ),
         Expanded(
@@ -108,82 +112,142 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
 
   Widget _buildRows(ActivityStats stats, DateTime now, int totalRows) {
     final strings = context.launcher.strings;
-    final metrics = context.style.settings;
+    final style = context.style;
+    final surfaces = style.surfaces;
     if (_rowKeys.length != totalRows) {
       _rowKeys = List.generate(totalRows, (_) => GlobalKey());
     }
-    final selected = widget.selectedIndex;
     var row = 0;
 
-    Widget item({
-      required String label,
-      required String value,
-      required bool showRule,
-    }) {
-      final index = row++;
-      return KeyedSubtree(
-        key: _rowKeys[index],
-        child: Touchable(
-          target: TouchItem(TouchArea.settingsRow, index),
-          child: SettingRow(
-            label: label,
-            selected: selected == index,
-            showRule: showRule,
-            value: SettingValue(text: value, readOnly: true),
+    Widget section(String label, List<(String, String)> lines) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ConsoleSectionLabel(strings.text(label)),
+        SizedBox(height: surfaces.consoleRowGap),
+        DecoratedBox(
+          decoration: style.connections.tableCard(focused: false),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (position, (name, value)) in lines.indexed)
+                _line(
+                  row++,
+                  name,
+                  value,
+                  first: position == 0,
+                  last: position == lines.length - 1,
+                ),
+            ],
           ),
         ),
-      );
-    }
+      ],
+    );
+
+    // Built in order: each section takes the next row indices.
+    final sections = [
+      section('Summary', [
+        (
+          strings.text('Total play time'),
+          strings.durationCompact(stats.totalPlayTime),
+        ),
+        (strings.text('Games played'), '${stats.playedGamesCount}'),
+      ]),
+      if (stats.topGames.isNotEmpty)
+        section('Most played', [
+          for (final game in stats.topGames)
+            (game.title, strings.durationCompact(game.playTime)),
+        ]),
+      if (stats.recentLaunches.isNotEmpty)
+        section('Recently launched', [
+          for (final game in stats.recentLaunches)
+            (
+              game.title,
+              switch (game.lastPlayedAt) {
+                final at? => strings.ago(at, now),
+                null => strings.durationCompact(game.playTime),
+              },
+            ),
+        ]),
+    ];
 
     return LauncherScrollbar(
       controller: _scrollController,
       child: SingleChildScrollView(
         controller: _scrollController,
-        padding: EdgeInsets.fromLTRB(
-          metrics.contentHorizontalPadding,
-          0,
-          metrics.contentHorizontalPadding,
-          metrics.contentBottomPadding,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SectionHeading(label: strings.text('Summary')),
-            item(
-              label: strings.text('Total play time'),
-              value: strings.durationCompact(stats.totalPlayTime),
-              showRule: true,
-            ),
-            item(
-              label: strings.text('Games played'),
-              value: '${stats.playedGamesCount}',
-              showRule: false,
-            ),
-            if (stats.topGames.isNotEmpty) ...[
-              SectionHeading(label: strings.text('Most played')),
-              for (var i = 0; i < stats.topGames.length; i++)
-                item(
-                  label: stats.topGames[i].title,
-                  value: strings.durationCompact(stats.topGames[i].playTime),
-                  showRule: i < stats.topGames.length - 1,
-                ),
+        padding: style.settings.listPadding,
+        child: SettingsColumn(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final child in sections) ...[
+                SizedBox(height: surfaces.consoleSectionGap),
+                child,
+              ],
             ],
-            if (stats.recentLaunches.isNotEmpty) ...[
-              SectionHeading(label: strings.text('Recently launched')),
-              for (var i = 0; i < stats.recentLaunches.length; i++)
-                item(
-                  label: stats.recentLaunches[i].title,
-                  value: switch (stats.recentLaunches[i].lastPlayedAt) {
-                    final at? => strings.ago(at, now),
-                    null => strings.durationCompact(
-                      stats.recentLaunches[i].playTime,
-                    ),
-                  },
-                  showRule: i < stats.recentLaunches.length - 1,
-                ),
-            ],
-          ],
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _line(
+    int index,
+    String label,
+    String value, {
+    required bool first,
+    required bool last,
+  }) => KeyedSubtree(
+    key: _rowKeys[index],
+    child: Touchable(
+      target: TouchItem(TouchArea.settingsRow, index),
+      child: _StatLine(
+        label: label,
+        value: value,
+        first: first,
+        last: last,
+        focused: widget.selectedIndex == index,
+      ),
+    ),
+  );
+}
+
+/// A name, which may be a long game title, and its figure.
+class _StatLine extends StatelessWidget {
+  const _StatLine({
+    required this.label,
+    required this.value,
+    required this.first,
+    required this.last,
+    required this.focused,
+  });
+
+  final String label;
+  final String value;
+  final bool first;
+  final bool last;
+  final bool focused;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style.connections;
+    return GroupedLine(
+      padding: style.tableLinePadding,
+      first: first,
+      last: last,
+      focused: focused,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style.tableValue,
+            ),
+          ),
+          SizedBox(width: style.tableGap),
+          Text(value, style: style.tableFigure),
+        ],
       ),
     );
   }

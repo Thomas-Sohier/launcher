@@ -16,6 +16,7 @@ import 'package:switch_launcher/src/features/game_config/models/game_config_touc
 import 'package:switch_launcher/src/features/game_config/presentation/game_config_rows.dart';
 import 'package:switch_launcher/src/features/game_config/presentation/game_config_scope_bar.dart';
 import 'package:switch_launcher/src/features/game_config/presentation/game_config_sections.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/machine_readings.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_frame.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_preview.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
@@ -145,9 +146,8 @@ class _Sidebar extends ConsumerWidget {
             ),
             for (final (index, category) in categories.indexed) ...[
               SizedBox(height: style.gameConfig.sidebarGap),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => touchGameConfig(context, TouchCategory(index)),
+              Touchable(
+                target: gameConfigTarget(TouchCategory(index)),
                 child: SidebarItem(
                   title: strings.text(category.label),
                   icon: category.icon,
@@ -187,8 +187,8 @@ class _GameConfigBodyState extends ConsumerState<_GameConfigBody> {
     _reveal(jump: true);
     // The machine is read here, not in the quick menu: what cannot be applied
     // is dimmed and the values are the ones in force.
-    final machine = ref.read(gameConfigMachineReadProvider.notifier);
-    unawaited(Future.microtask(machine.refresh));
+    final readings = ref.read(machineReadingsProvider.notifier);
+    unawaited(Future.microtask(() => readings.read(gameConfigReadings)));
   }
 
   @override

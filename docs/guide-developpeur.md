@@ -246,8 +246,8 @@ gyroscope en vigueur se lit avec `ControllerProfiles.gyroFor`.
 Un réglage propre au jeu demande aussi un champ dans `GamePerfProfile` et son
 application dans `PerfWriter.write`.
 
-Une option de *Paramètres › Graphismes* n'a rien à écrire ici : le joueur
-l'ajoute avec **X** (`QuickPin`).
+Une option de *Paramètres › Perfs & profils jeux › Graphismes* n'a rien à
+écrire ici : le joueur l'ajoute avec **Y** dans le profil global (`QuickPin`).
 
 ### Ajouter un système graphique (génération d'images, upscaler…)
 
@@ -282,11 +282,11 @@ Suivre la checklist d'[AGENTS.md](../AGENTS.md) § Portabilité.
 | Besoin | Composant (`packages/launcher_ui` sauf mention) |
 |---|---|
 | Panneau, dialogue de confirmation, ligne de menu | `modal_panel.dart` : `ModalScope`, `ModalPanel`, `ModalMenuItem`… |
-| Barre haute d'une page | `PageHeaderBar` |
+| Fil d'Ariane d'une sous-page | `SettingsBreadcrumb` (`features/settings/presentation/grouped_list.dart`) |
 | Cadre de sélection | `FocusFrame` |
 | Rappels de boutons | `controller_hints.dart` |
-| Ligne de réglage, interrupteur, niveau, pastille, stepper | `SettingRow`, `ToggleSwitch`, `LevelBar`, `ColourSwatch`, `ValueStepper` |
-| Catégorie et titres d'une page de réglages | `SidebarItem`, `CategoryHeading`, `SectionHeading` |
+| Ligne de réglage, interrupteur, curseur, segments, stepper, carte | `console_controls.dart` : `ConsoleActionRow`, `ConsoleToggleRow`, `ConsoleSliderCard`, `ConsoleSegmentedControl`, `ConsoleStepperRow`, `ConsoleCard` |
+| Barre latérale et titres d'une page de réglages | `SidebarItem`, `SidebarSectionHeading`, `ConsoleSectionLabel` |
 | Durées et courbes d'animation | `context.motion` (jamais de `Duration` écrite) |
 | Entrée d'un contenu qui en remplace un autre | `ContentSwitcher` |
 | Sortie en fondu d'une modale | `ModalPresence` |
@@ -363,7 +363,7 @@ gelé ou une manette confisquée.
 | Nombre de reconstructions | `modal_rebuild_test.dart` |
 | Écoutes fermées quand elles ne servent plus | `provider_disposal_test.dart` |
 | Rendu | `screenshot_test.dart` (images dans `test/goldens/`) |
-| Aucun style écrit à la main | `theme_debt_test.dart` |
+| Aucun style, longueur chiffrée ni calcul sur un rôle du thème dans un widget | `theme_debt_test.dart` |
 
 - Un bug corrigé vient avec un test qui échouait avant. Vérifier qu'il teste la
   vraie donnée : un test du retrait d'application est resté vert malgré le bug,

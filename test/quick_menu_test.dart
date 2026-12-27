@@ -28,6 +28,7 @@ import 'package:switch_launcher/src/features/quick_menu/application/display_perf
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_applier.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_settings.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
@@ -563,7 +564,6 @@ void main() {
       QuickRow.nightLight,
       QuickRow.microphone,
       QuickRow.hdr,
-      QuickRow.vibrance,
       QuickRow.refreshRate,
       QuickRow.halfRateShading,
       // Present, but unreadable for now.
@@ -898,26 +898,16 @@ void main() {
   });
 
   test('adjusting FPS limit syncs refresh rate on [60, 144] panel', () async {
-    expect(
-      PerfMenuNotifier.targetRefreshRateForFps(0, const [60, 144], 60),
-      144,
-    );
-    expect(
-      PerfMenuNotifier.targetRefreshRateForFps(0, const [60, 144], 0),
-      144,
-    );
-    expect(
-      PerfMenuNotifier.targetRefreshRateForFps(120, const [60, 144], 60),
-      144,
-    );
-    expect(
-      PerfMenuNotifier.targetRefreshRateForFps(72, const [60, 144], 60),
-      144,
-    );
-    expect(
-      PerfMenuNotifier.targetRefreshRateForFps(60, const [60, 144], 144),
-      60,
-    );
+    expect(pairedRefreshRate(0, const [60, 144]), 144);
+    // No multiple: the lowest rate that is fast enough, not the fastest one.
+    expect(pairedRefreshRate(40, const [60, 144]), 60);
+    expect(pairedRefreshRate(45, const [60, 144]), 60);
+    expect(pairedRefreshRate(90, const [60, 144]), 144);
+    expect(pairedRefreshRate(48, const [60, 144]), 144);
+    expect(pairedRefreshRate(60, const []), isNull);
+    expect(pairedRefreshRate(120, const [60, 144]), 144);
+    expect(pairedRefreshRate(72, const [60, 144]), 144);
+    expect(pairedRefreshRate(60, const [60, 144]), 60);
 
     final display = _Display(ScalingFilter.linear, 60, const [60, 144], 60);
     final (c, _, shell) = await setUp(
@@ -1259,7 +1249,6 @@ void main() {
       QuickRow.scalingFilter,
       QuickRow.overlay,
       QuickRow.hdr,
-      QuickRow.vibrance,
     });
     expect(port.calls, isEmpty);
     expect(c.read(toastProvider), isNull);

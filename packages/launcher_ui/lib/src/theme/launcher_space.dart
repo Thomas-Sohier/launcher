@@ -23,13 +23,4 @@ class LauncherSpace {
 
   /// Standard gap between related controls or rows (`8 px`).
   double get md => 8 * _px;
-
-  /// Comfortable padding or column gap (`12 px`).
-  double get lg => 12 * _px;
-
-  /// Section spacing and card padding (`16 px`).
-  double get xl => 16 * _px;
-
-  /// Wide separation between groups (`24 px`).
-  double get xxl => 24 * _px;
 }

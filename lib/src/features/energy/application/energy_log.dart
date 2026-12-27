@@ -47,8 +47,6 @@ class FileEnergyLogStore implements EnergyLogStore {
 
   final FileJsonStateStore<Map<String, GameEnergy>> _store;
 
-  String get path => _store.path;
-
   static Map<String, GameEnergy> _decode(Object? raw) {
     if (raw is! Map || raw['games'] is! Map) return const {};
     return {

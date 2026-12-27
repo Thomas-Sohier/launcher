@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/gamepad_target.dart';
-import 'package:switch_launcher/src/features/battery/presentation/battery_indicators.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_profile_store.dart';
 import 'package:switch_launcher/src/features/controllers/application/legion_go_battery_parser.dart';
@@ -28,23 +27,6 @@ class _FixedBatteries implements ControllerBatteryPort {
 }
 
 void main() {
-  group('controllerBatterySide', () {
-    test('detects left and right side tokens', () {
-      expect(controllerBatterySide('Legion Go Controller Left'), 'L');
-      expect(controllerBatterySide('Legion Go Controller Right'), 'R');
-      expect(controllerBatterySide('joycon-l'), 'L');
-      expect(controllerBatterySide('joycon-r'), 'R');
-      expect(controllerBatterySide('pad_L'), 'L');
-      expect(controllerBatterySide('pad_R'), 'R');
-    });
-
-    test('returns null when ambiguous or absent', () {
-      expect(controllerBatterySide('Xbox Wireless Controller'), isNull);
-      expect(controllerBatterySide('DualSense Controller'), isNull);
-      expect(controllerBatterySide('Left / Right Pair'), isNull);
-    });
-  });
-
   group(
     'unmatchedControllerBatteriesProvider & weakestControllerBatteryProvider',
     () {
@@ -114,8 +96,6 @@ void main() {
         ControllerBattery(name: legionGoLeftControllerName, percent: 97),
         ControllerBattery(name: legionGoRightControllerName, percent: 98),
       ]);
-      expect(controllerBatterySide(batteries[0].name), 'L');
-      expect(controllerBatterySide(batteries[1].name), 'R');
     });
 
     test('parses left-docked 61ED capture (98% charging / 96% battery)', () {

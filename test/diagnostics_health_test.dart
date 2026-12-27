@@ -260,7 +260,8 @@ void main() {
     );
     expect(find.text('System health'), findsOneWidget);
     expect(find.text('InputPlumber'), findsOneWidget);
-    expect(find.text('OK'), findsOneWidget);
+    // The state of the first service, and the detail it gave.
+    expect(find.text('Active'), findsNWidgets(2));
     expect(find.text('Warning'), findsOneWidget);
     expect(find.text('Error'), findsOneWidget);
   });

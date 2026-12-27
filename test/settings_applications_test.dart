@@ -28,10 +28,12 @@ import 'package:switch_launcher/src/features/games/models/game_executable.dart';
 import 'package:switch_launcher/src/features/settings/application/library_summary_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/settings/presentation/application_page.dart';
 import 'package:switch_launcher/src/features/settings/presentation/grouped_list.dart';
 import 'package:switch_launcher/src/features/settings/presentation/library_pages.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_container.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/app_source_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -39,6 +41,7 @@ import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 /// One root, `/apps`, holding one file of each kind.
 class _Library extends LinuxGameLibrary {
@@ -244,6 +247,40 @@ Future<_Harness> _harness({
 }
 
 void main() {
+  testWidgets('a row without effect says why', (tester) async {
+    const entry = MenuEntry(
+      id: 'a',
+      title: 'A',
+      exec: 'a',
+      guideAction: GuideAction.close,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LauncherScope(
+          theme: LauncherTheme(accent: Colors.cyan),
+          strings: const AppStrings('en'),
+          assetsRoot: '',
+          child: LauncherStyleScope.settings(
+            child: Material(
+              child: ApplicationRowTile(
+                def: kApplicationRows.firstWhere(
+                  (row) => row.field == ApplicationField.pause,
+                ),
+                entry: entry,
+                settings: const Settings(),
+                selected: false,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(
+      find.text('Only when the Guide button opens the pause menu'),
+      findsOneWidget,
+    );
+  });
+
   test('list, sub-page and back: the cursor comes back to its row', () async {
     final h = await _harness();
     await h.openCategory('Applications');

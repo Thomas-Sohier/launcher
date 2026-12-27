@@ -111,29 +111,12 @@ class ModalStyle {
 
   // --- Quick menu -----------------------------------------------------------
 
-  double get quickRowIconSize => 24 * unit;
-  double get quickRowIconGap => 14 * unit;
-
-  /// Full-height 1-line slider bar (Brightness, Volume, TDP, GPU, Sharpness…).
-  double get quickBarHeight => 46 * unit;
-  EdgeInsets get quickBarPadding => EdgeInsets.symmetric(horizontal: 16 * unit);
-  double get quickBarDetailGap => 5 * unit;
-
   double get sliderGap => 6 * unit;
+
+  /// Above and below a line of readings.
+  EdgeInsets get statLinePadding =>
+      EdgeInsets.symmetric(vertical: sliderGap / 2);
   double get sliderHeight => 8 * unit;
-
-  /// Compact 1-line horizontal pill tiles (radios, controller sensors).
-  double get tileHeight => 42 * unit;
-  double get tileGap => 10 * unit;
-
-  double get segmentHeight => 34 * unit;
-  EdgeInsets get segmentTrackPadding => EdgeInsets.all(3 * unit);
-
-  /// Compact toggle switch inside a quick menu row.
-  double get quickToggleWidth => 48 * unit;
-  double get quickToggleHeight => 26 * unit;
-  double get quickToggleInset => 3 * unit;
-  double get quickToggleKnobSize => quickToggleHeight - quickToggleInset * 2;
 
   double get quickPipelineArrowSize => 12 * _px;
 
@@ -161,7 +144,6 @@ class ModalStyle {
 
   /// Cover of the paused application in the header.
   double get coverSize => 56 * _px;
-  double get coverRadius => _radii.lg;
   BorderRadius get coverCorners => _radii.borderLg;
 
   /// Translucent left drawer surface with crisp right hairline divider and

@@ -29,12 +29,13 @@
 //         builders: {
 //           // Own drawing of one row. Use `row.focused`, `row.value`, `row.on`,
 //           // `row.disabledReason`… and `row.onChanged` for the finger.
-//           'Wi-Fi': (context, row) => MyNetworkCard(focused: row.focused),
+//           SettingsRowId.wifi: (context, row) =>
+//               MyNetworkCard(focused: row.focused),
 //         },
 //         // Drawn above a row or heading; takes no focus.
-//         before: {'Battery': const MyGauge()},
+//         before: {SettingsRowId.wireless: const MyGauge()},
 //         // At the right end of a heading.
-//         trailing: {'Folders': const MyCount()},
+//         trailing: {SettingsRowId.localGameFolders: const MyCount()},
 //       )
 //
 // Never save from a widget nor wrap a row in a gesture: a tap goes through
@@ -54,7 +55,6 @@ import 'package:switch_launcher/src/features/settings/models/settings_model.dart
 import 'package:switch_launcher/src/features/settings/presentation/settings_preview.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_row_tile.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
-import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/shared/editing/row_editor.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
@@ -81,6 +81,12 @@ class SettingsRowsScope extends InheritedWidget {
   static SettingsRowsScope of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<SettingsRowsScope>()!;
 
+  /// The row or heading [id] of the pane; it must have one.
+  RowDef row(SettingsRowId id) => rows.firstWhere(
+    (row) => row.id == id,
+    orElse: () => throw StateError('No row $id in this category'),
+  );
+
   bool isShown(int index) =>
       isRowVisibleInList(rows, index, structure.capabilities) &&
       (rows[index].underSwitch?.call(settings) ?? true);
@@ -106,18 +112,31 @@ class SettingsRows extends StatelessWidget {
     this.trailing = const {},
   });
 
-  /// Own drawing of a row, by label.
-  final Map<String, SettingsRowBuilder> builders;
+  /// Own drawing of a row.
+  final Map<SettingsRowId, SettingsRowBuilder> builders;
 
-  /// Drawn above a row or a heading, by label.
-  final Map<String, Widget> before;
+  /// Drawn above a row or a heading.
+  final Map<SettingsRowId, Widget> before;
 
-  /// At the right end of a heading, by label.
-  final Map<String, Widget> trailing;
+  /// At the right end of a heading.
+  final Map<SettingsRowId, Widget> trailing;
+
+  /// A key that aims at nothing would be silently ignored. A row hidden on
+  /// this machine is still one of [rows].
+  bool _aimed(List<RowDef> rows) {
+    bool has(SettingsRowId id, {bool? heading}) => rows.any(
+      (row) =>
+          row.id == id && (heading == null || row.isSectionHeading == heading),
+    );
+    return builders.keys.every((id) => has(id, heading: false)) &&
+        before.keys.every(has) &&
+        trailing.keys.every((id) => has(id, heading: true));
+  }
 
   @override
   Widget build(BuildContext context) {
     final scope = SettingsRowsScope.of(context);
+    assert(_aimed(scope.rows), 'A key of SettingsRows aims at no row');
     final surfaces = context.style.surfaces;
     final rowGap = SizedBox(height: surfaces.consoleRowGap);
     final sectionGap = SizedBox(height: surfaces.consoleSectionGap);
@@ -144,11 +163,11 @@ class SettingsRows extends StatelessWidget {
       if (!scope.isShown(index)) continue;
       if (def.underSwitch != null) {
         if (boxed.isNotEmpty) boxed.add(rowGap);
-        boxed.add(SettingsRow(def.label, builder: builders[def.label]));
+        boxed.add(SettingsRow.of(def, builder: builders[def.id]));
         continue;
       }
       closeBox();
-      final extra = before[def.label];
+      final extra = before[def.id];
       if (def.isSectionHeading) {
         if (children.isNotEmpty) {
           children.add(sectionGap);
@@ -160,7 +179,7 @@ class SettingsRows extends StatelessWidget {
           gap = const SizedBox.shrink();
           continue;
         }
-        children.add(switch (trailing[def.label] ??
+        children.add(switch (trailing[def.id] ??
             (def.value == null ? null : _SectionSummary(def))) {
           final end? => Row(
             children: [
@@ -178,7 +197,7 @@ class SettingsRows extends StatelessWidget {
       if (children.isNotEmpty) children.add(gap);
       gap = rowGap;
       if (extra != null) children.addAll([extra, rowGap]);
-      children.add(SettingsRow(def.label, builder: builders[def.label]));
+      children.add(SettingsRow.of(def, builder: builders[def.id]));
     }
     closeBox();
     return Column(
@@ -386,12 +405,18 @@ class SettingsRowState {
   }
 }
 
-/// The row [label] of the pane: key, touch, focus and value come from the
-/// schema. It subscribes only to its own cursor, value and reading.
+/// One row of the pane: key, touch, focus and value come from the schema. It
+/// subscribes only to its own cursor, value and reading.
 class SettingsRow extends ConsumerWidget {
-  const SettingsRow(this.label, {super.key, this.builder});
+  /// The row [id] names.
+  const SettingsRow(SettingsRowId this.id, {super.key, this.builder})
+    : def = null;
 
-  final String label;
+  /// The row [def] of the pane.
+  const SettingsRow.of(RowDef this.def, {super.key, this.builder}) : id = null;
+
+  final SettingsRowId? id;
+  final RowDef? def;
 
   /// Null draws the standard row ([SettingRowTile]).
   final SettingsRowBuilder? builder;
@@ -399,12 +424,13 @@ class SettingsRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scope = SettingsRowsScope.of(context);
-    final index = scope.rows.indexWhere(
-      (row) => row.label == label && !row.isSectionHeading,
+    final def = this.def ?? scope.row(id!);
+    final index = scope.rows.indexOf(def);
+    assert(
+      index >= 0 && !def.isSectionHeading,
+      'No row "${def.label}" in this category of the schema',
     );
-    assert(index >= 0, 'No row "$label" in this category of the schema');
     if (index < 0 || !scope.isShown(index)) return const SizedBox.shrink();
-    final def = scope.rows[index];
     final strings = context.launcher.strings;
     final preview = scope.preview;
 
@@ -423,12 +449,7 @@ class SettingsRow extends ConsumerWidget {
               (d) => identical(d?.row, def) ? d?.position : null,
             ),
           );
-    // InputPlumber keeps this one, not the configuration.
-    final settings = preview == null && def.label == 'Virtual controller'
-        ? scope.settings.copyWith(
-            targetGamepad: ref.watch(globalTargetGamepadProvider),
-          )
-        : scope.settings;
+    final settings = scope.settings;
     // The System information rows report the display the kiosk runs on: only
     // the screen knows its size.
     final screenSize =
@@ -445,16 +466,7 @@ class SettingsRow extends ConsumerWidget {
     final enabled = def.isEnabled(settings);
 
     void change(int position) {
-      final nav = ref.read(settingsNavProvider);
-      final notifier = ref.read(settingsNavProvider.notifier);
-      switch (nav.activity) {
-        case Browsing():
-          notifier.selectRow(index);
-        case EditingValue() when nav.rowIndex == index:
-          notifier.stopEditing();
-        case EditingValue() || LearningButton():
-          return;
-      }
+      if (!claimSettingsRow(ref, index)) return;
       ref.read(settingsRowDraftProvider.notifier).put(def, position);
     }
 

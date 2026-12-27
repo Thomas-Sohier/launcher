@@ -28,6 +28,24 @@ class EnhancementSession {
   List<EnhancementPort> _loaded = const [];
   Future<void> _tail = Future.value();
 
+  final _listeners = <void Function()>{};
+
+  /// Called when what [isLoaded] answers may have changed. Returns a disposer.
+  void Function() addListener(void Function() listener) {
+    _listeners.add(listener);
+    return () => _listeners.remove(listener);
+  }
+
+  void _setLoaded(List<EnhancementPort> loaded) {
+    _loaded = loaded;
+    for (final listener in List.of(_listeners)) {
+      listener();
+    }
+  }
+
+  /// [appId] is the game started last.
+  bool isCurrent(String appId) => _appId == appId;
+
   /// [system] was put into the game [appId] when it last started.
   bool isLoaded(Enhancement system, String appId) =>
       _appId == appId && _loaded.any((port) => port.system == system);
@@ -76,7 +94,7 @@ class EnhancementSession {
   Future<CatalogApplication> prepare(CatalogApplication application) async {
     _appId = application.id;
     _application = application;
-    _loaded = const [];
+    _setLoaded(const []);
     final values = await _values(application.id);
     var spec = application.launchSpec;
     final loaded = <EnhancementPort>[];
@@ -104,7 +122,7 @@ class EnhancementSession {
       }
     }
     if (loaded.isEmpty) return application;
-    _loaded = loaded;
+    _setLoaded(loaded);
     Log.perf.info(
       'enhancements in "${application.id}": '
       '${loaded.map((port) => port.system.id).join(', ')}',
@@ -117,7 +135,7 @@ class EnhancementSession {
   /// The store that started the game left the enhancements out.
   void leftOut(StoreOptionsIssue issue) {
     final loaded = _loaded;
-    _loaded = const [];
+    _setLoaded(const []);
     if (loaded.isEmpty) return;
     _onFailed(
       loaded.first.system,
@@ -138,7 +156,7 @@ class EnhancementSession {
   void clear() {
     _appId = null;
     _application = null;
-    _loaded = const [];
+    _setLoaded(const []);
   }
 
   /// Passes the current choices to the game that runs, in the order they were

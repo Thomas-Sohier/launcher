@@ -59,8 +59,6 @@ class FileQuickLevelsStore implements QuickLevelsStore {
 
   final FileJsonStateStore<QuickLevels> _store;
 
-  String get path => _store.path;
-
   static double? _level(Object? raw) {
     if (raw is! num || !raw.isFinite) return null;
     return raw.toDouble().clamp(0.0, 1.0);

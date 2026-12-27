@@ -73,6 +73,22 @@ String gameConfigOptionLabel(EnhancementOption option) => switch (option) {
   _ => option.label,
 };
 
+/// Performance rows drawn as switches.
+const togglePerfFields = {
+  PerfField.cpuBoost,
+  PerfField.smtEnabled,
+  PerfField.allowTearing,
+};
+
+/// Performance rows drawn as segments, one per value.
+const segmentedPerfFields = {
+  PerfField.performanceProfile,
+  PerfField.scalingFilter,
+  PerfField.scalingMode,
+  PerfField.vrs,
+  PerfField.perfOverlayLevel,
+};
+
 /// Ordered list of visible categories for the current scope and capabilities.
 List<GameConfigCategory> buildGameConfigCategories({
   required bool includeResetAll,
@@ -100,10 +116,7 @@ sealed class GameConfigItem {
 
   /// Drawn as a switch: A flips it.
   bool get isToggle => switch (this) {
-    GameConfigPerfItem(:final field) =>
-      field == PerfField.cpuBoost ||
-          field == PerfField.smtEnabled ||
-          field == PerfField.allowTearing,
+    GameConfigPerfItem(:final field) => togglePerfFields.contains(field),
     GameConfigEnhancementItem(:final option) => option.isToggle,
     GameConfigGpuManualItem() ||
     GameConfigHdrItem() ||
@@ -205,27 +218,6 @@ final class GameConfigHdrItem extends GameConfigItem {
 
   @override
   String get id => 'hdr';
-}
-
-/// Settings of the mock-ups nothing on the system can carry out: shown dimmed
-/// with the reason, never stored nor counted.
-enum GameConfigUnavailable {
-  vibrance('Colour vibrance'),
-  stickDeadzone('Stick deadzone');
-
-  const GameConfigUnavailable(this.label);
-
-  final String label;
-}
-
-final class GameConfigUnavailableItem extends GameConfigItem {
-  GameConfigUnavailableItem(this.setting, {super.section})
-    : super(label: setting.label);
-
-  final GameConfigUnavailable setting;
-
-  @override
-  String get id => 'unavailable.${setting.name}';
 }
 
 /// One line of the Summary table: an override and its way back.
@@ -481,7 +473,6 @@ List<GameConfigItem> buildGameConfigCategoryItems(
           if (field != PerfField.sharpness || sharpnessApplies)
             perf(field, i == 0 ? 'Gamescope and display' : null),
         const GameConfigHdrItem(),
-        GameConfigUnavailableItem(GameConfigUnavailable.vibrance),
         for (final (i, field) in _displayAdvancedFields.indexed)
           perf(field, i == 0 ? 'Scaling and presentation' : null),
         ...advanced,
@@ -512,10 +503,6 @@ List<GameConfigItem> buildGameConfigCategoryItems(
             paddle: paddle,
             section: i == 0 ? 'Back paddles (Legion Go / Deck)' : null,
           ),
-        GameConfigUnavailableItem(
-          GameConfigUnavailable.stickDeadzone,
-          section: 'Sticks',
-        ),
       ]);
 
     case GameConfigCategory.summary:
@@ -617,7 +604,7 @@ _EnhancementRows _buildEnhancementItems({
               ? null
               : leading.isEmpty
               ? heading
-              : '${system.name} — Advanced',
+              : _advancedHeadings[system.id],
         ),
       );
     }
@@ -630,76 +617,16 @@ final _systemHeadings = <String, String>{
   mako.id: 'MAKO (frame generation)',
 };
 
+// Written out: a composed title would escape the check of the translations.
+final _advancedHeadings = <String, String>{
+  optiscaler.id: 'OptiScaler — Advanced',
+  mako.id: 'MAKO — Advanced',
+};
+
 final _leadingOptions = <String, List<EnhancementOption>>{
   optiscaler.id: const [optiscalerUpscaler, optiscalerQuality],
   mako.id: const [makoLoad, makoOutput],
 };
-
-/// Ordered rows across all visible categories of the Game Configuration page.
-/// [includeResetAll] is true in Per-game mode only.
-List<GameConfigItem> buildGameConfigItems({
-  required bool includeResetAll,
-  EnhancementGaps missing = const {},
-  CatalogSourceKind? gameSource,
-  ApplicationLaunchSpec? gameLaunchSpec,
-  bool includeControllerProfile = false,
-  bool includeGyroFallbackDetails = false,
-  GyroMode? gyroMode,
-  GyroFallbackCapabilities gyroCapabilities = const GyroFallbackCapabilities(),
-  bool completeMode = true,
-}) => List.unmodifiable([
-  for (final category in buildGameConfigCategories(
-    includeResetAll: includeResetAll,
-    includeControllerProfile: includeControllerProfile,
-  ))
-    ...buildGameConfigCategoryItems(
-      category,
-      includeResetAll: includeResetAll,
-      missing: missing,
-      gameSource: gameSource,
-      gameLaunchSpec: gameLaunchSpec,
-      includeControllerProfile: includeControllerProfile,
-      includeGyroFallbackDetails: includeGyroFallbackDetails,
-      gyroMode: gyroMode,
-      gyroCapabilities: gyroCapabilities,
-      completeMode: completeMode,
-    ),
-]);
-
-/// Discreet warnings for conflicting upscalers or frame generators.
-List<String> gameConfigGraphicsWarnings({
-  required GamePerfProfile effectiveProfile,
-  required EnhancementValues effectiveEnhancements,
-  required EnhancementGaps missing,
-}) {
-  final warnings = <String>[];
-  final optiAvailable = !missing.containsKey(optiscaler.id);
-  final makoAvailable = !missing.containsKey(mako.id);
-
-  if (optiAvailable &&
-      effectiveProfile.scalingFilter == ScalingFilter.fsr &&
-      (effectiveEnhancements[optiscalerUpscaler] != 'auto' ||
-          effectiveEnhancements[optiscalerQuality] != 'auto')) {
-    warnings.add(
-      'Gamescope FSR is active with OptiScaler. Set Image to Smooth to avoid stacking two upscalers.',
-    );
-  }
-
-  final makoFgActive =
-      makoAvailable &&
-      effectiveEnhancements.isOn(makoLoad) &&
-      effectiveEnhancements[makoOutput] != 'off';
-  final optiFg = effectiveEnhancements[optiscalerFrameGen];
-  final optiFgActive =
-      optiAvailable && (optiFg == 'optifg' || optiFg == 'nukems');
-  if (makoFgActive && optiFgActive) {
-    warnings.add(
-      'MAKO and OptiScaler frame generation are both active. Disable one to avoid double frame generation.',
-    );
-  }
-
-  return warnings;
-}
 
 /// Active per-game overrides (perf + enhancements + controller/gyro) formatted
 /// for the Summary category, next to what the global profile says.
@@ -909,7 +836,7 @@ String formatGameConfigOption(
   if (id == 'auto') return strings.text('Auto');
   if (identical(option, makoOutput)) {
     return switch (id) {
-      'off' => 'Off',
+      'off' => strings.switchState(on: false),
       'screen' => strings.text('Screen'),
       'x2' || 'x3' || 'x4' => formatEnhancementValue(option, id, strings),
       _ => id,
@@ -923,39 +850,3 @@ String formatGameConfigOption(
   }
   return formatEnhancementValue(option, id, strings);
 }
-
-/// Whether [item] currently has an effect given the effective profile values
-/// and enhancement gaps/obstacles.
-bool isGameConfigItemEnabled({
-  required GameConfigItem item,
-  required GamePerfProfile effectiveProfile,
-  required EnhancementValues effectiveEnhancements,
-  required EnhancementGaps missing,
-  required Map<String, String> obstacles,
-  required bool hasOverrides,
-  bool isSteamGame = false,
-}) => switch (item) {
-  GameConfigPerfItem(:final field) => switch (field) {
-    PerfField.cpuAffinityCores => !isSteamGame,
-    PerfField.sharpness =>
-      effectiveProfile.scalingFilter == ScalingFilter.fsr ||
-          effectiveProfile.scalingFilter == ScalingFilter.nis,
-    _ => true,
-  },
-  GameConfigEnhancementItem(:final option) =>
-    effectiveEnhancements.applies(option) &&
-        !option.isMissing(missing) &&
-        !obstacles.containsKey(option.key),
-  GameConfigEnhancementStatusItem() => true,
-  GameConfigGpuManualItem() => true,
-  GameConfigHdrItem() => true,
-  GameConfigUnavailableItem() => false,
-  GameConfigOverrideItem() => true,
-  GameConfigControllerTargetItem() => true,
-  GameConfigGyroModeItem() => true,
-  GameConfigGyroActivationItem() => true,
-  GameConfigGyroSensitivityItem() => true,
-  GameConfigGyroInvertYItem() => true,
-  GameConfigPaddleItem() => true,
-  GameConfigResetAllItem() => hasOverrides,
-};

@@ -46,6 +46,50 @@ void main() {
     );
   });
 
+  test('aucune longueur chiffrée à la main dans un widget', () {
+    final violations = <String>[];
+    final files = [
+      for (final root in ['lib', 'packages/launcher_ui/lib'])
+        ...Directory(root).listSync(recursive: true),
+    ];
+    for (final file in files) {
+      if (file is! File || !file.path.endsWith('.dart')) continue;
+      final path = file.path.replaceAll(r'\', '/');
+      if (path.startsWith('packages/launcher_ui/lib/src/theme/')) continue;
+      final source = file.readAsStringSync();
+      for (final (:line, :rule, :snippet) in _handMadeLengths(source)) {
+        if (_isExempt(path, rule)) continue;
+        violations.add('$path:$line [$rule] $snippet');
+      }
+    }
+    expect(
+      violations,
+      isEmpty,
+      reason:
+          '${violations.length} longueur(s) chiffrée(s) à la main :\n'
+          '${violations.join('\n')}',
+    );
+  });
+
+  test('les longueurs chiffrées à la main sont bien reconnues', () {
+    List<String> rules(String source) => [
+      for (final found in _handMadeLengths(source)) found.rule,
+    ];
+    expect(rules('Radius.circular(8)'), ['rayonLittéral']);
+    expect(rules('Radius.circular(size.height * .22)'), ['rayonLittéral']);
+    expect(rules('EdgeInsets.all(8)'), ['longueur']);
+    expect(rules('EdgeInsets.symmetric(\n  horizontal: 2.5,\n)'), ['longueur']);
+    expect(rules('const SizedBox(height: 28)'), ['longueur']);
+    expect(rules('SizedBox(width: surfaces.gap * 1.5)'), ['roleCalculé']);
+    expect(rules('left: metrics.dockGap / 2,'), ['roleCalculé']);
+    expect(rules('left: .5 * context.style.home.gap,'), ['roleCalculé']);
+    // A circle, nothing, a role and a comment.
+    expect(rules('Radius.circular(size.height / 2)'), isEmpty);
+    expect(rules('EdgeInsets.fromLTRB(side, 0, side, 0)'), isEmpty);
+    expect(rules('SizedBox(height: surfaces.gap2)'), isEmpty);
+    expect(rules('// SizedBox(height: 28)'), isEmpty);
+  });
+
   test('aucun Color(0x...) hors de launcher_colors.dart dans le thème', () {
     final violations = <String>[];
     final dir = Directory('packages/launcher_ui/lib/src/theme');
@@ -74,6 +118,71 @@ void main() {
 
 bool _isExempt(String path, String rule) =>
     _exceptions.any((e) => path.endsWith(e.file) && e.rules.contains(rule));
+
+/// Arguments of the calls [_lengthCall] names, parentheses included.
+final _lengthCall = RegExp(
+  r'\b(Radius\.(?:circular|elliptical)|EdgeInsets(?:Directional)?\.\w+'
+  r'|SizedBox(?:\.\w+)?)\(',
+);
+
+/// A number that stands alone: not a part of a name, and not zero.
+final _number = RegExp(r'(?<![\w.])(?!0(?:\.0+)?(?![\d.]))(?:\d*\.)?\d+\b');
+
+/// Half of a side: the radius of a circle or of a pill.
+final _half = RegExp(r'/\s*2(?![\d.])');
+
+const _role =
+    r'(?:context\.style|style|surfaces|metrics|home|settings|connections'
+    r'|controllers|keyboard|modal|quick|space|radii|focus|launch|gameConfig)'
+    r'(?:\.\w+)+(?:\([^()\n]*\))?';
+
+/// A role of the theme times or over a number, or a fraction times a role.
+final _computedRole = RegExp(
+  '\\b$_role\\s*[*/]\\s*-?\\.?\\d[\\d.]*'
+  '|(?<![\\w.])\\d*\\.\\d+\\s*\\*\\s*$_role',
+);
+
+List<({int line, String rule, String snippet})> _handMadeLengths(String text) {
+  // Comments out, lines kept.
+  final source = text.replaceAll(RegExp(r'^[ \t]*//.*$', multiLine: true), '');
+  final lines = source.split('\n');
+  ({int line, String rule, String snippet}) at(int offset, String rule) {
+    final line = '\n'.allMatches(source.substring(0, offset)).length;
+    return (line: line + 1, rule: rule, snippet: lines[line].trim());
+  }
+
+  final found = <({int line, String rule, String snippet})>[];
+  for (final match in _lengthCall.allMatches(source)) {
+    var depth = 1;
+    var close = match.end;
+    while (close < source.length && depth > 0) {
+      final ch = source[close];
+      if (ch == '(') depth++;
+      if (ch == ')') depth--;
+      close++;
+    }
+    if (depth != 0) continue;
+    // A computed role is found on its own below.
+    var args = source
+        .substring(match.end, close - 1)
+        .replaceAll(_computedRole, '');
+    final radius = match.group(1)!.startsWith('Radius');
+    if (radius) {
+      args = args.replaceAll(_half, '');
+    } else if (match.group(1)!.startsWith('SizedBox')) {
+      // Only its own sizes, not what its child is made of.
+      final child = args.indexOf(RegExp(r'\bchild\s*:'));
+      if (child >= 0) args = args.substring(0, child);
+    }
+    if (_number.hasMatch(args)) {
+      found.add(at(match.start, radius ? 'rayonLittéral' : 'longueur'));
+    }
+  }
+  for (final match in _computedRole.allMatches(source)) {
+    found.add(at(match.start, 'roleCalculé'));
+  }
+  return found;
+}
 
 final _themeHexColor = RegExp(r'\bColor\(0x|\bColor\.from(ARGB|RGBO)\(');
 
@@ -195,8 +304,22 @@ const _exceptions = <({String file, Set<String> rules, String reason})>[
         "CSS embarqué de la page web d'import téléphone, pas un widget Flutter",
   ),
   (
+    file: 'packages/launcher_ui/lib/src/widgets/focus_frame.dart',
+    rules: {'roleCalculé'},
+    reason:
+        'trait peint à cheval sur son contour : la moitié de son épaisseur '
+        'est de la géométrie',
+  ),
+  (
     file: 'lib/main.dart',
-    rules: {'fontSize', 'fontFamily', 'TextStyle', 'couleur'},
+    rules: {
+      'fontSize',
+      'fontFamily',
+      'TextStyle',
+      'couleur',
+      'longueur',
+      'rayonLittéral',
+    },
     reason:
         'écran de secours (_DiagnosticApp) affiché avant tout thème ou '
         'configuration : volontairement autonome',

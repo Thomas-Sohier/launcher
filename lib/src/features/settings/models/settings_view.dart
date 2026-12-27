@@ -55,6 +55,7 @@ class SettingsView {
     this.appUpdate = const AppUpdateIdle(),
     this.activityStats = ActivityStats.empty,
     this.machine = const MachineValues(),
+    this.globalProfileSettings = 0,
   });
 
   final Binding guideBinding;
@@ -100,6 +101,9 @@ class SettingsView {
   /// Levels, audio output and switches the machine keeps.
   final MachineValues machine;
 
+  /// How many settings the global performance profile holds.
+  final int globalProfileSettings;
+
   SettingsStructure get structure =>
       SettingsStructure(applications: applications, capabilities: capabilities);
 
@@ -122,7 +126,8 @@ class SettingsView {
       wireGuard == other.wireGuard &&
       appUpdate == other.appUpdate &&
       activityStats == other.activityStats &&
-      machine == other.machine;
+      machine == other.machine &&
+      globalProfileSettings == other.globalProfileSettings;
 
   @override
   int get hashCode => Object.hash(
@@ -143,6 +148,7 @@ class SettingsView {
     appUpdate,
     activityStats,
     machine,
+    globalProfileSettings,
   );
 
   /// Same view, told the screen it is drawn on.
@@ -164,5 +170,6 @@ class SettingsView {
     appUpdate: appUpdate,
     activityStats: activityStats,
     machine: machine,
+    globalProfileSettings: globalProfileSettings,
   );
 }

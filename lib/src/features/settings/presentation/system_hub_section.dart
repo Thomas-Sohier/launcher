@@ -6,9 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/diagnostics/models/health_check.dart';
+import 'package:switch_launcher/src/features/diagnostics/presentation/health_service_line.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/presentation/connection_widgets.dart';
+import 'package:switch_launcher/src/features/settings/presentation/grouped_list.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_rows.dart';
 import 'package:switch_launcher/src/providers/diagnostics_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
@@ -19,7 +21,7 @@ class SystemHubSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SettingsRows(
     builders: {
-      'Software update': (context, row) => ConsoleActionRow(
+      SettingsRowId.softwareUpdate: (context, row) => ConsoleActionRow(
         icon: row.def.icon,
         label: row.label,
         description: row.description,
@@ -30,9 +32,9 @@ class SystemHubSection extends StatelessWidget {
             : row.value,
         focused: row.focused,
       ),
-      'System information': (_, row) => _MachineCard(row),
-      'System health': (_, row) => _HealthCard(focused: row.focused),
-      'Reset launcher settings': (_, row) => ConsoleActionRow(
+      SettingsRowId.systemInformation: (_, row) => _MachineCard(row),
+      SettingsRowId.systemHealth: (_, row) => _HealthCard(focused: row.focused),
+      SettingsRowId.resetSettings: (_, row) => ConsoleActionRow(
         icon: row.def.icon,
         label: row.label,
         description: row.description,
@@ -57,12 +59,12 @@ class SystemInfoSubMenuSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final (index, def) in rows.indexed)
-            SettingsRow(
-              def.label,
+            SettingsRow.of(
+              def,
               builder: (_, row) => ReadingLine(
                 label: row.label,
                 value: row.value,
-                figure: _isFigure(def),
+                figure: def.figure,
                 first: index == 0,
                 last: index == rows.length - 1,
                 focused: row.focused,
@@ -73,10 +75,6 @@ class SystemInfoSubMenuSection extends StatelessWidget {
     );
   }
 }
-
-/// The names are texts; the rest is read digit by digit.
-bool _isFigure(RowDef def) =>
-    def.label != 'Machine' && def.label != 'Operating system';
 
 @immutable
 class _Values {
@@ -124,7 +122,7 @@ class _MachineCard extends ConsumerWidget {
             ReadingLine(
               label: strings.text(def.displayLabel),
               value: values.texts[index],
-              figure: _isFigure(def),
+              figure: def.figure,
               first: index == 0,
               last: index == readings.length - 1,
             ),
@@ -164,63 +162,15 @@ class _HealthCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final (index, check) in value.indexed)
-              CardLine(
+              GroupedLine(
                 padding: style.tableLinePadding,
                 first: index == 0,
                 last: index == value.length - 1,
-                child: _ServiceLine(check),
+                child: HealthServiceLine(check),
               ),
           ],
         ),
       },
-    );
-  }
-}
-
-class _ServiceLine extends StatelessWidget {
-  const _ServiceLine(this.check);
-
-  final HealthCheckItem check;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = context.style.connections;
-    final colors = context.style.colors;
-    final strings = context.launcher.strings;
-    final (state, tone) = switch (check.status) {
-      HealthStatus.ok => ('Active', style.serviceUp),
-      HealthStatus.warning => ('Warning', colors.warning),
-      HealthStatus.unavailable => ('Unavailable', colors.muted),
-      HealthStatus.error => ('Error', colors.danger),
-    };
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                strings.text(check.labelKey),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: style.tableValue,
-              ),
-              if (check.detail case final detail?)
-                Text(
-                  strings.text(detail),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: style.serviceDetail,
-                ),
-            ],
-          ),
-        ),
-        SizedBox(width: style.tableGap),
-        Text(
-          strings.text(state),
-          style: style.serviceState.copyWith(color: tone),
-        ),
-      ],
     );
   }
 }

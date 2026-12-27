@@ -6,48 +6,19 @@ qui est fait est dans git ; les décisions à retenir sont dans
 [`docs/archive/todo-termine.md`](docs/archive/todo-termine.md). Les bugs
 constatés sont dans [`BUGS.md`](BUGS.md).
 
-## Refonte 1:1 des maquettes — reprise (26/12/2026, travail non commité)
+## Interface des maquettes — à valider sur la console
 
-Fait : polices et icônes des maquettes, échelle `screenUnit`, menu rapide,
-accueil / modales / Guide, cadre des Paramètres, Profil, Apparence, Accueil,
-Audio, Perfs & profils jeux.
-
-- [ ] Terminer et relire Bibliothèque / Applications (maquettes 17 à 20),
-  Manettes / Énergie (21 à 24), Connexions / Système (25 à 29) : migration sur
-  `SettingsRows` (mode d'emploi en tête de `settings_rows.dart`). Vérifier sur
-  la cible les correctifs Wi-Fi (`A` sur le réseau actif ouvre sa page sans
-  couper le Wi-Fi, « Réassocier » rappelle `LinuxWifi.reconnect` /
-  `ActivateConnection` sans déconnecter).
-- [x] Supprimer `quick_ui_prefs_provider.dart` dès que plus rien ne l'importe.
-- [x] Capsule d'état de l'accueil dessinée vide quand il n'y a rien à montrer
-  (`_StatusCapsule` dans `status_bar.dart` se replie à `Size.zero` sans
-  redessiner ni casser l'isolation des slots).
-- [x] `motion_test.dart` (`settings and back` avec `animations: false`) :
-  `LauncherScrollbar` (`RawScrollbar` branché sur `context.motion.slow`)
-  remplace `Scrollbar` (qui ignorait `disableAnimations`). Reste à passer un
-  `tool/check.dart` complet hors charge.
-- [x] Documentation : README (en et fr), AGENTS.md (police Nunito remplacée +
-  table des captures complétée), `docs/ui-architecture.md`, `docs/SPEC.md`.
-- [ ] À valider sur la console : mode nuit (teinte), HDR, micro, luminosité et
-  volume depuis les Paramètres, palettes L4/L5/R4/R5, coût du flou derrière les
-  modales, enchaînement Guide → profil du jeu → retour, épaisseur du texte.
-
-## Refonte UI iso-maquette Bazzite (options sans backend à brancher)
-
-Options ajoutées dans l'interface pour être iso à la maquette (`bazzite-ui-handoff.zip`). La majorité est désormais branchée sur les vrais stores/ports ; il ne reste que ce qui dépend d'un port OS/matériel absent :
-
-- [x] **Brancher `GameConfigView` sur les vrais stores/ports** (`lib/src/features/settings/presentation/game_config_view.dart`) : `perfProfilesProvider`, `perfProfileApplierProvider`, `enhancementSessionProvider`, `controllerProfilesProvider` / `controllerProfileEditorProvider` / `globalTargetGamepadProvider`, réinitialisation par champ et globale. Seuls `HDR`, `Éclat des couleurs` et `Zone morte des sticks` restent locaux (pas de port OS/InputPlumber).
-- [x] **Localiser les libellés de `GameConfigView`** et des hubs Paramètres dans `lib/src/i18n/strings.dart` (tous passés via `AppStrings` EN/FR).
-- [x] **Menu rapide — état synchronisé de session** : `quick_ui_prefs_provider.dart` synchronise `Mode nuit`, `Micro`, `HDR`, `Color vibrance`, `Sortie audio`, `Rafraîchissement`, `Half-Rate Shading` et horloge GPU manuelle. `QuickWireGuardRow` lit le statut/IP réels et `FSR sharpness` apparaît directement sous `Filtre d'image` en mode `FSR`. *(Reste : ports Linux réels pour mode nuit, coupure micro, HDR, color vibrance.)*
-- [x] **Finitions Accueil / Modales / Guide** :
-  - Sous-titre matériel dynamique (`SystemInfo`) dans `PowerMenu`.
-  - Indicateur tunnel `WireGuard` actif dans la capsule de `StatusBar`.
-  - Pastille `healthy` en direct à côté du statut de session dans `OverlayMenu`.
-- [x] **Bibliothèque (`library_hub_section.dart`)** : `exeRunner` persisté via `SourcesSettings.exeRunner` + horodatage réel du rescan manuel (`_lastLibraryScanProvider`). *(Reste : compteurs dynamiques par source sans forcer le scan à l'ouverture des Paramètres.)*
-- [x] **Manettes (`controllers_hub_section.dart`)** : carte des manettes branchée sur `controllersDevicesProvider` / batteries + bascules *Pavé tactile* et *Gyroscope* branchées sur `padSensorsProvider` (synchronisées avec `quickUiPrefsProvider` si `PadSensors.unavailable`).
-- [x] **Énergie & écran (`power_display_hub_section.dart`)** : `smartDock`, `screenOff`, `autoSleep`, alertes batterie, `powerProfile`, `eco` et `chargeLimit` persistés et durcis ; bascule `HDR` synchronisée avec `quickUiPrefsProvider`. *(Reste : ports d'affichage pour résolution/fréquence native, HDR global et courbe de ventilation Z1 Extreme.)*
-- [x] **Système & appareil (`system_hub_section.dart`)** : *Santé des services* branchée sur `systemHealthProvider` + confirmation inline de réinitialisation (`configProvider.notifier.saveSettings(const Settings())`).
-- [x] **Remplacer `GameConfigPage` par `GameConfigView`** : route plein écran `/game-config` (`game_config_container.dart`), catégorie *Performance & game profiles* et sous-page `GameConfigSubPage` (`settings_page.dart`) montent désormais tous `GameConfigView` ; `game_config_page.dart` supprimé.
+- [ ] Mode nuit (teinte), HDR, micro, luminosité et volume depuis les
+  Paramètres.
+- [ ] Palettes L4/L5/R4/R5.
+- [ ] Coût du flou derrière les modales, épaisseur du texte.
+- [ ] Enchaînement Guide → profil du jeu → retour.
+- [ ] Limite d'images/s choisie dans la configuration de jeu : la fréquence
+  d'écran suit, et revient avec la limite remise à la valeur héritée.
+- [ ] Manette virtuelle choisie dans les Paramètres : appliquée par
+  InputPlumber et conservée après redémarrage.
+- [ ] Correctifs Wi-Fi : **A** sur le réseau en service ouvre sa page sans
+  couper le Wi-Fi ; « Réassocier sur la bande choisie » ne déconnecte pas.
 
 ## Fonctionnalités manquantes
 
@@ -71,8 +42,8 @@ Options ajoutées dans l'interface pour être iso à la maquette (`bazzite-ui-ha
 - [ ] **Icônes automatiques** : sans `icon`, une lettre sur dégradé. Chercher
   l'icône dans le thème freedesktop / le `Icon=` du `.desktop` correspondant à
   `exec` (Firefox, Kodi… en ont une).
-- [ ] **Catégorie Affichage** : `overscan_safe_area_fraction` seulement en
-  config ; écran de calibrage de l'overscan (repères aux coins).
+- [ ] **Overscan** : `overscan_safe_area_fraction` seulement en config ; écran
+  de calibrage (repères aux coins).
 - [x] **Catégorie Réseau** : *Paramètres › Connexions* (Wi-Fi, Bluetooth,
   WireGuard). L'adresse IP reste dans *Informations système*.
 - [x] **Gestion des applications (vague 3)** : `CatalogSourceKind.local`
@@ -87,6 +58,8 @@ Options ajoutées dans l'interface pour être iso à la maquette (`bazzite-ui-ha
 - [x] **Cache de jaquettes d'émulation** : index `URL → <sha1>.img`
   (`index.json`) dans `EmulatorLibrary` pointant vers le cache par contenu
   partagé avec les tuiles, sans doublon sur disque.
+- [ ] **Page Santé en français** : le détail du stockage (« 3.2 GB free (8%) »,
+  `linux_system_health.dart`) reste en anglais.
 - [ ] **Connexions, limites** : pas de réseau Wi-Fi masqué, WEP ou à identifiant
   (802.1X) ; pas d'implémentation hors Linux ni sans NetworkManager.
 - [ ] **Fond d'écran** : couleur unie ou image en config seulement ; pas de
@@ -105,7 +78,10 @@ Options ajoutées dans l'interface pour être iso à la maquette (`bazzite-ui-ha
   traduit dans `ShellController._startUp()`.
 - [x] **Échec du second Xwayland sans message** : remonte
   `CompositorWarning.secondaryXwaylandUnavailable` et affiche un toast traduit.
-- [ ] **Zones mortes des sticks** *(optionnel)* : pas de réglage de calibrage.
+- [ ] **Réglages sans port système**, absents de l'interface, à remettre avec
+  leur port : résolution par défaut, courbe de ventilation, égaliseur des
+  haut-parleurs, éclat des couleurs, zones mortes des sticks *(optionnel)*,
+  connexion automatique au démarrage.
 - [ ] **Ventilateur (mode silencieux / pleine vitesse)**, *bloqué côté noyau*
   (relevé du 23/12/2026) : aucun `fan*_input` ni `pwm*` sur la Legion Go
   (`yogafan` sans nœud `hwmon`). La lecture RPM et son affichage existent déjà

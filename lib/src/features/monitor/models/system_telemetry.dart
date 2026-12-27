@@ -19,20 +19,6 @@ class SystemTelemetry {
     this.fanRpm,
   }) : corePercents = List.unmodifiable(corePercents);
 
-  const SystemTelemetry.empty()
-    : cpuPercent = null,
-      corePercents = const [],
-      gpuPercent = null,
-      gpuClockMhz = null,
-      ramUsedBytes = null,
-      ramTotalBytes = null,
-      vramUsedBytes = null,
-      vramTotalBytes = null,
-      cpuTempC = null,
-      gpuTempC = null,
-      apuPowerWatts = null,
-      fanRpm = null;
-
   /// Aggregate CPU utilization (0..100).
   final int? cpuPercent;
 

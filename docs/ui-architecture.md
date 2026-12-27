@@ -94,8 +94,8 @@ packages/launcher_ui/lib/src/     présentation, sans Riverpod ni import de l'ap
                                   LauncherUiScope (voir « Thème »)
   touch/                          Touchable, TouchInput, TouchTarget
   widgets/                        FocusFrame (cadre de focus pulsé), aides boutons, ModalPanel,
-                                  PageHeaderBar, ligne de réglage et ses valeurs, navigation
-                                  des Paramètres, pastilles de tuile, jaquettes,
+                                  lignes et cartes Console* (console_controls.dart),
+                                  navigation des Paramètres, pastilles de tuile, jaquettes,
                                   LaunchScreen (écran de lancement)
 ```
 
@@ -156,7 +156,8 @@ catégorie dans le panneau de contenu ; la barre latérale reste.
 
 - `ApplicationSubPage(id)` : la configuration d'une application ajoutée
   (`ApplicationPage`). Ses lignes viennent de `kApplicationRows`
-  (`application_schema.dart`) et réutilisent `SettingRow` ; les valeurs à
+  (`application_schema.dart`) et se dessinent avec les composants `Console*`
+  (`console_controls.dart`) ; les valeurs à
   plusieurs choix passent par `RowEditor<MenuEntry>`.
 - `AddApplicationSubPage` : ce qui est installé (`AddApplicationList`), puis
   « Choisir un fichier… ». `installedApplicationsProvider` réunit les sources
@@ -299,7 +300,9 @@ nommé et ne change au plus que la couleur d'un rôle de texte
 `test/theme_debt_test.dart` fait échouer la suite sur `fontSize:`, `TextStyle(`,
 `Colors.*` / `Color(0x…)`, `.withValues(` / `withOpacity`, `BoxDecoration(`,
 `BoxShadow(`, `BorderRadius.circular(` et `* unit` / `* scale` hors du dossier
-thème, dans `lib/` comme dans `packages/launcher_ui/lib/`. Ses exceptions sont listées avec leur raison (`_exceptions`) : la
+thème, dans `lib/` comme dans `packages/launcher_ui/lib/`. Il refuse aussi les longueurs chiffrées (`EdgeInsets`, `SizedBox`, `Radius`) et
+les calculs sur un rôle du thème (`gap * 1.5`) dans un widget. Ses exceptions
+sont listées avec leur raison (`_exceptions`) : la
 géométrie de mise en page de `ResponsiveMetrics`, l'écran de secours de
 `main.dart` (affiché avant tout thème), et les palettes qui sont des données
 choisies par l'utilisateur (accents, images de profil, accent par défaut).
@@ -321,10 +324,17 @@ Deux niveaux, comme `UiTokens` / `AppTheme` du dépôt *kontrole* :
 |---|---|
 | `launcher_colors.dart` | `LauncherColors` (`ThemeExtension`) : palette par rôle — `background`, `surface`, `tile`, `onSurface`, `muted`, `divider`, `accent` / `accentGlow`, `danger`, `success`, `scrim*`, `dock*`… |
 | `launcher_text.dart` | `LauncherText` : styles de texte nommés par rôle et déjà à l'échelle — `screenTitle`, `categoryTitle`, `dialogTitle`, `menuItem`, `listItem`, `value`, `sectionLabel`, `body`, `bodyMuted`, `toast`, `hintGlyph`… La taille vient du `TextTheme`, jamais d'un littéral. |
-| `launcher_surfaces.dart` | `LauncherSurfaces` : décorations partagées — `panel` (carte modale avec ombre), `menuRow` / `listRow` (ligne focalisée), `rowRule`, `headerBar` / `footerBar`, `learningCard`, `toast`. |
+| `launcher_surfaces.dart` | `LauncherSurfaces` : décorations partagées — `panel` (carte modale avec ombre), `menuRow` / `listRow` (ligne focalisée), `rowRule`, `headerBar` / `footerBar`, `toast`. |
 | `launcher_radii.dart` | `LauncherRadii` : rayons partagés (`small`, `row`, `panel`, `toast`, `pill`). |
 | `launcher_focus.dart` | `LauncherFocusStyle` : géométrie, couleurs et mouvement du cadre de focus. |
 | `launcher_motion.dart` | `LauncherMotion` (`context.motion`) : durées `fast`, `press`, `exit`, `medium`, `bump`, `slow`, `page`, courbes `standard`, `emphasised`, `leaving`, et `ScrollController.scrollTo`. |
+| `launcher_space.dart` | `LauncherSpace` : échelle d'espacements partagée (`xs`, `sm`, `md`), à l'unité de l'écran. |
+| `lucide_icons.dart` | `LucideIcons` : glyphes Lucide, police fournie par l'application. |
+| `filled_icons.dart` | `FilledIcons` : icônes pleines (favori), tirées de la police Material. |
+| `battery_glyph_shape.dart` | `BatteryGlyphShape` : proportions de la batterie dessinée d'une manette. |
+| `connections_style.dart` | Métriques et surfaces de *Connexions* et *Système* : cartes de réseaux et d'appareils, tableaux de relevés. |
+| `game_config_style.dart` | Métriques et surfaces de la configuration de jeu, en plein écran ou dans les Paramètres. |
+| `keyboard_style.dart` | Métriques du clavier virtuel, à son unité (celle des modales, réduite si le panneau ne tient pas). |
 | `settings_style.dart`, `controllers_style.dart`, `modal_style.dart`, `home_style.dart`, `launch_style.dart` | Métriques et décorations propres à un écran (hauteur de ligne, marges, pastille, jaquette…), en getters déjà multipliés ; aussi la formule de l'unité de l'écran (`SettingsStyle.unitFor`, `ModalStyle.unitFor`). |
 
 Les trois façons de monter l'unité : `LauncherStyleScope(unit: metrics.scale)`
@@ -353,7 +363,7 @@ fenêtre trouvée se mette à dessiner), puis plus aucune image.
 | Enfoncement de l'élément validé (A ou toucher) | `press` 150 ms | `FocusFrame` |
 | Rebond contre un bord | `bump` 220 ms | `FocusFrame` |
 | Fond d'une ligne, libellés, titre sous la tuile, voyants des manettes | `fast` 120 ms | lignes, dock, `TileTitleBand`, `ControllerHint` |
-| Interrupteur, niveaux, valeur d'un stepper, défilements, toast, repli du menu rapide, dossier / section / filtre de l'accueil, catégorie et sous-page des Paramètres | `medium` 180 ms | `ToggleSwitch`, `LevelBar`, `ContentSwitcher`… |
+| Interrupteur, niveaux, valeur d'un stepper, défilements, toast, repli du menu rapide, dossier / section / filtre de l'accueil, catégorie et sous-page des Paramètres | `medium` 180 ms | `ConsoleToggleRow`, `ConsoleSliderCard`, `ContentSwitcher`… |
 | Sortie d'une modale ou d'un toast | `exit` 140 ms, fondu | `ModalPresence` |
 | Entrée d'une modale (fondu et zoom 0,96) ou d'un panneau latéral (glissement), clavier virtuel, écran de lancement | `slow` 220 ms, `standard` | `ModalPanel` |
 | Changement de page (fondu, léger glissement ou zoom) | `page` 260 ms, `standard` | `app/router.dart` |
@@ -490,6 +500,14 @@ apprentissage du Guide, LED, vibration, systèmes graphiques manquants) vient de
 prédicat `needs`. `SettingsNavNotifier` recalcule le provider à chaque usage
 (`ref.refresh`) ; la page le reçoit par `SettingsStructure`.
 
+## Désigner une catégorie ou une ligne
+
+Le code désigne les catégories par `SettingsCategoryId` et les lignes par
+`SettingsRowId` (`settings_schema.dart`), jamais par leur libellé ; seules les
+lignes visées par le code ont un identifiant. Le sous-titre d'une catégorie est
+dans `CatDef`. Les tables `builders`, `before` et `trailing` de `SettingsRows`
+(`settings_rows.dart`) sont indexées par `SettingsRowId`.
+
 ## Réglages à plusieurs valeurs
 
 Une ligne de Paramètres porte une action (`SettingsRowAction`, exécutée par
@@ -511,7 +529,7 @@ dure, `SettingsInput` route ←/→ et L/R vers
 **A** appelle `SettingsActions.saveEdit` (rien n'est écrit si la position n'a
 pas changé ; un changement de langue confirme dans la nouvelle langue), **B**
 abandonne le brouillon. La ligne affiche le brouillon entre deux chevrons,
-éteints aux bornes (`ValueStepper`) ; pastille, forme et niveau suivent la
+éteints aux bornes (`ConsoleStepperRow`) ; pastille, forme et niveau suivent la
 valeur en cours, et la place du libellé le plus large est réservée.
 
 ## Modèle de configuration
@@ -532,7 +550,7 @@ seulement s'il en lit tous les champs.
 
 `features/enhancements/` décrit chaque système (`Enhancement`, ses
 `EnhancementOption`) et le met en œuvre derrière `EnhancementPort`.
-`enhancementRows()` en tire les lignes de *Paramètres › Graphismes*,
+l'onglet *Graphismes* de la configuration de jeu les liste,
 `rowHelp()` la bulle d'aide (`features/help/`), `quickPinsProvider` les lignes
 ajoutées au menu rapide. Ce qui manque à la machine
 (`missingEnhancementsProvider`, relu par `refresh()` à l'ouverture d'un menu) et
@@ -546,6 +564,21 @@ transmet les changements au jeu en cours. Pour un jeu Steam, le système remplit
 dans `localconfig.vdf`, puis écrit à chaque lancement un plan que ce script lit
 et efface. Un plan encore là une fois le jeu démarré : Steam n'a pas gardé
 l'option (`ProcessLaunch.storeIssue`). Recette : `guide-developpeur.md` § 6.
+
+## Performances et lectures de la machine
+
+Le menu rapide, la configuration de jeu et les Paramètres partagent :
+
+- `perfSettingsProvider` (`quick_menu/application/perf_settings.dart`), le seul
+  chemin d'écriture d'un réglage de performance ou d'une option d'amélioration :
+  enregistrement dans le profil visé, mise en place sur la machine, retour
+  arrière si elle refuse. `pacedValues` / `pairedRefreshRate` y font suivre la
+  fréquence d'écran à la limite d'images ;
+- `machineReadingsProvider` (`quick_menu/application/machine_readings.dart`), le
+  seul lecteur des valeurs de la machine à l'ouverture d'une page : chacune dit
+  ce qu'elle lit, et rien n'est déclaré indisponible avant d'avoir été lu ;
+- `enhancements/models/graphics_status.dart` : moteur graphique actif (MAKO,
+  OptiScaler) et avertissements de conflit.
 
 ## Compositeur
 
@@ -872,7 +905,7 @@ uniques de `packages/launcher_ui/lib/src/theme/` :
     avec halo discret `accentHalo` (28 % de `accent`). Aucune pulsation
     continue.
   - **État actif** : `accent` plein avec `onAccent` contrasté selon la
-    luminance (`SegmentedChoice`, interrupteurs), ou `accentSoft` (18 %) +
+    luminance (`ConsoleSegmentedControl`, interrupteurs), ou `accentSoft` (18 %) +
     bordure 1 px `accentBorder` (42 %) + icône `accent` (tuiles radio,
     `WireGuard` actif, bouton d'onglet actif du rail `QuickMenu`, élément
     actif de sidebar).

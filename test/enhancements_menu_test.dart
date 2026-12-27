@@ -29,6 +29,8 @@ import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
+import 'support/game_config_items.dart';
+
 class _Config extends ConfigNotifier {
   _Config(this.initial);
 
@@ -158,10 +160,10 @@ void main() {
     expect(makoLoad.globalOnly, isFalse);
     expect(makoOutput.globalOnly, isFalse);
 
-    final globalOptions = buildGameConfigItems(
+    final globalOptions = allGameConfigItems(
       includeResetAll: false,
     ).whereType<GameConfigEnhancementItem>().map((i) => i.option).toList();
-    final perGameOptions = buildGameConfigItems(
+    final perGameOptions = allGameConfigItems(
       includeResetAll: true,
       gameSource: CatalogSourceKind.pcGame,
     ).whereType<GameConfigEnhancementItem>().map((i) => i.option).toList();
@@ -200,7 +202,7 @@ void main() {
         'optiscaler': EnhancementStatus.unsupported,
       });
 
-      final globalItems = buildGameConfigItems(
+      final globalItems = allGameConfigItems(
         includeResetAll: false,
         missing: missing,
       );
@@ -213,7 +215,7 @@ void main() {
         ['optiscaler', 'mako', 'fsr4'],
       );
 
-      final perGameItems = buildGameConfigItems(
+      final perGameItems = allGameConfigItems(
         includeResetAll: true,
         missing: missing,
         gameSource: CatalogSourceKind.pcGame,
@@ -269,7 +271,7 @@ void main() {
   test(
     'Per-game hides enhancements for manual Linux utilities, shows them for manual Windows targets',
     () {
-      final linuxUtility = buildGameConfigItems(
+      final linuxUtility = allGameConfigItems(
         includeResetAll: true,
         gameSource: CatalogSourceKind.manual,
         gameLaunchSpec: const ApplicationLaunchSpec(
@@ -278,7 +280,7 @@ void main() {
       ).whereType<GameConfigEnhancementItem>().toList();
       expect(linuxUtility, isEmpty);
 
-      final windowsExe = buildGameConfigItems(
+      final windowsExe = allGameConfigItems(
         includeResetAll: true,
         gameSource: CatalogSourceKind.manual,
         gameLaunchSpec: const ApplicationLaunchSpec(
@@ -295,7 +297,7 @@ void main() {
       CatalogSourceKind.flatpak,
       CatalogSourceKind.emulation,
     ]) {
-      final options = buildGameConfigItems(
+      final options = allGameConfigItems(
         includeResetAll: true,
         gameSource: source,
       ).whereType<GameConfigEnhancementItem>().map((i) => i.option).toList();

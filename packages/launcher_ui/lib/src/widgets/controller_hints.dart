@@ -97,23 +97,3 @@ class ModalHintFooter extends StatelessWidget {
     );
   }
 }
-
-/// Shared footer shell. Settings and Controllers use the same dimensions,
-/// alignment, background and divider so the action hints do not drift apart.
-class ControllerHintBar extends StatelessWidget {
-  const ControllerHintBar({super.key, required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = context.style;
-    return Container(
-      height: style.settings.footerHeight,
-      margin: style.settings.barMargin,
-      padding: style.settings.barMargin,
-      decoration: style.surfaces.footerBar,
-      child: Row(mainAxisAlignment: MainAxisAlignment.end, children: children),
-    );
-  }
-}

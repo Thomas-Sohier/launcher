@@ -17,9 +17,6 @@ class LogReadException implements Exception {
 
 /// Reads recent structured entries from the launcher's log destination.
 abstract interface class LogReaderPort {
-  /// Whether log reading is supported on this platform.
-  bool get isSupported;
-
   /// Returns up to [maxEntries] most recent log entries, newest first.
   ///
   /// A missing log file resolves to an empty list rather than throwing.
@@ -30,9 +27,6 @@ abstract interface class LogReaderPort {
 /// Fallback for platforms or tests without a file log reader.
 class UnsupportedLogReader implements LogReaderPort {
   const UnsupportedLogReader();
-
-  @override
-  bool get isSupported => false;
 
   @override
   Future<List<LogEntry>> readRecent({int maxEntries = 500}) async => const [];

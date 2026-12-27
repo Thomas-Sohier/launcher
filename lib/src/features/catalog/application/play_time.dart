@@ -45,6 +45,7 @@ class FilePlayTimeStore implements PlayTimeStore {
 
   final FileJsonStateStore<Map<String, Duration>> _store;
 
+  @visibleForTesting
   String get path => _store.path;
 
   /// Beyond this a value is damage, not play.

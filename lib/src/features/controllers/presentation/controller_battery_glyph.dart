@@ -28,7 +28,10 @@ class ControllerBatteryGlyph extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         CustomPaint(
-          size: Size(size * 1.05, size * .55),
+          size: Size(
+            size * BatteryGlyphShape.width,
+            size * BatteryGlyphShape.height,
+          ),
           painter: _BatteryPainter(
             fill: battery.fill,
             // An almost empty battery still reads as "low" through its
@@ -38,7 +41,11 @@ class ControllerBatteryGlyph extends StatelessWidget {
           ),
         ),
         if (battery.charging)
-          Icon(LucideIcons.zap, size: size * .7, color: colors.accent),
+          Icon(
+            LucideIcons.zap,
+            size: size * BatteryGlyphShape.bolt,
+            color: colors.accent,
+          ),
       ],
     );
   }
@@ -57,15 +64,15 @@ class _BatteryPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final stroke = size.height * .12;
-    final capWidth = size.width * .08;
+    final stroke = size.height * BatteryGlyphShape.stroke;
+    final capWidth = size.width * BatteryGlyphShape.capWidth;
     final body = Rect.fromLTWH(
       stroke / 2,
       stroke / 2,
       size.width - capWidth - stroke,
       size.height - stroke,
     );
-    final radius = Radius.circular(size.height * .22);
+    final radius = Radius.circular(size.height * BatteryGlyphShape.bodyRadius);
     canvas.drawRRect(
       RRect.fromRectAndRadius(body, radius),
       Paint()
@@ -77,21 +84,20 @@ class _BatteryPainter extends CustomPainter {
       RRect.fromRectAndRadius(
         Rect.fromLTWH(
           body.right + stroke / 2,
-          size.height * .3,
+          size.height * BatteryGlyphShape.capTop,
           capWidth,
-          size.height * .4,
+          size.height * BatteryGlyphShape.capHeight,
         ),
         Radius.circular(capWidth / 2),
       ),
       Paint()..color = outline,
     );
-    final inner = body.deflate(stroke * 1.2);
-    // A sliver stays visible on an empty battery.
-    final level = fill.clamp(.06, 1.0);
+    final inner = body.deflate(stroke * BatteryGlyphShape.chargeInset);
+    final level = fill.clamp(BatteryGlyphShape.minCharge, 1.0);
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(inner.left, inner.top, inner.width * level, inner.height),
-        Radius.circular(size.height * .1),
+        Radius.circular(size.height * BatteryGlyphShape.chargeRadius),
       ),
       Paint()..color = color,
     );

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart' show IconData;
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
+import 'package:switch_launcher/src/features/enhancements/application/enhancement_loaded.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
@@ -16,7 +17,6 @@ import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_port.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
-import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 
 export 'package:switch_launcher/src/features/quick_menu/models/perf_presentation.dart'
     show quickIcons, quickRowHelp, quickRowLabels;
@@ -150,9 +150,7 @@ QuickRowView _pinView(Ref ref, EnhancementOption option, AppStrings strings) {
   final follows =
       appId == null ||
       option.live &&
-          ref
-              .read(enhancementSessionProvider)
-              .isLoaded(enhancementOf(option), appId);
+          ref.watch(enhancementLoadedProvider((enhancementOf(option), appId)));
   return (
     text: quickChoiceLabel(strings, option, option.choice(value)),
     fraction: quickPinFraction(option, value),
@@ -219,7 +217,6 @@ class _Values {
       QuickRow.sharpness =>
         '${display.sharpness ?? 0} / ${DisplayPerfPort.maxSharpness}',
       QuickRow.gyroMode => gyroModeLabel(strings, gyro.mode),
-      QuickRow.vibrance => _none,
       _ => '',
     };
   }
@@ -260,7 +257,6 @@ class _Values {
       },
       QuickRow.sharpness =>
         (machine.perf.display.sharpness ?? 0) / DisplayPerfPort.maxSharpness,
-      QuickRow.vibrance => 0,
       _ => null,
     };
   }

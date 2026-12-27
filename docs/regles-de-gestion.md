@@ -197,7 +197,7 @@ fermeture). Tests : `quick_menu_test.dart`,
 | RG-PERF-12 | Le pavé tactile et le gyroscope sont des réglages de la **console**, pas du profil d'un jeu. Le choix est enregistré, puis remis au démarrage et à chaque retour de la manette (veille, redémarrage d'InputPlumber). |
 | RG-PERF-13 | Un capteur jamais réglé dans le menu garde l'état donné par la console ; un changement refusé affiche un message et n'est pas enregistré. |
 | RG-PERF-14 | En jeu, le menu rapide montre le processeur (part de **tous** les cœurs) et la mémoire du jeu, en lecture seule. Un chiffre inconnu est absent (aucune ligne s'ils le sont tous) ; rien depuis l'accueil. |
-| RG-PERF-15 | Une option de *Paramètres › Graphismes* ajoutée au menu rapide suit RG-PERF-02, 03 et 10. Elle est masquée si son système manque ou si l'option dont elle dépend est coupée ; sans effet sur le jeu en cours (coupée pour Steam, extension Flatpak absente…), elle est grisée et dit pourquoi. |
+| RG-PERF-15 | Une option de *Paramètres › Perfs & profils jeux › Graphismes* ajoutée au menu rapide suit RG-PERF-02, 03 et 10. Elle est masquée si son système manque ou si l'option dont elle dépend est coupée ; sans effet sur le jeu en cours (coupée pour Steam, extension Flatpak absente…), elle est grisée et dit pourquoi. |
 | RG-PERF-16 | Une option qui ne change pas en jeu, ou dont le système n'a pas été chargé au démarrage du jeu, dit qu'elle s'appliquera au prochain démarrage. |
 | RG-PERF-17 | Un système graphique qui échoue affiche un message ; le jeu démarre sans lui. |
 | RG-PERF-18 | Les options de lancement d'un jeu Steam ne sont modifiées que Steam fermé, après une copie, et seulement par l'ajout ou le retrait de notre commande. Une ligne ambiguë n'est pas touchée. Un échec est dit, et le jeu démarre quand même. |
@@ -205,6 +205,7 @@ fermeture). Tests : `quick_menu_test.dart`,
 | RG-PERF-20 | Un réglage fait à la main sur un champ d'une couche l'annule : la valeur choisie reste, le reste de la couche garde la sienne jusqu'à la fermeture du jeu. Le mode éco se réarme après une charge, le profil secteur / batterie au prochain branchement ou débranchement. |
 | RG-PERF-21 | Un plafond ne quitte pas le mode `low-power` (sauf si le profil secteur l'a déjà fait). Celui de la batterie ne le quitte pas non plus. |
 | RG-PERF-22 | La consommation d'un jeu est relevée une fois par minute, sur batterie et jeu à l'écran seulement, et moyennée par TDP. Rien n'est affiché avant 5 min. Le launcher ne change aucun réglage d'après ces chiffres. |
+| RG-PERF-23 | La fréquence d'écran suit la limite d'images, depuis le menu rapide, la configuration de jeu et les Paramètres : la plus basse fréquence de l'écran qui en est un multiple, sinon la plus basse qui suffit, la plus haute sans limite. Remettre la limite à « hériter » retire aussi la fréquence qu'elle avait amenée ; une fréquence choisie autrement reste. |
 
 ## 6. Batteries et notifications — `RG-NOT`
 
@@ -236,7 +237,7 @@ Tests : `config_test.dart`, `config_reload_test.dart`,
 | RG-CFG-06 | Un réglage à plusieurs valeurs (nombre ou liste) se modifie en brouillon : **A** entre dans la ligne, **←/→** changent, **A** enregistre, **B** annule. Une valeur inchangée n'écrit rien ; une valeur hors liste est conservée. Un interrupteur bascule dès **A**. |
 | RG-CFG-07 | Les dossiers inconnus de cette version dans `folder_sources` sont conservés à l'enregistrement. |
 | RG-CFG-08 | Changer de langue confirme dans la langue choisie. |
-| RG-CFG-09 | `animations` (*Affichage › Animations*, actif par défaut) coupé, chaque changement est immédiat, dans la fenêtre principale comme dans la fenêtre Guide. L'option d'accessibilité du système coupe les animations quel que soit le réglage. Une animation ne retarde jamais une entrée. |
+| RG-CFG-09 | `animations` (*Apparence › Animations de l'interface*, actif par défaut) coupé, chaque changement est immédiat, dans la fenêtre principale comme dans la fenêtre Guide. L'option d'accessibilité du système coupe les animations quel que soit le réglage. Une animation ne retarde jamais une entrée. |
 
 ## 8. Où sont les données
 

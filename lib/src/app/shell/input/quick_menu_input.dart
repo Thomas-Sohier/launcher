@@ -8,6 +8,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:switch_launcher/src/app/shell/input/press_again.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
@@ -19,6 +20,7 @@ import 'package:switch_launcher/src/features/quick_menu/application/connectivity
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/epp_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/machine_readings.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
@@ -48,9 +50,9 @@ class QuickMenuInput extends ShellInput {
     ref.listen(modalProvider, (_, next) {
       if (next is QuickMenuState) {
         _last = next;
-        if (next.selected != QuickRow.airplane) _airplaneArmedAt = null;
+        if (next.selected != QuickRow.airplane) _airplane.disarm();
       } else {
-        _airplaneArmedAt = null;
+        _airplane.disarm();
       }
     });
     // Refresh open Quick Menu values after background perf mutations finish.
@@ -65,17 +67,18 @@ class QuickMenuInput extends ShellInput {
   void _onPerfMutated() {
     if (!ref.mounted || ref.read(modalProvider) is! QuickMenuState) return;
     run(
-      Future.wait([
-        ref.read(quickSettingsProvider.notifier).load(),
-        ref.read(perfMenuProvider.notifier).refreshLive(),
-        ref.read(eppStateProvider.notifier).refresh(),
-      ]),
+      _readings.read({
+        MachineReading.levels,
+        MachineReading.display,
+        MachineReading.epp,
+      }),
     );
   }
 
+  MachineReadings get _readings => ref.read(machineReadingsProvider.notifier);
+
   QuickMenuState? _last;
-  Duration? _airplaneArmedAt;
-  static const _airplaneConfirmWindow = Duration(seconds: 4);
+  final _airplane = PressAgain();
 
   /// A sliding finger: shown at once, written once it rests this long.
   static const slideSettle = Duration(milliseconds: 120);
@@ -155,19 +158,16 @@ class QuickMenuInput extends ShellInput {
       'quick menu displayed ${pressed.elapsedMilliseconds} ms after the press '
       '(over ${game != null ? '"${game.applicationId}"' : 'home'})',
     );
-    await Future.wait([
-      loading ?? ref.read(quickSettingsProvider.notifier).load(),
-      scanning,
-      ref.read(connectivityProvider.notifier).load(),
-      ref.read(padSensorsProvider.notifier).load(),
-      ref.read(systemTogglesProvider.notifier).refresh(),
-      ref.read(audioRoutesProvider.notifier).refresh(),
-      ref.read(eppStateProvider.notifier).refresh(),
-      ref
-          .read(perfMenuProvider.notifier)
-          .load(appId: game?.applicationId, appTitle: game?.title),
-    ]);
-    ref.read(quickValuesReadProvider.notifier).markRead();
+    await _readings.read(
+      MachineReading.values.toSet(),
+      started: {
+        MachineReading.levels: ?loading,
+        MachineReading.enhancements: scanning,
+        MachineReading.display: ref
+            .read(perfMenuProvider.notifier)
+            .load(appId: game?.applicationId, appTitle: game?.title),
+      },
+    );
     final current = ref.read(modalProvider);
     if (current is! QuickMenuState) return;
     // The first row that does something is only known now, unless the player
@@ -214,7 +214,7 @@ class QuickMenuInput extends ShellInput {
 
   Future<void> close() async {
     Log.quickMenu.info('quick menu close requested');
-    _airplaneArmedAt = null;
+    _airplane.disarm();
     sfx(SoundEffect.menuClose);
     modal.hide();
     await lifecycle?.closeQuickMenu();
@@ -660,7 +660,6 @@ class QuickMenuInput extends ShellInput {
             QuickRow.touchpad ||
             QuickRow.gyroscope ||
             QuickRow.hdr ||
-            QuickRow.vibrance ||
             QuickRow.scope ||
             QuickRow.advanced:
           break; // never adjusted
@@ -731,15 +730,11 @@ class QuickMenuInput extends ShellInput {
   Future<void> _toggle(QuickRow row) async {
     if (row == QuickRow.airplane &&
         ref.read(connectivityProvider).airplane == false) {
-      final now = ref.read(monotonicClockProvider)();
-      final armedAt = _airplaneArmedAt;
-      if (armedAt == null || now - armedAt >= _airplaneConfirmWindow) {
-        _airplaneArmedAt = now;
+      if (!_airplane.press(ref.read(monotonicClockProvider)())) {
         sfx(SoundEffect.move);
         say('Press A again to enable Airplane mode (turns off Bluetooth)');
         return;
       }
-      _airplaneArmedAt = null;
     }
     sfx(SoundEffect.move);
     await _write(() async {

@@ -65,7 +65,7 @@ class ApplicationRowDef {
     this.editor,
     this.value,
     this.canClear,
-    this.enabledWhen,
+    this.unavailable,
   });
 
   final ApplicationField field;
@@ -95,11 +95,12 @@ class ApplicationRowDef {
   /// Y empties the value while this holds.
   final bool Function(MenuEntry entry)? canClear;
 
-  /// The row has no effect otherwise: dimmed and skipped by the cursor.
-  final bool Function(MenuEntry entry, Settings settings)? enabledWhen;
+  /// Why the row has no effect (AppStrings key), null when it has: dimmed with
+  /// the reason, and skipped by the cursor.
+  final String? Function(MenuEntry entry, Settings settings)? unavailable;
 
   bool isEnabled(MenuEntry entry, Settings settings) =>
-      enabledWhen?.call(entry, settings) ?? true;
+      unavailable?.call(entry, settings) == null;
 
   String labelFor(MenuEntry entry, AppStrings strings) =>
       nameOf?.call(entry, strings) ?? strings.text(label);
@@ -178,7 +179,7 @@ final List<ApplicationRowDef> kApplicationRows = List.unmodifiable([
     description: 'Shows the application in the favourites row',
     on: (e, s) => s.home.favoriteEntries.contains(manualCatalogId(e.id)),
     // Hiding a tile also takes it out of the favourites.
-    enabledWhen: (e, s) => !_hidden(e, s),
+    unavailable: (e, s) => _hidden(e, s) ? 'Hidden from the home screen' : null,
   ),
   const ApplicationRowDef(
     ApplicationField.hidden,
@@ -208,7 +209,9 @@ final List<ApplicationRowDef> kApplicationRows = List.unmodifiable([
     'Pause in the background',
     description: 'Suspends the process under the Guide menu and on the home',
     editor: _pauseEditor,
-    enabledWhen: (e, s) => guideChoice(e.guideAction) == GuideAction.pauseMenu,
+    unavailable: (e, s) => guideChoice(e.guideAction) == GuideAction.pauseMenu
+        ? null
+        : 'Only when the Guide button opens the pause menu',
   ),
   ApplicationRowDef(
     ApplicationField.performance,

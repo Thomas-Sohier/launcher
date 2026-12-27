@@ -110,11 +110,6 @@ class PerfProfilesNotifier extends AsyncNotifier<PerfProfiles> {
     return _latest = loaded;
   }
 
-  GamePerfProfile resolveConfigForGame(String appId) =>
-      (_latest ?? state.value ?? PerfProfiles.empty).resolveConfigForGame(
-        appId,
-      );
-
   Future<void> setGlobal(GamePerfProfile profile) =>
       _update((profiles) => profiles.withGlobal(profile));
 

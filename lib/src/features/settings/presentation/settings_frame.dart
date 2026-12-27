@@ -4,6 +4,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/features/battery/presentation/battery_icon.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/status_bar.dart'
     show NetworkStatusIcon;
 import 'package:switch_launcher/src/features/settings/application/settings_hints.dart';
@@ -138,12 +139,7 @@ class _BarReadings extends StatelessWidget {
               color: colors.healthySoft,
             ),
           Icon(
-            switch (battery.percent) {
-              > 80 => LucideIcons.batteryFull,
-              > 35 => LucideIcons.batteryMedium,
-              > 10 => LucideIcons.batteryLow,
-              _ => LucideIcons.battery,
-            },
+            batteryIcon(battery),
             size: settings.statusBatterySize,
             color: battery.low ? colors.danger : colors.healthySoft,
           ),

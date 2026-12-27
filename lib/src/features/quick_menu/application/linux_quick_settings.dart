@@ -455,6 +455,3 @@ class LinuxQuickSettings implements QuickSettingsPort {
   if (v == null) return null;
   return (volume: v.clamp(0.0, 1.0), muted: out.contains('[MUTED]'));
 }
-
-/// `Volume: 0.45` ou `Volume: 0.45 [MUTED]` → 0.45 ; null si illisible.
-double? parseWpctlVolume(String out) => parseWpctlVolumeState(out)?.volume;

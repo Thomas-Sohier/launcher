@@ -6,8 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/launcher_scope_host.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/game_usage_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/machine_readings.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_menu.dart';
@@ -271,7 +271,9 @@ void main() {
       );
       expect(port.reads, 0);
 
-      c.read(quickValuesReadProvider.notifier).markRead();
+      c.read(machineReadingsProvider.notifier).markRead({
+        MachineReading.levels,
+      });
       c
           .read(modalProvider.notifier)
           .show(const QuickMenuState(tab: QuickMenuTab.performance));

@@ -91,7 +91,7 @@ class LauncherStyle {
     colors,
     radii,
   );
-  late final KeyboardStyle keyboard = KeyboardStyle(unit, colors);
+  late final KeyboardStyle keyboard = KeyboardStyle(unit);
 
   @override
   bool operator ==(Object other) =>

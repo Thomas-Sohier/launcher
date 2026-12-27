@@ -58,12 +58,6 @@ class LevelOsdNotifier extends Notifier<LevelOsd?> {
     _showFallback(level);
   }
 
-  void clear() {
-    _requestId++;
-    _timer?.cancel();
-    state = null;
-  }
-
   void _showFallback(LevelOsd level) {
     _timer?.cancel();
     state = level;

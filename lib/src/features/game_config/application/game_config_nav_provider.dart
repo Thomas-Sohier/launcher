@@ -347,12 +347,6 @@ class GameConfigNavNotifier extends Notifier<GameConfigNavState> {
     return true;
   }
 
-  bool leaveContent() {
-    if (!state.onContent) return false;
-    state = state.copyWith(area: GameConfigArea.categories);
-    return true;
-  }
-
   bool up() {
     if (!state.onContent) return previousCategory();
     final maxIndex = _activeItems.length - 1;
@@ -406,10 +400,10 @@ class GameConfigNavNotifier extends Notifier<GameConfigNavState> {
     return true;
   }
 
-  bool selectCategory(int index, {bool enter = false}) {
+  bool selectCategory(int index) {
     final categories = _categories(state.mode);
     if (index < 0 || index >= categories.length) return false;
-    final area = enter ? GameConfigArea.content : GameConfigArea.categories;
+    const area = GameConfigArea.categories;
     if (index == state.categoryIndex && area == state.area) return false;
     state = state.copyWith(
       categoryIndex: index,
@@ -429,6 +423,7 @@ class GameConfigNavNotifier extends Notifier<GameConfigNavState> {
 
   /// Moves focus directly to [target] inside whichever visible category owns
   /// it, returning the row index within that category (or -1 if not found).
+  @visibleForTesting
   int focusItem(bool Function(GameConfigItem item) predicate) {
     final categories = _categories(state.mode);
     for (var c = 0; c < categories.length; c++) {

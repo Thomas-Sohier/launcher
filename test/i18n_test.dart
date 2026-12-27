@@ -1,5 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/i18n/strings.dart';
+
+import 'support/dart_literals.dart';
 
 void main() {
   test(
@@ -11,7 +16,6 @@ void main() {
       expect(french.text('Resume'), 'Reprendre');
       expect(english.text('Resume'), 'Resume');
       expect(french.applicationCount(2), '2 applications');
-      expect(english.connectedControllers(1), '1 controller connected');
       expect(french.labelled('Volume', '80 %'), 'Volume : 80 %');
       expect(english.labelled('Volume', '80 %'), 'Volume: 80 %');
     },
@@ -21,6 +25,46 @@ void main() {
     expect(
       const AppStrings('fr').text('Application title'),
       'Application title',
+    );
+  });
+
+  test('every translation key is still written somewhere in the code', () {
+    final written = <String>{};
+    for (final root in ['lib', 'packages']) {
+      for (final file in Directory(root).listSync(recursive: true)) {
+        final parts = p.split(file.path);
+        if (file is! File ||
+            !file.path.endsWith('.dart') ||
+            parts.contains('test') ||
+            parts.contains('.dart_tool')) {
+          continue;
+        }
+        var source = file.readAsStringSync();
+        // The translation table itself does not count, the methods above it do.
+        if (p.basename(file.path) == 'strings.dart') {
+          source = source.substring(0, source.indexOf('const _fr = '));
+        }
+        written.addAll(dartLiterals(source));
+      }
+    }
+
+    expect(
+      AppStrings.translationKeys.where((key) => !written.contains(key)),
+      isEmpty,
+      reason: 'remove these keys from strings.dart',
+    );
+  });
+
+  test('literals are read as the compiler joins them', () {
+    expect(
+      dartLiterals(r'''
+        // 'commented out'
+        /* 'also' */
+        a('Two ' 'halves',
+          "it\'s\n" r'\n');
+        b('${c('inside')} tail');
+      '''),
+      unorderedEquals(['Two halves', "it's\n\\n", 'inside']),
     );
   });
 }

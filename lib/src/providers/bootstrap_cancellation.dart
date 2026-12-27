@@ -8,8 +8,6 @@ class BootstrapCancellation {
   final _callbacks = <FutureOr<void> Function()>[];
   bool _cancelled = false;
 
-  bool get isCancelled => _cancelled;
-
   void register(FutureOr<void> Function() callback) {
     if (_cancelled) {
       unawaited(_invoke(callback));

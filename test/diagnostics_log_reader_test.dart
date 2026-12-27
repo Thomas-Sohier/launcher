@@ -24,9 +24,6 @@ class _FakeLogReader implements LogReaderPort {
   int readCount = 0;
 
   @override
-  bool get isSupported => true;
-
-  @override
   Future<List<LogEntry>> readRecent({int maxEntries = 500}) async {
     readCount++;
     if (error != null) throw error!;
@@ -115,7 +112,6 @@ void main() {
       final reader = FileLogReader(
         logPath: p.join(tempDir.path, 'missing.log'),
       );
-      expect(reader.isSupported, isTrue);
       expect(await reader.readRecent(), isEmpty);
     });
 
@@ -166,14 +162,10 @@ void main() {
       expect(entries.first.message, 'entry-199-éàü');
     });
 
-    test(
-      'UnsupportedLogReader reports unsupported and returns empty',
-      () async {
-        const reader = UnsupportedLogReader();
-        expect(reader.isSupported, isFalse);
-        expect(await reader.readRecent(), isEmpty);
-      },
-    );
+    test('UnsupportedLogReader returns empty', () async {
+      const reader = UnsupportedLogReader();
+      expect(await reader.readRecent(), isEmpty);
+    });
   });
 
   group('LogViewerNotifier', () {

@@ -3,8 +3,10 @@ import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_device.dart';
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
+import 'package:switch_launcher/src/features/bluetooth/presentation/bluetooth_device_icon.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
+import 'package:switch_launcher/src/features/controllers/models/controllers_touch.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controller_summary.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_frame.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_preview.dart';
@@ -24,13 +26,6 @@ class ControllersPage extends StatefulWidget {
     this.unmatchedBatteries = const [],
     this.errorMessage,
     this.fixedStatus,
-    this.onSelect,
-    this.onPowerOnBluetooth,
-    this.onToggleScan,
-    this.onPairAndConnect,
-    this.onConnect,
-    this.onDisconnect,
-    this.onForget,
   });
 
   final List<InputDeviceInfo> devices;
@@ -47,14 +42,6 @@ class ControllersPage extends StatefulWidget {
 
   /// Readings of the top bar frozen for previews; null follows the machine.
   final SettingsBarStatus? fixedStatus;
-
-  final ValueChanged<int>? onSelect;
-  final VoidCallback? onPowerOnBluetooth;
-  final VoidCallback? onToggleScan;
-  final ValueChanged<String>? onPairAndConnect;
-  final ValueChanged<String>? onConnect;
-  final ValueChanged<String>? onDisconnect;
-  final ValueChanged<String>? onForget;
 
   @override
   State<ControllersPage> createState() => _ControllersPageState();
@@ -110,32 +97,10 @@ class _ControllersPageState extends State<ControllersPage> {
     _ => null,
   };
 
-  /// A tap does what A does on the entry it hits.
-  VoidCallback? _tap(int index, VoidCallback? action) =>
-      widget.onSelect == null || action == null
-      ? null
-      : () {
-          widget.onSelect!(index);
-          action();
-        };
-
-  /// What A does to a Bluetooth device; null while it is busy.
-  VoidCallback? _activation(BluetoothDevice device) {
-    final address = device.address;
-    if (address == _busyAddress) return null;
-    final action = device.connected
-        ? widget.onDisconnect
-        : device.paired
-        ? widget.onConnect
-        : widget.onPairAndConnect;
-    return action == null ? null : () => action(address);
-  }
-
-  VoidCallback? _forgetting(BluetoothDevice device) {
-    final forget = widget.onForget;
-    if (forget == null || device.address == _busyAddress) return null;
-    return () => forget(device.address);
-  }
+  /// One tap acts: it takes the cursor to the entry [index], then presses
+  /// [key] on it.
+  TouchItem _target(int index, [NavKey? key = NavKey.a]) =>
+      TouchItem(TouchArea.controllers, ControllersTouch(index, key));
 
   @override
   Widget build(BuildContext context) {
@@ -291,9 +256,13 @@ class _ControllersPageState extends State<ControllersPage> {
             item: entry.item,
             battery: controllerBattery(entry.item, widget.batteries),
             focused: entry.index == widget.selectedIndex,
-            onTap: switch (entry.item.bluetooth) {
-              final device? => _tap(entry.index, _activation(device)),
-              null => _tap(entry.index, () {}),
+            target: switch (entry.item.bluetooth) {
+              final device? when device.address == _busyAddress => null,
+              // Without Bluetooth there is nothing to do but select it.
+              final device => _target(
+                entry.index,
+                device == null ? null : NavKey.a,
+              ),
             },
           ),
         ],
@@ -337,12 +306,7 @@ class _ControllersPageState extends State<ControllersPage> {
                   ),
                   scanning: scanning,
                   focused: actionIndex == widget.selectedIndex,
-                  onTap: _tap(
-                    actionIndex,
-                    state is BluetoothPoweredOff
-                        ? widget.onPowerOnBluetooth
-                        : widget.onToggleScan,
-                  ),
+                  target: _target(actionIndex),
                 ),
               ),
           ],
@@ -374,8 +338,12 @@ class _ControllersPageState extends State<ControllersPage> {
                   device: entry.item.device,
                   busy: entry.item.device.address == _busyAddress,
                   focused: entry.index == widget.selectedIndex,
-                  onTap: _tap(entry.index, _activation(entry.item.device)),
-                  onForget: _tap(entry.index, _forgetting(entry.item.device)),
+                  target: entry.item.device.address == _busyAddress
+                      ? null
+                      : _target(entry.index),
+                  forget: entry.item.device.address == _busyAddress
+                      ? null
+                      : _target(entry.index, NavKey.x),
                 ),
               ],
             ],
@@ -433,14 +401,14 @@ class _HubCard extends StatelessWidget {
     required this.child,
     this.focused = false,
     this.active = false,
-    this.onTap,
+    this.target,
   });
 
   final EdgeInsets padding;
   final Widget child;
   final bool focused;
   final bool active;
-  final VoidCallback? onTap;
+  final TouchTarget? target;
 
   @override
   Widget build(BuildContext context) {
@@ -448,20 +416,17 @@ class _HubCard extends StatelessWidget {
       focused: focused,
       active: active,
     );
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: context.motion.fast,
-        curve: context.motion.standard,
-        // The border is drawn inside the card: it takes no room of its own.
-        padding: padding
-            .subtract(decoration.padding)
-            .clamp(EdgeInsets.zero, EdgeInsetsGeometry.infinity),
-        decoration: decoration,
-        child: child,
-      ),
+    final card = AnimatedContainer(
+      duration: context.motion.fast,
+      curve: context.motion.standard,
+      // The border is drawn inside the card: it takes no room of its own.
+      padding: padding
+          .subtract(decoration.padding)
+          .clamp(EdgeInsets.zero, EdgeInsetsGeometry.infinity),
+      decoration: decoration,
+      child: child,
     );
+    return _Tap(target: target, child: card);
   }
 }
 
@@ -471,13 +436,13 @@ class _ControllerCard extends StatelessWidget {
     required this.item,
     required this.battery,
     required this.focused,
-    this.onTap,
+    this.target,
   });
 
   final ConnectedControllerItem item;
   final ControllerBattery? battery;
   final bool focused;
-  final VoidCallback? onTap;
+  final TouchTarget? target;
 
   @override
   Widget build(BuildContext context) {
@@ -491,7 +456,7 @@ class _ControllerCard extends StatelessWidget {
     final halves = item.detachableBatteries;
     return _HubCard(
       focused: focused,
-      onTap: onTap,
+      target: target,
       padding: controllers.cardPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -644,56 +609,53 @@ class _SearchButton extends StatelessWidget {
     required this.label,
     required this.scanning,
     required this.focused,
-    this.onTap,
+    this.target,
   });
 
   final String label;
   final bool scanning;
   final bool focused;
-  final VoidCallback? onTap;
+  final TouchTarget? target;
 
   @override
   Widget build(BuildContext context) {
     final style = context.style;
     final controllers = style.controllers;
     final color = scanning ? style.colors.accentOn : style.colors.rowLabel;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: context.motion.fast,
-        curve: context.motion.standard,
-        foregroundDecoration: style.surfaces.controllerSearchRing(
-          focused: focused,
-        ),
-        decoration: style.surfaces.controllerSearch(scanning: scanning),
-        padding: controllers.scanPadding,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (scanning)
-              SizedBox.square(
-                dimension: controllers.scanIconSize,
-                child: CircularProgressIndicator(
-                  strokeWidth: style.surfaces.consoleFocusWidth,
-                  color: color,
-                ),
-              )
-            else
-              Icon(
-                LucideIcons.refreshCw,
-                size: controllers.scanIconSize,
+    final card = AnimatedContainer(
+      duration: context.motion.fast,
+      curve: context.motion.standard,
+      foregroundDecoration: style.surfaces.controllerSearchRing(
+        focused: focused,
+      ),
+      decoration: style.surfaces.controllerSearch(scanning: scanning),
+      padding: controllers.scanPadding,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (scanning)
+            SizedBox.square(
+              dimension: controllers.scanIconSize,
+              child: CircularProgressIndicator(
+                strokeWidth: style.surfaces.consoleFocusWidth,
                 color: color,
               ),
-            SizedBox(width: controllers.scanGap),
-            Text(
-              label,
-              style: style.text.compactButtonStrong.copyWith(color: color),
+            )
+          else
+            Icon(
+              LucideIcons.refreshCw,
+              size: controllers.scanIconSize,
+              color: color,
             ),
-          ],
-        ),
+          SizedBox(width: controllers.scanGap),
+          Text(
+            label,
+            style: style.text.compactButtonStrong.copyWith(color: color),
+          ),
+        ],
       ),
     );
+    return _Tap(target: target, child: card);
   }
 }
 
@@ -703,15 +665,15 @@ class _BluetoothDeviceCard extends StatelessWidget {
     required this.device,
     required this.busy,
     required this.focused,
-    this.onTap,
-    this.onForget,
+    this.target,
+    this.forget,
   });
 
   final BluetoothDevice device;
   final bool busy;
   final bool focused;
-  final VoidCallback? onTap;
-  final VoidCallback? onForget;
+  final TouchTarget? target;
+  final TouchTarget? forget;
 
   @override
   Widget build(BuildContext context) {
@@ -728,12 +690,12 @@ class _BluetoothDeviceCard extends StatelessWidget {
     return _HubCard(
       focused: focused,
       active: device.connected,
-      onTap: onTap,
+      target: target,
       padding: controllers.devicePadding,
       child: Row(
         children: [
           Icon(
-            device.isAudio ? LucideIcons.headphones : LucideIcons.bluetooth,
+            bluetoothDeviceIcon(device),
             size: controllers.iconSize,
             color: device.connected ? colors.accent : colors.rowIcon,
           ),
@@ -787,9 +749,8 @@ class _BluetoothDeviceCard extends StatelessWidget {
             ),
           if (device.paired) ...[
             SizedBox(width: controllers.deviceActionGap),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onForget,
+            _Tap(
+              target: forget,
               child: SizedBox.square(
                 dimension: controllers.forgetBox,
                 child: Icon(
@@ -805,6 +766,20 @@ class _BluetoothDeviceCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// [child] under the finger; inert without [target], while a device is busy.
+class _Tap extends StatelessWidget {
+  const _Tap({required this.target, required this.child});
+
+  final TouchTarget? target;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => switch (target) {
+    final target? => Touchable(target: target, child: child),
+    null => child,
+  };
 }
 
 /// A card that only explains.

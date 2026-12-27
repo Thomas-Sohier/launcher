@@ -9,7 +9,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_port.dart';
+import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_device.dart';
+import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
+import 'package:switch_launcher/src/features/controllers/presentation/controllers_container.dart';
+import 'package:switch_launcher/src/features/diagnostics/application/log_reader_port.dart';
+import 'package:switch_launcher/src/features/diagnostics/application/log_viewer_provider.dart';
+import 'package:switch_launcher/src/features/diagnostics/models/log_entry.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/dock_action.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
@@ -29,15 +36,20 @@ import 'package:switch_launcher/src/features/session_switch/models/session_switc
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_schema.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
+import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/connectivity_providers.dart';
+import 'package:switch_launcher/src/providers/diagnostics_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/power_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 import 'support/lifecycle_fakes.dart';
 
@@ -114,6 +126,65 @@ class _FrozenController extends AppController {
   final bool hasPendingLaunch;
 }
 
+class _FakeBluetooth implements BluetoothPort {
+  final calls = <String>[];
+
+  @override
+  Future<void> dispose() async {}
+
+  @override
+  Stream<BluetoothState> watch() => Stream.value(
+    const BluetoothReady(
+      devices: [
+        BluetoothDevice(
+          address: 'AA:BB:CC:DD:EE:FF',
+          name: '8BitDo Pro 2',
+          isGamepad: true,
+          batteryPercent: 72,
+        ),
+        BluetoothDevice(address: '11', name: 'Headset', paired: true),
+      ],
+      scanning: false,
+    ),
+  );
+
+  @override
+  Future<void> setPowered({required bool powered}) async {}
+
+  @override
+  Future<void> startDiscovery() async => calls.add('startDiscovery');
+
+  @override
+  Future<void> stopDiscovery() async => calls.add('stopDiscovery');
+
+  @override
+  Future<void> pairAndConnect(String address) async =>
+      calls.add('pairAndConnect:$address');
+
+  @override
+  Future<void> connect(String address) async => calls.add('connect:$address');
+
+  @override
+  Future<void> disconnect(String address) async =>
+      calls.add('disconnect:$address');
+
+  @override
+  Future<void> remove(String address) async => calls.add('remove:$address');
+}
+
+class _FakeLogs implements LogReaderPort {
+  @override
+  Future<List<LogEntry>> readRecent({int maxEntries = 500}) async => [
+    for (var i = 0; i < 3; i++)
+      LogEntry(
+        timestamp: DateTime(2026, 12, 25, 10, 0, i),
+        level: LogLevel.info,
+        domain: 'app',
+        message: 'line $i',
+      ),
+  ];
+}
+
 final _apps = [
   CatalogApplicationSection(
     name: 'Apps',
@@ -129,6 +200,8 @@ Future<ProviderContainer> _shell({
   bool advancedSettings = false,
   _FakeConnectivity? connectivity,
   List<CatalogSection> sections = const [],
+  BluetoothPort? bluetooth,
+  LogReaderPort? logs,
 }) async {
   final input = ManualInputService();
   await input.start([]);
@@ -149,6 +222,8 @@ Future<ProviderContainer> _shell({
       connectivityPortProvider.overrideWithValue(
         connectivity ?? _FakeConnectivity(),
       ),
+      if (bluetooth != null) bluetoothPortProvider.overrideWithValue(bluetooth),
+      if (logs != null) logReaderPortProvider.overrideWithValue(logs),
     ],
   );
   addTearDown(container.dispose);
@@ -254,6 +329,68 @@ void main() {
       final nav = container.read(settingsNavProvider);
       expect(nav.categoryIndex, 4);
       expect(nav.onContent, isTrue);
+    });
+
+    test('a tap on a line of the log selects it', () async {
+      final container = await _shell(logs: _FakeLogs());
+      final shell = container.read(shellControllerProvider.notifier);
+      shell.openSettings();
+      container.read(settingsNavProvider.notifier).openLogs();
+      final viewer = container.listen(logViewerProvider, (_, _) {});
+      addTearDown(viewer.close);
+      await pumpEventQueue();
+
+      shell.touch(const TouchItem(TouchArea.settingsRow, 2));
+      expect(viewer.read().selectedIndex, 2);
+    });
+
+    testWidgets('one tap acts on an entry of the Controllers page', (
+      tester,
+    ) async {
+      final bluetooth = _FakeBluetooth();
+      final container = await _shell(bluetooth: bluetooth);
+      final shell = container.read(shellControllerProvider.notifier);
+      shell.openControllers();
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: LauncherScope(
+              theme: LauncherTheme(accent: Colors.cyan),
+              strings: const AppStrings('en'),
+              assetsRoot: '',
+              child: TouchInput(
+                onTouch: shell.touch,
+                child: const ControllersContainer(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      Future<void> tap(Finder finder) async {
+        await tester.ensureVisible(finder);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.tap(finder);
+        await tester.pump();
+      }
+
+      await tap(find.byKey(const Key('bluetooth-action-card')));
+      expect(bluetooth.calls, ['startDiscovery']);
+
+      expect(find.text('72 %'), findsOneWidget);
+      await tap(find.text('8BitDo Pro 2'));
+      expect(bluetooth.calls.last, 'pairAndConnect:AA:BB:CC:DD:EE:FF');
+      expect(
+        container.read(toastProvider)?.message,
+        'Device paired and connected',
+      );
+
+      await tap(find.bySemanticsLabel('Forget'));
+      expect(bluetooth.calls.last, 'remove:11');
+      expect(bluetooth.calls, hasLength(3));
+      // Past the life of the toast.
+      await tester.pump(const Duration(seconds: 5));
     });
 
     test('a section of the top bar opens in a single tap', () async {

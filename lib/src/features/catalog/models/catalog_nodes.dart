@@ -46,17 +46,6 @@ class CatalogNodeSection implements CatalogSection {
   int get hashCode => Object.hash(name, Object.hashAll(entries));
 }
 
-/// Compatibilité pour les vues qui manipulent une section hétérogène. Le
-/// contrôle de type rend l'opération explicitement invalide pour un dossier.
-extension CatalogNodeLaunch on CatalogNode {
-  ApplicationLaunchSpec get launchSpec {
-    if (this case final CatalogApplication application) {
-      return application.launchSpec;
-    }
-    throw StateError('Catalog folders do not have a launch spec');
-  }
-}
-
 /// Adapts a source-specific application while enforcing a stable namespace.
 @immutable
 class CatalogApplicationAdapter implements CatalogApplication {

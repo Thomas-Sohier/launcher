@@ -9,12 +9,14 @@ import 'package:switch_launcher/src/features/controllers/application/controller_
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
+import 'package:switch_launcher/src/features/enhancements/models/graphics_status.dart';
 import 'package:switch_launcher/src/features/enhancements/models/mako.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_machine.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/perf_presentation.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_port.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_provider.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
@@ -158,9 +160,10 @@ class GameConfigValues {
   GyroConfig get gyro => controllers.gyroFor(game?.id);
   GyroConfig get globalGyro => controllers.global.gyro ?? GyroConfig.off;
 
-  List<String> get warnings => gameConfigGraphicsWarnings(
-    effectiveProfile: effectivePerf,
-    effectiveEnhancements: enhancements,
+  List<String> get warnings => graphicsWarnings(
+    // Nothing saved: the filter in force, as the quick menu reads it.
+    filter: effectivePerf.scalingFilter ?? machine.display.scalingFilter,
+    values: enhancements,
     missing: missing,
   );
 
@@ -176,12 +179,9 @@ class GameConfigValues {
         _ when !isGlobal => strings.text(
           'Global setting: change it in the global profile',
         ),
-        ToggleUnavailable() => strings.text('Not available in this session'),
+        ToggleUnavailable() => strings.text(hdrUnavailableReason),
         _ => null,
       },
-    ),
-    GameConfigUnavailableItem() => GameConfigRow(
-      disabledReason: strings.text('Not available: no system control for it'),
     ),
     GameConfigEnhancementItem(:final option) => _option(option),
     GameConfigEnhancementStatusItem(:final status) => GameConfigRow(

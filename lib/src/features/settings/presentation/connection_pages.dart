@@ -6,9 +6,11 @@ import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/domain/connection_link.dart';
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_device.dart';
+import 'package:switch_launcher/src/features/bluetooth/presentation/bluetooth_device_icon.dart';
 import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/settings/presentation/grouped_list.dart';
 import 'package:switch_launcher/src/features/settings/presentation/library_pages.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
@@ -32,16 +34,23 @@ class ConnectionsList extends ConsumerWidget {
     if (fixedEntries == null) ref.watch(connectionCursorProvider(list));
     final List<ConnectionEntry> entries =
         fixedEntries ?? ref.watch(connectionEntriesProvider(list));
-    return SettingsListPage(
+    return GroupedListPage.cards(
       fixedNav: fixedNav,
       storageKey: 'settings-connections-${list.name}',
-      heading: PageBreadcrumb(
-        parent: strings.text('Connections'),
-        current: strings.text(list.title),
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SettingsBreadcrumb(
+            parent: strings.text('Connections'),
+            title: strings.text(list.title),
+          ),
+          SizedBox(height: context.style.surfaces.consoleSectionGap),
+        ],
       ),
-      count: entries.length,
+      rows: [for (var i = 0; i < entries.length; i++) i],
+      extent: context.style.settings.libraryRowExtent,
       empty: _empty(entries, strings),
-      row: (index, {required selected, required showRule}) {
+      line: (index, {required focused}) {
         final entry = entries[index];
         final (:icon, :accent, :title, :subtitle) = _describe(entry, strings);
         if (entry case TunnelEntry(:final tunnel)) {
@@ -59,7 +68,7 @@ class ConnectionsList extends ConsumerWidget {
               subtitle: subtitle ?? tunnel.name,
               tunnelLabel: tunnel.name,
               active: isActive,
-              focused: selected,
+              focused: focused,
             ),
           );
         }
@@ -84,7 +93,7 @@ class ConnectionsList extends ConsumerWidget {
                 )
               : null,
           active: isWifiActive || isBtActive,
-          selected: selected,
+          selected: focused,
           navigates: entry is WifiEntry && entry.hasPage,
         );
       },
@@ -189,11 +198,7 @@ class ConnectionsList extends ConsumerWidget {
     ].join(' · '),
   ),
   BluetoothEntry(:final device, :final busy) => (
-    icon: device.isGamepad
-        ? LucideIcons.gamepad2
-        : device.connected
-        ? LucideIcons.bluetoothConnected
-        : LucideIcons.bluetooth,
+    icon: bluetoothDeviceIcon(device),
     accent: device.connected,
     title: device.name.isEmpty ? device.address : device.name,
     subtitle: busy

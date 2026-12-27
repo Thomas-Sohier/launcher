@@ -12,9 +12,13 @@ import 'package:switch_launcher/src/features/game_config/models/game_config_touc
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
-/// Hands [target] to the shell, which owns every action.
+/// [target] as the shell receives it: the one way the page reaches its input.
+TouchItem gameConfigTarget(GameConfigTouch target) =>
+    TouchItem(TouchArea.choice, target);
+
+/// The same for the widgets that report through a callback.
 void touchGameConfig(BuildContext context, GameConfigTouch target) =>
-    TouchInput.maybeOf(context)?.call(TouchItem(TouchArea.choice, target));
+    TouchInput.maybeOf(context)?.call(gameConfigTarget(target));
 
 /// Most values a segmented control stays readable with; past it, a stepper.
 const _maxSegments = 9;
@@ -89,7 +93,6 @@ class GameConfigRowView extends ConsumerWidget {
   static bool _hasOrigin(GameConfigItem item) => switch (item) {
     GameConfigPerfItem(field: PerfField.gpuClockMhz) ||
     GameConfigHdrItem() ||
-    GameConfigUnavailableItem() ||
     GameConfigEnhancementStatusItem() ||
     GameConfigOverrideItem() ||
     GameConfigResetAllItem() => false,
@@ -139,7 +142,7 @@ class _OriginLine extends StatelessWidget {
           _MetaAction(
             icon: LucideIcons.rotateCcw,
             label: strings.text('Restore'),
-            onTap: () => touchGameConfig(context, TouchReset(id)),
+            target: TouchReset(id),
           ),
         ],
       ),
@@ -174,7 +177,7 @@ class _PinLine extends StatelessWidget {
             icon: LucideIcons.pin,
             active: pinned,
             label: strings.text(pinned ? 'Pinned to the quick menu' : 'Pin'),
-            onTap: () => touchGameConfig(context, TouchPin(id)),
+            target: TouchPin(id),
           ),
         ],
       ),
@@ -186,22 +189,21 @@ class _MetaAction extends StatelessWidget {
   const _MetaAction({
     required this.icon,
     required this.label,
-    required this.onTap,
+    required this.target,
     this.active = false,
   });
 
   final IconData icon;
   final String label;
-  final VoidCallback onTap;
+  final GameConfigTouch target;
   final bool active;
 
   @override
   Widget build(BuildContext context) {
     final style = context.style.gameConfig;
     final text = style.metaAction(active: active);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
+    return Touchable(
+      target: gameConfigTarget(target),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -249,12 +251,6 @@ class _GameConfigControl extends StatelessWidget {
       case GameConfigResetAllItem() || GameConfigOverrideItem():
         // Drawn by the summary.
         return const SizedBox.shrink();
-      case GameConfigUnavailableItem():
-        return ConsoleActionRow(
-          label: label,
-          focused: focused,
-          disabledReason: row.disabledReason,
-        );
       case _ when item.isToggle:
         return ConsoleToggleRow(
           label: label,
@@ -311,14 +307,7 @@ class _GameConfigControl extends StatelessWidget {
   }
 
   static bool _segmented(GameConfigItem item) => switch (item) {
-    GameConfigPerfItem(:final field) => switch (field) {
-      PerfField.performanceProfile ||
-      PerfField.scalingFilter ||
-      PerfField.scalingMode ||
-      PerfField.vrs ||
-      PerfField.perfOverlayLevel => true,
-      _ => false,
-    },
+    GameConfigPerfItem(:final field) => segmentedPerfFields.contains(field),
     GameConfigEnhancementItem() ||
     GameConfigControllerTargetItem() ||
     GameConfigGyroModeItem() ||

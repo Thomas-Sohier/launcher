@@ -23,10 +23,9 @@ class ConsoleSectionLabel extends StatelessWidget {
 
 /// Subtle pill or circular button glyph (`A`, `B`, `X`, `Y`, `L`, `R`).
 class ConsoleGlyph extends StatelessWidget {
-  const ConsoleGlyph({super.key, required this.label, this.wide = false});
+  const ConsoleGlyph({super.key, required this.label});
 
   final String label;
-  final bool wide;
 
   static const _wideLabels = {'L', 'R', 'ZL', 'ZR', 'L/R'};
   static const _leftRightLabels = {'←→', '←/→', '‹/›', '↔', '<>'};
@@ -39,7 +38,6 @@ class ConsoleGlyph extends StatelessWidget {
     final isLeftRight = _leftRightLabels.contains(label);
     final isUpDown = _upDownLabels.contains(label);
     final isWide =
-        wide ||
         isLeftRight ||
         isUpDown ||
         _wideLabels.contains(label) ||
@@ -49,7 +47,7 @@ class ConsoleGlyph extends StatelessWidget {
         : surfaces.consoleGlyphSize;
     final Widget child;
     if (isLeftRight) {
-      final iconSize = height * .62;
+      final iconSize = surfaces.consoleGlyphArrowSize(height);
       child = Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -68,7 +66,7 @@ class ConsoleGlyph extends StatelessWidget {
     } else if (isUpDown) {
       child = Icon(
         LucideIcons.chevronsUpDown,
-        size: height * .68,
+        size: surfaces.consoleGlyphUpDownSize(height),
         color: style.colors.onSurface,
       );
     } else {
@@ -105,8 +103,6 @@ class ConsoleCard extends StatelessWidget {
     this.danger = false,
     this.dimmed = false,
     this.padding,
-    this.borderRadius,
-    this.height,
     this.onTap,
   });
 
@@ -118,8 +114,6 @@ class ConsoleCard extends StatelessWidget {
   /// Fades the content (not the focus ring) of a control that does nothing.
   final bool dimmed;
   final EdgeInsetsGeometry? padding;
-  final BorderRadius? borderRadius;
-  final double? height;
   final VoidCallback? onTap;
 
   @override
@@ -127,21 +121,14 @@ class ConsoleCard extends StatelessWidget {
     final style = context.style;
     final surfaces = style.surfaces;
     final decoration = danger
-        ? surfaces.consoleCardDanger(
-            focused: focused,
-            borderRadius: borderRadius,
-          )
+        ? surfaces.consoleCardDanger(focused: focused)
         : active
-        ? surfaces.consoleCardActive(
-            focused: focused,
-            borderRadius: borderRadius,
-          )
-        : surfaces.consoleCard(focused: focused, borderRadius: borderRadius);
+        ? surfaces.consoleCardActive(focused: focused)
+        : surfaces.consoleCard(focused: focused);
 
     final content = AnimatedContainer(
       duration: context.motion.fast,
       curve: context.motion.standard,
-      height: height,
       // The border is drawn inside the card, as on the mock-ups: it takes no
       // room of its own.
       padding: (padding ?? surfaces.consoleCardPadding)
@@ -464,8 +451,7 @@ class _ConsoleSegmentPill extends StatelessWidget {
 }
 
 /// `68 px` quick-toggle tile: icon + status on top row, label on bottom row.
-/// Uses `accentSoft` + `accentBorder` when active, `dangerFillSoft` +
-/// `dangerBorder` when [danger] is true, and `cardIdle` when inactive.
+/// Uses `accentSoft` + `accentBorder` when active, `cardIdle` when inactive.
 class ConsoleQuickTile extends StatelessWidget {
   const ConsoleQuickTile({
     super.key,
@@ -473,23 +459,19 @@ class ConsoleQuickTile extends StatelessWidget {
     required this.label,
     required this.statusLabel,
     this.active = false,
-    this.danger = false,
     this.focused = false,
     this.disabledReason,
-    this.onTap,
   });
 
   final IconData icon;
   final String label;
   final String statusLabel;
   final bool active;
-  final bool danger;
   final bool focused;
 
   /// Why the system cannot drive this control: it is dimmed, ignores presses
   /// and shows the reason. Null: the control works.
   final String? disabledReason;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -497,24 +479,14 @@ class ConsoleQuickTile extends StatelessWidget {
     final colors = style.colors;
     final surfaces = style.surfaces;
     final enabled = disabledReason == null;
-    final tint = danger
-        ? colors.danger
-        : active
-        ? colors.accent
-        : colors.tileStatus;
-    final iconColor = danger
-        ? colors.danger
-        : active
-        ? colors.accent
-        : colors.rowIcon;
+    final tint = active ? colors.accent : colors.tileStatus;
+    final iconColor = active ? colors.accent : colors.rowIcon;
 
     return ConsoleCard(
       padding: surfaces.consoleTilePadding,
-      active: active && !danger && enabled,
-      danger: danger,
+      active: active && enabled,
       focused: focused,
       dimmed: !enabled,
-      onTap: enabled ? onTap : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -560,7 +532,6 @@ class ConsoleWireGuardRow extends StatelessWidget {
     this.active = false,
     this.disabled = false,
     this.focused = false,
-    this.onTap,
     this.onPrev,
     this.onNext,
   });
@@ -573,7 +544,6 @@ class ConsoleWireGuardRow extends StatelessWidget {
   final bool active;
   final bool disabled;
   final bool focused;
-  final VoidCallback? onTap;
   final VoidCallback? onPrev;
   final VoidCallback? onNext;
 
@@ -587,7 +557,6 @@ class ConsoleWireGuardRow extends StatelessWidget {
     return ConsoleCard(
       active: active && !disabled,
       focused: focused,
-      onTap: onTap,
       child: Row(
         children: [
           Icon(
@@ -676,7 +645,6 @@ class ConsoleStepperRow extends StatelessWidget {
     required this.label,
     required this.valueText,
     this.description,
-    this.leading,
     this.focused = false,
     this.disabledReason,
     this.onTap,
@@ -687,7 +655,6 @@ class ConsoleStepperRow extends StatelessWidget {
   final String label;
   final String valueText;
   final String? description;
-  final Widget? leading;
   final bool focused;
 
   /// Why the system cannot drive this control: it is dimmed, ignores presses
@@ -731,10 +698,6 @@ class ConsoleStepperRow extends StatelessWidget {
             ),
           ),
           SizedBox(width: surfaces.consoleInlineGap),
-          if (leading != null) ...[
-            leading!,
-            SizedBox(width: surfaces.consoleInlineGap),
-          ],
           _ConsoleChevron(
             icon: LucideIcons.chevronLeft,
             onTap: enabled ? onPrev : null,
@@ -844,8 +807,8 @@ class ConsoleToggleRow extends StatelessWidget {
 }
 
 /// Rounded action row: icon + label + optional description left; optional
-/// trailing text + chevron right. Uses `dangerFillSoft` + `dangerBorder` when
-/// [destructive] is true.
+/// trailing text + chevron right. Icon and label are red when [destructive] is
+/// true.
 class ConsoleActionRow extends StatelessWidget {
   const ConsoleActionRow({
     super.key,

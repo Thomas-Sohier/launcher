@@ -49,9 +49,6 @@ class SettingsStyle {
       BoxDecoration(shape: BoxShape.circle, color: colors.accent);
   double get sidebarSectionTopPadding => 18 * _px;
   double get sidebarSectionBottomPadding => 6 * _px;
-  double get breadcrumbSeparatorGap => 6 * unit;
-  double get valueChevronSize => 16 * _px;
-  double get stepperTextMinWidth => 74 * _px;
   double get contentHorizontalPadding => 28 * _px;
   double get contentTopPadding => 20 * _px;
   double get contentBottomPadding => 20 * _px;
@@ -61,9 +58,6 @@ class SettingsStyle {
 
   /// Accent square holding the icon of a page heading.
   double get headingBadgeSize => 32 * _px;
-  double get rowHeight => 40 * _px;
-  double get navigateChevronSize => 16 * _px;
-  double get sectionHeadingTopPadding => 16 * _px;
 
   /// Opacity of a row that has no effect right now (`enabledWhen`).
   double get disabledRowOpacity => .45;
@@ -71,21 +65,8 @@ class SettingsStyle {
   double get rowHorizontalPadding => 12 * _px;
   double get rowVerticalPadding => 10 * _px;
   double get libraryRowHeight => 68 * _px;
-  double get libraryRowGap => 12 * _px;
-  double get thumbnailSize => 48 * _px;
-  double get thumbnailIconSize => 20 * _px;
-  double get headerCoverSize => 64 * _px;
-  double get subPageHeaderGap => 14 * _px;
   double get emptyStateIconSize => 64 * unit;
   double get rowActionGap => 12 * unit;
-  double get valuePartGap => 14 * unit;
-  double get toggleWidth => 36 * _px;
-  double get toggleHeight => 20 * _px;
-  double get toggleInset => 2 * _px;
-  double get swatchSize => 14 * _px;
-  double get levelWidth => 120 * unit;
-  double get levelHeight => 6 * _px;
-  double get previewHeight => 34 * unit;
   double get learningWidth => 600 * unit;
   double get learningPadding => 38 * unit;
   double get learningIconSize => 54 * unit;
@@ -99,8 +80,6 @@ class SettingsStyle {
   double get footerHintGap => 16 * _px;
   double get hintGap => 6 * _px;
   double get cornerRadius => 3 * unit;
-  double get learningCornerRadius => 4 * unit;
-  double get focusBorderWidth => 3 * unit;
 
   // --- Top bar and profile card -----------------------------------------------
 
@@ -184,9 +163,6 @@ class SettingsStyle {
   double get libraryRowExtent =>
       libraryRowHeight + rowBottomMargin * 2 + hairline;
 
-  EdgeInsets get libraryRowPadding =>
-      EdgeInsets.symmetric(horizontal: rowHorizontalPadding);
-
   /// A list page: its heading stays put above the scrolling rows.
   EdgeInsets get listHeadingPadding => EdgeInsets.fromLTRB(
     contentHorizontalPadding,
@@ -200,23 +176,12 @@ class SettingsStyle {
     contentHorizontalPadding,
     contentBottomPadding,
   );
-  EdgeInsets get breadcrumbPadding =>
-      EdgeInsets.only(bottom: headingBottomPadding);
-  EdgeInsets get subPageHeaderPadding =>
-      EdgeInsets.symmetric(horizontal: rowHorizontalPadding);
   EdgeInsets get emptyStatePadding => EdgeInsets.all(contentHorizontalPadding);
-
-  /// Scaled one-pixel stroke (outlines of small controls).
-  double get stroke => 1 * unit;
-
-  /// Side margin of the header and footer bars.
-  double get barInset => footerHorizontalPadding * .5;
 
   double get folderRowGap => 2 * unit;
 
   EdgeInsets get headerPadding =>
       EdgeInsets.symmetric(horizontal: headerHorizontalPadding);
-  EdgeInsets get barMargin => EdgeInsets.symmetric(horizontal: barInset);
   EdgeInsets get sidebarPadding =>
       EdgeInsets.only(top: sidebarTopPadding, bottom: sidebarBottomPadding);
   EdgeInsets get sidebarItemMargin => EdgeInsets.symmetric(
@@ -238,12 +203,6 @@ class SettingsStyle {
     contentHorizontalPadding,
     contentBottomPadding,
   );
-  EdgeInsets get sectionHeadingPadding => EdgeInsets.fromLTRB(
-    rowHorizontalPadding,
-    sectionHeadingTopPadding,
-    rowHorizontalPadding,
-    rowBottomMargin,
-  );
   EdgeInsets get rowMargin => EdgeInsets.symmetric(vertical: rowBottomMargin);
   EdgeInsets get rowPadding => EdgeInsets.symmetric(
     horizontal: rowHorizontalPadding,
@@ -253,73 +212,10 @@ class SettingsStyle {
       EdgeInsets.symmetric(horizontal: rowHorizontalPadding);
   EdgeInsets get learningCardPadding => EdgeInsets.all(learningPadding);
 
-  /// Knob of the on/off pill: the pill's height less its inset on both sides.
-  double get toggleKnobSize => toggleHeight - toggleInset * 2;
-
   // --- Decorations ----------------------------------------------------------
-
-  /// On/off pill: filled with the accent when on, outlined when off.
-  BoxDecoration togglePill({required bool on}) => BoxDecoration(
-    color: on ? colors.accent : Colors.transparent,
-    borderRadius: _radii.pill(toggleHeight),
-    border: Border.all(
-      color: on ? colors.accent : colors.controlOffBorder,
-      width: stroke,
-    ),
-  );
-
-  BoxDecoration toggleKnob({required bool on}) => BoxDecoration(
-    color: on ? colors.onAccent : colors.controlOffKnob,
-    shape: BoxShape.circle,
-  );
-
-  /// Colour dot showing the accent next to its name.
-  BoxDecoration swatch(Color color) => BoxDecoration(
-    color: color,
-    shape: BoxShape.circle,
-    border: Border.all(color: colors.swatchBorder, width: stroke),
-  );
-
-  /// Empty part of a level bar and its filled part.
-  BoxDecoration get levelTrack => BoxDecoration(
-    color: colors.dividerSoft,
-    borderRadius: _radii.pill(levelHeight),
-  );
-  BoxDecoration get levelFill => BoxDecoration(
-    color: colors.accent,
-    borderRadius: _radii.pill(levelHeight),
-  );
 
   /// Corners of a cover thumbnail.
   BorderRadius get thumbnailRadius => BorderRadius.circular(cornerRadius * 3);
-
-  /// Box of the icon standing for a cover.
-  BoxDecoration get thumbnailBox =>
-      BoxDecoration(color: colors.dividerSoft, borderRadius: thumbnailRadius);
-
-  /// Outline of the tile shape preview.
-  BoxDecoration get previewOutline => BoxDecoration(
-    border: Border.all(
-      color: colors.accent.withValues(alpha: .75),
-      width: stroke,
-    ),
-    borderRadius: BorderRadius.circular(cornerRadius * 2),
-  );
-
-  /// Framed tile of the game-folders panel (accent outline, no glow).
-  BoxDecoration get folderPanel => BoxDecoration(
-    color: colors.tile,
-    borderRadius: _radii.borderSmall,
-    border: Border.all(color: colors.accent, width: focusBorderWidth),
-  );
-
-  /// Chevron of an editable row value: dimmed until the row holds the focus.
-  Color valueChevron({required bool lit}) =>
-      lit ? colors.accent : colors.muted.withValues(alpha: .35);
-
-  /// Chevron beside a value being stepped: dimmed at the bounds.
-  Color stepperChevron({required bool enabled}) =>
-      enabled ? colors.accent : colors.muted.withValues(alpha: .35);
 
   /// Rows listed before the folder browser scrolls.
   final int folderVisibleRows = 7;

@@ -9,13 +9,14 @@ import 'package:switch_launcher/src/features/controllers/application/controller_
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
-import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_machine.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_values.dart';
 import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_settings.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
-import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_saver.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_port.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_provider.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
@@ -23,26 +24,29 @@ import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
-import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/shared/async/latest_wins.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 final gameConfigActionsProvider = Provider(GameConfigActions.new);
 
-typedef _FieldValues = Map<PerfField, Object?>;
-
 /// Writes of one setting of one scope: a held direction or a dragged slider
-/// sends the last value only, and a refusal goes back to the last value the
+/// sends the last values only, and a refusal goes back to the last ones the
 /// system took.
 class _Edit {
-  _Edit(Future<void> Function(_Edit edit, _FieldValues values) write) {
+  _Edit(Future<void> Function(_Edit edit, PerfValues values) write) {
     writes = LatestWins((values) => write(this, values));
   }
 
-  late final LatestWins<_FieldValues> writes;
-  _FieldValues? latest;
-  _FieldValues? confirmed;
+  late final LatestWins<PerfValues> writes;
+  PerfValues? latest;
+
+  /// Asked while a write is under way, not yet handed to the system.
+  PerfValues? queued;
+  PerfValues? confirmed;
+
+  /// The profile as it was before the writes being confirmed.
+  GamePerfProfile? before;
 }
 
 class GameConfigActions {
@@ -76,7 +80,7 @@ class GameConfigActions {
           PerfField.tdpWatts: value,
         });
       case GameConfigPerfItem(:final field):
-        await _saveFields(gameId, {field: value});
+        await _saveFields(gameId, _paced(values, field, value));
       case GameConfigGpuManualItem():
         await _saveFields(gameId, {
           PerfField.gpuClockMhz: value == true
@@ -105,8 +109,7 @@ class GameConfigActions {
         await _setGyro(gameId, values.gyro.copyWith(invertY: value! as bool));
       case GameConfigPaddleItem(:final paddle):
         await _setPaddle(gameId, paddle, value as String?);
-      case GameConfigUnavailableItem() ||
-          GameConfigEnhancementStatusItem() ||
+      case GameConfigEnhancementStatusItem() ||
           GameConfigOverrideItem() ||
           GameConfigResetAllItem():
         break;
@@ -120,7 +123,7 @@ class GameConfigActions {
     if (gameId == null) return;
     switch (item) {
       case GameConfigPerfItem(:final field):
-        await _saveFields(gameId, {field: null});
+        await _saveFields(gameId, _paced(values, field, null));
       case GameConfigGpuManualItem():
         await _saveFields(gameId, {PerfField.gpuClockMhz: null});
       case GameConfigEnhancementItem(:final option):
@@ -153,7 +156,6 @@ class GameConfigActions {
       case GameConfigOverrideItem(:final entry):
         await reset(entry.target);
       case GameConfigHdrItem() ||
-          GameConfigUnavailableItem() ||
           GameConfigEnhancementStatusItem() ||
           GameConfigResetAllItem():
         break;
@@ -170,11 +172,16 @@ class GameConfigActions {
     final failed = await _applyToGame(gameId);
     if (failed.isNotEmpty) _reportFields(failed);
     await _controller.apply(gameId);
-    if (_ref.mounted) await _refreshEnhancements();
+    if (!_ref.mounted) return;
+    try {
+      await _target(gameId).refresh();
+    } on EnhancementException catch (error) {
+      if (_ref.mounted) _error(_strings.text(error.message));
+    }
   }
 
   Future<void> togglePin(EnhancementOption option) =>
-      _ref.read(settingsActionsProvider).toggleQuickPin(option);
+      _ref.read(settingsSaverProvider).toggleQuickPin(option);
 
   // --- Performance ----------------------------------------------------------
 
@@ -186,49 +193,69 @@ class GameConfigActions {
       };
 
   /// Sets [field] of the global profile from another page than the game
-  /// configuration, with the same rollback and message.
-  Future<void> setGlobalField(PerfField field, Object? value) =>
-      _saveFields(null, {field: value});
+  /// configuration, with the same pairing, rollback and message.
+  Future<void> setGlobalField(PerfField field, Object? value) async {
+    final rates = _ref.read(perfMenuProvider).display.screenRates;
+    final saved = (await _ref.read(perfProfilesProvider.future)).global;
+    if (!_ref.mounted) return;
+    await _saveFields(
+      null,
+      pacedValues(field, value, screenRates: rates, saved: saved),
+    );
+  }
 
-  static PerfField _groupOf(PerfField field) =>
-      field == PerfField.tdpWatts ? PerfField.performanceProfile : field;
+  /// A frame limit of the open scope brings its refresh rate, as in the quick
+  /// menu.
+  PerfValues _paced(GameConfigValues values, PerfField field, Object? value) =>
+      pacedValues(
+        field,
+        value,
+        screenRates: values.machine.display.screenRates,
+        saved:
+            (values.isGlobal
+                ? values.perf.global
+                : values.perf.apps[values.game!.id]) ??
+            GamePerfProfile.empty,
+      );
 
-  Future<void> _saveFields(String? gameId, _FieldValues values) async {
+  /// Fields written together share their writes.
+  static PerfField _groupOf(PerfField field) => switch (field) {
+    PerfField.tdpWatts => PerfField.performanceProfile,
+    PerfField.refreshRate => PerfField.fpsLimit,
+    _ => field,
+  };
+
+  PerfTarget _target(String? gameId) =>
+      _ref.read(perfSettingsProvider).target(gameId);
+
+  Future<void> _saveFields(String? gameId, PerfValues values) async {
     final edit = _edits.putIfAbsent((
       gameId,
       _groupOf(values.keys.first),
     ), () => _Edit((edit, values) => _writeFields(edit, gameId, values)));
-    final profiles = await _ref.read(perfProfilesProvider.future);
+    final target = _target(gameId);
+    final saved = await target.saved();
     if (!_ref.mounted) return;
-    final saved = gameId == null ? profiles.global : profiles.apps[gameId];
+    if (edit.confirmed == null) edit.before = saved;
+    final queued = {...?edit.queued, ...values};
     edit
-      ..latest = values
+      ..queued = queued
+      ..latest = queued
       ..confirmed = {
         for (final field in values.keys) field: saved?.valueOf(field),
         ...?edit.confirmed,
       };
-    await _storeFields(gameId, values);
-    if (_ref.mounted) await edit.writes(values);
-  }
-
-  Future<void> _storeFields(String? gameId, _FieldValues values) async {
-    for (final MapEntry(key: field, :value) in values.entries) {
-      if (gameId == null) {
-        await _perf.setGlobalField(field, value);
-      } else if (value == null) {
-        await _perf.clearGameField(gameId, field);
-      } else {
-        await _perf.setGameField(gameId, field, value);
-      }
-    }
+    await target.store(values);
+    if (_ref.mounted) await edit.writes(queued);
   }
 
   Future<void> _writeFields(
     _Edit edit,
     String? gameId,
-    _FieldValues values,
+    PerfValues values,
   ) async {
     if (!_ref.mounted) return;
+    if (identical(values, edit.queued)) edit.queued = null;
     final failed = gameId == null
         ? await _applyAtHome(values)
         : await _applyToGame(
@@ -243,12 +270,14 @@ class GameConfigActions {
     final confirmed = edit.confirmed;
     edit.confirmed = null;
     if (failed.isEmpty) return;
-    if (confirmed != null) await _storeFields(gameId, confirmed);
+    if (confirmed != null) {
+      await _target(gameId).restore(confirmed, before: edit.before);
+    }
     _reportFields(failed);
   }
 
   /// The global profile is in force on the home, not over a game.
-  Future<List<PerfField>> _applyAtHome(_FieldValues values) async {
+  Future<List<PerfField>> _applyAtHome(PerfValues values) async {
     final lifecycle = _ref.read(appControllerProvider);
     if (lifecycle != null &&
         lifecycle.hasActive &&
@@ -304,43 +333,10 @@ class GameConfigActions {
     EnhancementOption option,
     String? value,
   ) async {
-    final before = await _ref.read(perfProfilesProvider.future);
-    if (gameId == null) {
-      await _perf.setGlobalEnhancement(option.key, value ?? option.initial);
-    } else if (value == null) {
-      await _perf.clearGameEnhancement(gameId, option.key);
-    } else {
-      await _perf.setGameEnhancement(gameId, option.key, value);
-    }
-    if (!_ref.mounted) return;
-    if (await _refreshEnhancements(option: option, gameId: gameId)) return;
-    if (!_ref.mounted) return;
-    final app = before.apps[gameId];
-    if (gameId == null) {
-      await _perf.setGlobal(before.global);
-    } else if (app != null) {
-      await _perf.setApp(gameId, app);
-    } else {
-      await _perf.resetApp(gameId);
-    }
-  }
-
-  Future<bool> _refreshEnhancements({
-    EnhancementOption? option,
-    String? gameId,
-  }) async {
-    final session = _ref.read(enhancementSessionProvider);
-    final loaded =
-        option != null &&
-        gameId != null &&
-        session.isLoaded(enhancementOf(option), gameId);
-    if (option != null && !option.live && !loaded) return true;
     try {
-      await session.refresh();
-      return true;
+      await _target(gameId).setEnhancement(option, value);
     } on EnhancementException catch (error) {
       if (_ref.mounted) _error(_strings.text(error.message));
-      return false;
     }
   }
 
@@ -348,13 +344,8 @@ class GameConfigActions {
   //
   // A refusal has already been said by the controller applier.
 
-  Future<void> _setTarget(String? gameId, GamepadTarget? target) async {
-    final before = _values.controllers.of(gameId).targetGamepad;
-    if (await _controller.setTarget(gameId, target) || !_ref.mounted) return;
-    await (gameId == null
-        ? _controllers.setGlobalTarget(before)
-        : _controllers.setAppTarget(gameId, before));
-  }
+  Future<void> _setTarget(String? gameId, GamepadTarget? target) =>
+      _controller.setTarget(gameId, target);
 
   Future<void> _setPaddle(String? gameId, String paddle, String? button) async {
     final before = _values.controllers.of(gameId).paddleMappings[paddle];

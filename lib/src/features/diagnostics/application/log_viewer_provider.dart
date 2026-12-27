@@ -101,13 +101,6 @@ class LogViewerState {
     ]);
   }
 
-  /// Currently selected entry, or `null` when [filteredEntries] is empty.
-  LogEntry? get selectedEntry {
-    final filtered = filteredEntries;
-    if (selectedIndex < 0 || selectedIndex >= filtered.length) return null;
-    return filtered[selectedIndex];
-  }
-
   LogViewerState copyWith({
     LogLoadState? load,
     LogLevelFilter? levelFilter,
@@ -226,9 +219,8 @@ class LogViewerNotifier extends Notifier<LogViewerState> {
     }
   }
 
-  /// Moves selection by [delta] pages of [pageSize] entries.
-  void pageSelection(int delta, {int pageSize = defaultPageSize}) =>
-      moveSelection(delta * pageSize);
+  /// Moves selection by [delta] pages of [defaultPageSize] entries.
+  void pageSelection(int delta) => moveSelection(delta * defaultPageSize);
 
   /// Directly selects [index] (for touch interaction), clamped to bounds.
   void selectIndex(int index) {

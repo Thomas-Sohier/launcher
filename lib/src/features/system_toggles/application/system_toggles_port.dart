@@ -67,3 +67,40 @@ class UnsupportedSystemToggles implements SystemTogglesPort {
   Future<void> write(SystemToggle toggle, {required bool on}) async =>
       throw SystemToggleException(toggle, 'Not available on this machine');
 }
+
+/// Every toggle as last read.
+@immutable
+class SystemToggles {
+  const SystemToggles({
+    this.nightMode = const ToggleUnknown(),
+    this.microphone = const ToggleUnknown(),
+    this.hdr = const ToggleUnknown(),
+  });
+
+  final SystemToggleState nightMode;
+  final SystemToggleState microphone;
+  final SystemToggleState hdr;
+
+  SystemToggleState operator [](SystemToggle toggle) => switch (toggle) {
+    SystemToggle.nightMode => nightMode,
+    SystemToggle.microphone => microphone,
+    SystemToggle.hdr => hdr,
+  };
+
+  SystemToggles withState(SystemToggle toggle, SystemToggleState value) =>
+      SystemToggles(
+        nightMode: toggle == SystemToggle.nightMode ? value : nightMode,
+        microphone: toggle == SystemToggle.microphone ? value : microphone,
+        hdr: toggle == SystemToggle.hdr ? value : hdr,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is SystemToggles &&
+      other.nightMode == nightMode &&
+      other.microphone == microphone &&
+      other.hdr == hdr;
+
+  @override
+  int get hashCode => Object.hash(nightMode, microphone, hdr);
+}

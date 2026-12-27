@@ -9,6 +9,9 @@ import 'package:switch_launcher/src/app/shell/input/text_entry_input.dart';
 import 'package:switch_launcher/src/app/shell/input_surface.dart';
 import 'package:switch_launcher/src/app/shell/shell_mode.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
+import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
+import 'package:switch_launcher/src/features/controllers/models/controllers_touch.dart';
+import 'package:switch_launcher/src/features/diagnostics/application/log_viewer_provider.dart';
 import 'package:switch_launcher/src/features/game_config/models/game_config_touch.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
@@ -161,8 +164,20 @@ class TouchRouter extends ShellInput {
       gameConfig.touch(value);
       return _TouchAction.ignore;
     }
+    if (value case ControllersTouch(:final index, :final key)
+        when mode == ShellMode.controllers &&
+            item.area == TouchArea.controllers) {
+      // One tap acts, on the entry it hits.
+      ref.read(controllersNavigationProvider.notifier).select(index);
+      if (key != null) navigate(key);
+      return _TouchAction.ignore;
+    }
     if (mode == ShellMode.settings && item.area == TouchArea.settingsRow) {
       final nav = ref.read(settingsNavProvider);
+      if (nav.subPage is LogViewerSubPage && value is int) {
+        ref.read(logViewerProvider.notifier).selectIndex(value);
+        return _TouchAction.ignore;
+      }
       if (value is ApplicationFilter) {
         if (nav.activity is! Browsing) return _TouchAction.ignore;
         sfx(SoundEffect.section);

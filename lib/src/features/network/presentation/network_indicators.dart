@@ -67,11 +67,11 @@ class NetworkStatusIcon extends StatelessWidget {
               children: [
                 glyph,
                 Positioned(
-                  right: -size * .12,
-                  bottom: -size * .08,
+                  right: -context.style.home.deadLinkMarkRight(size),
+                  bottom: -context.style.home.deadLinkMarkBottom(size),
                   child: Icon(
                     LucideIcons.x,
-                    size: size * .5,
+                    size: context.style.home.deadLinkMarkSize(size),
                     color: colors.danger,
                   ),
                 ),

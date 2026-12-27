@@ -33,10 +33,8 @@ class StatusBar extends StatelessWidget {
     required this.prefs,
     required this.metrics,
     this.network = const NetworkUnknown(),
-    this.wireGuardTunnel,
     this.batteries = const [],
     this.battery,
-    this.avatar,
     this.deviceLabel,
     this.now = DateTime.now,
     this.tunnelSlot,
@@ -51,16 +49,10 @@ class StatusBar extends StatelessWidget {
   final ResponsiveMetrics metrics;
   final NetworkStatus network;
 
-  /// Active WireGuard tunnel name; null or empty hides the indicator.
-  final String? wireGuardTunnel;
-
   final List<ControllerBattery> batteries;
 
   /// The machine's own battery; null hides the indicator.
   final BatteryStatus? battery;
-
-  /// Profile picture; [StatusBarPrefs.avatar] when null.
-  final ProfileAvatar? avatar;
 
   /// Name of the machine, next to the user's. Omitted when null or blank.
   final String? deviceLabel;
@@ -68,9 +60,8 @@ class StatusBar extends StatelessWidget {
   /// Source of the clock, injected so captures show a fixed time.
   final DateTime Function() now;
 
-  /// Self-updating items: when given they replace [wireGuardTunnel],
-  /// [batteries], [network] and [battery], so that a change in one rebuilds
-  /// only its own item. Each slot brings its own spacing ([itemPadding]) and
+  /// Self-updating items: when given they replace [batteries], [network] and
+  /// [battery], so that a change in one rebuilds only its own item. Each slot brings its own spacing ([itemPadding]) and
   /// decides itself whether it is shown.
   final Widget? tunnelSlot;
   final Widget? bluetoothSlot;
@@ -135,7 +126,7 @@ class StatusBar extends StatelessWidget {
       children: [
         UserAvatar(
           userName: prefs.userName,
-          avatar: avatar ?? parseProfileAvatar(prefs.avatar),
+          avatar: parseProfileAvatar(prefs.avatar),
           size: metrics.avatarSize,
         ),
         if (userName.isNotEmpty || device.isNotEmpty)
@@ -174,12 +165,8 @@ class StatusBar extends StatelessWidget {
     final padding = itemPadding(context);
     final size = home.statusIconSize;
     Widget item(Widget child) => Padding(padding: padding, child: child);
-    final tunnel = wireGuardTunnel?.trim() ?? '';
     final items = [
-      if (tunnelSlot case final slot?)
-        slot
-      else if (tunnel.isNotEmpty)
-        item(TunnelIndicator(name: tunnel, size: size)),
+      ?tunnelSlot,
       if (networkSlot case final slot?)
         slot
       else if (s.showNetwork && network is! NetworkUnknown)
@@ -428,7 +415,11 @@ class UserAvatar extends StatelessWidget {
           : style.home.avatar(color, size),
       child: Center(
         child: name.isEmpty
-            ? Icon(LucideIcons.user, size: size * .62, color: ink)
+            ? Icon(
+                LucideIcons.user,
+                size: style.home.avatarGlyphSize(size),
+                color: ink,
+              )
             : Text(
                 name.characters.first.toUpperCase(),
                 style: style.home.avatarInitial(size).copyWith(color: ink),

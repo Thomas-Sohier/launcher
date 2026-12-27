@@ -64,8 +64,8 @@ final class LauncherLogging {
 
   /// Un isolate secondaire n'hérite pas des listeners : il écrit sur stderr
   /// seulement (pas de fichier partagé entre isolates).
-  static void attachStderrInIsolate({Level level = Level.INFO}) {
-    Logger.root.level = level;
+  static void attachStderrInIsolate() {
+    Logger.root.level = Level.INFO;
     Logger.root.onRecord.listen(
       (record) => const StderrLogSink().write(formatLogRecord(record)),
     );

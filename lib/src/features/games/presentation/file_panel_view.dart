@@ -1,7 +1,7 @@
 // Layer 5 — the file browser of Settings.
 //
-// Same dialog language as the Guide-learning and pairing overlays: a framed
-// tile over a dark scrim. Only a window of rows around the cursor is built, so
+// Same dialog language as the Guide-learning and pairing overlays: the
+// framed panel of the modals over a dark scrim. Only a window of rows around the cursor is built, so
 // a folder with hundreds of subfolders stays cheap.
 
 import 'package:launcher_ui/launcher_ui.dart';
@@ -53,7 +53,8 @@ class FilePanelView extends StatelessWidget {
         child: Container(
           width: tokens.folderPanelWidth,
           padding: tokens.learningCardPadding,
-          decoration: tokens.folderPanel,
+          decoration: style.surfaces.panel,
+          foregroundDecoration: style.surfaces.panelOutline,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

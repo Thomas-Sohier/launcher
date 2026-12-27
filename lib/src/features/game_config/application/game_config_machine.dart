@@ -3,42 +3,34 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/machine_readings.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
-import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_provider.dart';
-import 'package:switch_launcher/src/providers/enhancement_providers.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/perf_presentation.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 
-/// Whether the machine has been read for this page since the start.
-final gameConfigMachineReadProvider =
-    NotifierProvider<GameConfigMachineRead, bool>(GameConfigMachineRead.new);
-
-class GameConfigMachineRead extends Notifier<bool> {
-  @override
-  bool build() => false;
-
-  /// Reads everything the page shows; called when it opens, so it never
-  /// depends on the quick menu having been opened before.
-  Future<void> refresh() async {
-    await Future.wait([
-      ref.read(quickSettingsProvider.notifier).load(),
-      ref.read(perfMenuProvider.notifier).refreshLive(),
-      ref.read(eppStateProvider.notifier).refresh(),
-      ref.read(systemTogglesProvider.notifier).refresh(),
-      ref.read(missingEnhancementsProvider.notifier).refresh(),
-    ]);
-    if (ref.mounted) state = true;
-  }
-}
+/// What the game configuration shows of the machine.
+const gameConfigReadings = {
+  MachineReading.levels,
+  MachineReading.display,
+  MachineReading.epp,
+  MachineReading.toggles,
+  MachineReading.enhancements,
+};
 
 final gameConfigMachineProvider = Provider<GameConfigMachine>(
   (ref) => GameConfigMachine(
-    read: ref.watch(gameConfigMachineReadProvider),
+    read: ref.watch(
+      machineReadingsProvider.select(
+        (done) => done.containsAll(gameConfigReadings),
+      ),
+    ),
     quick: ref.watch(quickSettingsProvider),
     display: ref.watch(perfMenuProvider.select((menu) => menu.display)),
     overlayAvailable: ref.watch(perfOverlayPortProvider).isAvailable,
@@ -48,18 +40,6 @@ final gameConfigMachineProvider = Provider<GameConfigMachine>(
     eppOptions: ref.watch(eppStateProvider.select((epp) => epp.options)),
   ),
 );
-
-/// Drawn as segments, one per value.
-const _segmented = {
-  PerfField.performanceProfile,
-  PerfField.scalingFilter,
-  PerfField.scalingMode,
-  PerfField.vrs,
-  PerfField.perfOverlayLevel,
-  PerfField.cpuBoost,
-  PerfField.smtEnabled,
-  PerfField.allowTearing,
-};
 
 /// What the machine reports, for the choices and the dimmed rows. [read] is
 /// false until the page has read it: before that nothing is declared missing.
@@ -116,18 +96,7 @@ class GameConfigMachine {
       // Applied by the launcher itself when the game starts.
       PerfField.cpuAffinityCores || PerfField.displayScalePercent => true,
     };
-    if (supported) return null;
-    return switch (field) {
-      PerfField.fpsLimit ||
-      PerfField.refreshRate ||
-      PerfField.scalingFilter ||
-      PerfField.scalingMode ||
-      PerfField.sharpness ||
-      PerfField.allowTearing ||
-      PerfField.vrs ||
-      PerfField.perfOverlayLevel => 'Not available in this session',
-      _ => 'Not available on this machine',
-    };
+    return supported ? null : perfUnavailableReason(field, display);
   }
 
   @override
@@ -203,10 +172,7 @@ List<Object?> perfFieldChoices(
     case PerfField.fpsLimit:
       choices = PerfMenuNotifier.fpsPresetsFor(machine.display.screenRates);
     case PerfField.refreshRate:
-      choices = [
-        0,
-        ...[...machine.display.screenRates]..sort(),
-      ];
+      choices = PerfMenuNotifier.refreshPresetsFor(machine.display.screenRates);
     case PerfField.scalingMode:
       choices = ScalingMode.values;
     case PerfField.scalingFilter:
@@ -237,7 +203,11 @@ List<Object?> perfFieldChoices(
   // In a game, "inherit" is Y / "Restore", and a segmented row has no segment
   // for it: it is only offered there while nothing is chosen.
   return [
-    if (current == null || isGlobal && !_segmented.contains(field)) null,
+    if (current == null || isGlobal && !_drawnAsSegments(field)) null,
     ...known,
   ];
 }
+
+/// Segments and switches: one place per value, none for « inherit ».
+bool _drawnAsSegments(PerfField field) =>
+    segmentedPerfFields.contains(field) || togglePerfFields.contains(field);

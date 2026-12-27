@@ -57,10 +57,10 @@ their respective publishers; no game is provided with this project.</sub>
 - **Console-like micro-animations**: the focused tile or dock button lifts, the
   confirmed item sinks for a moment, the cursor bounces against an edge, pages,
   menus and panels fade or slide in (150 to 260 ms, never delaying the
-  controller). *Settings › Appearance › Animations* turns them all off; so does the
+  controller). *Settings › Appearance › Interface animations* turns them all off; so does the
   system accessibility option.
 - ***All* row & home filters**: by default, the home screen shows a single
-  *All* row with every application (*Settings › Home › Grid › Home filters*
+  *All* row with every application (*Settings › Home › Home filters*
   is off by default). Turning *Home filters* on restores the per-source **L/R**
   cycle (*All* → *Favorites* → *Apps*, *Emulation*…), still opening on *All*.
   In folder mode, *Home* already shows everything.
@@ -82,7 +82,7 @@ their respective publishers; no game is provided with this project.</sub>
   played the most. An average covers about 5 h of play. Stored in
   `$XDG_STATE_HOME/switch-launcher/energy_log.json`.
 - **Folders**: group your applications by source (*Steam*, *Emulation*,
-  *PC games*, *Applications*, *My additions*) from *Settings › Home › Grid*.
+  *PC games*, *Applications*, *My additions*) from *Settings › Home*.
   Tile shape is configured there too (*Tile shape*).
 - **All software**: beyond the row limit (**12** by default, adjustable from 6
   to 100), the *All software* tile (or the *Library* button of the dock) opens
@@ -143,29 +143,52 @@ their respective publishers; no game is provided with this project.</sub>
   `steamos-manager` (only shown when available).
 - **Quick menu (Legion Go)**: a panel on the right with three tabs (**L/R** to
   switch between *Controls*, *Graphics* and *Performance*); the game keeps
-  running behind it. On *Controls*, compact 1-line full-height level bars for
-  brightness, volume, TDP, GPU clock and sharpness (with dual-contrast value
-  readout inside the bar; brightness, volume and global CPU/performance
-  settings — including CPU boost, SMT and CPU cores — are persisted in
-  `~/.local/state/switch-launcher/` and restored on startup across reboots),
-  1-line **Wi-Fi**, **Bluetooth** and **Airplane**
-  pills (**A** toggles; enabling Airplane mode asks for a second **A** within
-  4 s to avoid cutting Bluetooth by mistake; airplane = all radios off),
-  a **WireGuard** line once a tunnel exists (← / →: *Turned off* or one tunnel, only
-  one at a time),
-  inline toggle switches for on/off options and, under *Advanced*,
-  **Touchpad** / **Gyroscope** pills (only with InputPlumber; the choice is
-  remembered and restored after sleep or a restart). On *Graphics*, an active pipeline micro-bar summarises
-  the image chain (`OptiScaler → MAKO`) and each detected engine (**MAKO** and
-  **OptiScaler**) opens as an exclusive full-height accordion with its role
-  subtitle and status badge (opening one collapses the other to a 1-line
-  summary), exposing full settings without needing the keyboard `Insert` menu
-  — including upscaler, render ratio, RCAS sharpness, frame generation, output
-  scaling, CAS, mipmap bias, overlay toggle and *Show FPS* (`OptiScaler.ini`
-  changes apply on the next game start, with section-aware updates that
-  preserve comments and unmanaged keys). The *Complete quick menu* toggle in *System Settings › Appearance*
-  (`quick_menu_complete`) shows either essentials only or
-  every advanced/expert setting across the quick menu and game configuration.
+  running behind it. Brightness, volume and global CPU/performance settings
+  (including CPU boost, SMT and CPU cores) are persisted in
+  `~/.local/state/switch-launcher/` and restored on startup across reboots.
+  - *Controls*: brightness and volume sliders and the audio output; **Wi-Fi**,
+    **Bluetooth** and **Airplane** tiles (**A** toggles; enabling Airplane mode
+    asks for a second **A** within 4 s to avoid cutting Bluetooth by mistake;
+    airplane = all radios off) and a **WireGuard** line (← / →: *Turned off* or
+    one tunnel, only one at a time); **Night light**, **Microphone**,
+    **Touchpad** and **Gyroscope** tiles (the last two with InputPlumber only;
+    the choice is remembered and restored after sleep or a restart); then the
+    options pinned from the game configuration.
+  - *Graphics*: an active pipeline micro-bar summarises the image chain
+    (`OptiScaler → MAKO`) and each detected engine (**MAKO** and
+    **OptiScaler**) opens as an exclusive accordion with its role subtitle and
+    status badge (opening one collapses the other to a 1-line summary),
+    exposing full settings without needing the keyboard `Insert` menu:
+    upscaler, render ratio, RCAS sharpness, frame generation, output scaling,
+    CAS, mipmap bias, overlay toggle and *Show FPS* (`OptiScaler.ini` changes
+    apply on the next game start, with section-aware updates that preserve
+    comments and unmanaged keys). Below, the Gamescope *Image* filter (FSR,
+    NIS…) with its sharpness (0 to 20, 20 = sharpest; only with FSR or NIS),
+    *Stats* (mangoapp) and *HDR*.
+  - *Performance*: the profile being edited (default or game), live telemetry,
+    then the *Mode* (Eco, Balanced, Perf, Custom), power (TDP; adjusting it
+    switches to *Custom* by itself), *Frame rate* and screen refresh rate. Only
+    the frame limits the screen holds exactly are offered (30, 48, 60, 72 and
+    144 on the Legion Go). The refresh rate follows the limit: the lowest rate
+    of the screen that is a multiple of it, otherwise the lowest one fast
+    enough, the highest with no limit; on the Legion Go, 60 Hz for 30 and 60,
+    144 Hz for 48, 72, 144 and *No limit*. Setting the limit back to the
+    inherited value also removes the rate it had brought. Same rule in game
+    configuration and *Settings*.
+  - Still on *Performance*, under *Advanced (CPU & GPU)*: manual GPU clock
+    (automatically preserves the observed upper bound and silently raises to
+    the hardware minimum when `amdgpu` rejects a lower manual clock), CPU
+    boost, SMT and half-rate shading. *More settings* unfolds CPU cores, power
+    preference (EPP, `amd_pstate_epp`) and gyro mode.
+  - Telemetry refreshes every second only while the *Performance* tab is open:
+    aggregate and per-core CPU %, CPU temp, GPU %, clock MHz, temp and VRAM,
+    system RAM, APU power (W), battery power (UPower `EnergyRate`), fan RPM. In
+    game, it adds what the game uses: *CPU* (share of all cores, 0% for a
+    paused game) and *Memory* (reclaimable file cache not counted). A figure
+    the system does not keep is left out.
+  The *Complete quick menu by default* toggle in *Settings › Appearance*
+  (`quick_menu_complete`) opens the menu with the expert settings already
+  unfolded.
 - **Game configuration (4 categories)**: a two-column view (*Performance*,
   *Display & Graphics*, *Controller & Gyro* when supported, and *Summary* in
   per-game mode) shared between global defaults and per-game overrides.
@@ -174,25 +197,9 @@ their respective publishers; no game is provided with this project.</sub>
   upscalers/frame generators (Gamescope FSR + OptiScaler, or MAKO + OptiScaler
   frame generation). Use **L/R** to switch categories, **→/A** to enter a
   category, **←/→** to adjust, **Y** to pin (global) or reset a row
-  (per-game), **+** for help, and **B** to return to the sidebar or close. Below on *Controls*, the
-  performance profile: *Mode* (Eco, Balanced, Perf, Custom), *Frame rate* (only
-  the limits the screen holds exactly: 30, 48, 60, 72 and 144 on the Legion Go;
-  changing it also syncs the panel refresh rate, raising back to 144 Hz for
-  *No limit* or > 60 FPS),
-  *Image* (upscaling filter: FSR, NIS…), *Stats* (mangoapp) and, under
-  *Advanced*, power (TDP), GPU clock (automatically preserves the observed
-  upper bound and silently raises to the hardware minimum when `amdgpu` rejects
-  a lower manual clock), CPU boost, SMT, CPU cores, power preference (EPP,
-  `amd_pstate_epp`) and sharpness (0 to 20, 20 = sharpest; only with FSR or
-  NIS). Adjusting the TDP switches to *Custom* by itself.
-  On *Performance*, live telemetry refreshes every second only while that tab
-  is open: aggregate and per-core CPU %, CPU temp, GPU %, clock MHz, temp and
-  VRAM, system RAM, APU power (W), battery power (UPower `EnergyRate`), fan
-  RPM, and active game cgroup usage when a game runs.
-  In game, a read-only line under the profile title shows what the game uses,
-  refreshed every second while the menu is open: *CPU* (share of all cores, 0%
-  for a paused game) and *Memory* (reclaimable file cache not counted). A figure
-  the system does not keep is left out.
+  (per-game), **+** for help, and **B** to return to the sidebar or close. The *Settings ›
+  Library › Global game configuration* row shows how many settings the global
+  profile holds.
 - **Per-game profile**: in game, every setting applies immediately and is saved
   in that game's profile; from the home screen, in the default profile
   (`perf_profiles.json`). The game's profile is applied at launch (the launch
@@ -202,16 +209,17 @@ their respective publishers; no game is provided with this project.</sub>
   manual tweak in the quick menu on home is kept until the next return to home,
   and games always receive their full profile or baseline. **X** resets the
   game. A setting the machine does not offer is hidden, a blocked setting says
-  why. Refresh rate and VRS: not in the menu yet.
+  why. The screen refresh rate and half-rate shading have their own rows when the
+  machine offers them.
 - **Time and batteries in game**: both panels show the time, the controllers'
   batteries and the machine's battery with the time left.
 - **Low battery alert & automatic eco mode**: configurable warning threshold in
-  *Settings › System › Low battery warning* (*Off*, or **5% to 25%** in 5%
+  *Settings › Power & display › Low battery warning* (*Off*, or **5% to 25%** in 5%
   steps, 15% by default; plus a 5% critical alert when above 5%), and a
   separate *Controller low battery warning* (*Off*, or **5% to 25%** in 5%
   steps, 25% by default, also available on desktops without a host battery)
   when a controller gets low — visible over the game
-  without pausing it or taking its controls. *Settings › System › Auto
+  without pausing it or taking its controls. *Settings › Power & display › Auto
   eco mode* (off by default) can also cap power (TDP, 10 W by default), frame
   rate (30 FPS by default) and refresh rate (60 Hz) once the battery drops
   below the chosen threshold (15% by default) in game, without touching saved
@@ -297,8 +305,9 @@ their respective publishers; no game is provided with this project.</sub>
     `~/.local/share/switch-launcher/covers/switch/`). As long as this source
     lists games, the Flatpak and `.desktop` entries of Ryujinx (including
     EmuDeck's) are hidden from *Applications*; an entry added by hand stays.
-- **Graphics** (*Settings › Graphics*, Linux): the systems added to games, each
-  with its options. **Y** opens a help bubble on any row. Each system shows
+- **Graphics** (*Settings › Performance & game profiles › Graphics*,
+  Linux): the systems added to games, each with its options. **+** opens a help
+  bubble on a row. Each system shows
   *Detected*, *Not installed* or *Not set up*, and the help says what to do.
   - **FSR 4**: replaces FSR 3.1 in Windows games launched with `umu-run`, with an
     on-screen indicator to check that it is active.
@@ -318,7 +327,8 @@ their respective publishers; no game is provided with this project.</sub>
     file, and removes it at the next launch once the setting is off. FSR 4
     requires the game to use GE-Proton. Avoid in online games (anti-cheat).
   - `.desktop` entries are not affected.
-  - **X** adds an option to the **quick menu** (or removes it). In game, it is
+  - In the global profile, **Y** adds an option to the **quick menu** (or
+    removes it). In game, it is
     set there for that game only; from the home screen, for all of them.
 - **Tile options (X)**: *Informations*, *Remove from the list* (adds the id to
   `hidden_entries`) and *Close software* (if running).
@@ -331,7 +341,7 @@ their respective publishers; no game is provided with this project.</sub>
   `history.json`).
 - **Indicators**: clock (24 h / 12 h / hidden), short date, network (wired /
   Wi-Fi / offline), machine battery and wireless controllers' batteries. Each
-  item is set in the *Settings › Home › Status bar* sub-menu.
+  item is set in *Settings › Home*, under *Status bar and shortcuts*.
 - **System information, updates & diagnostics**: *Settings › System › System
   information* shows, read-only, the machine, system, kernel, uptime, internal
   disk, external/removable storage volumes (microSD / USB, deduplicated on
@@ -346,9 +356,9 @@ their respective publishers; no game is provided with this project.</sub>
   back: §*Updates*. *Settings › System › Diagnostics & rescue* provides an
   in-app *Logs* viewer (`launcher.log`, filterable by level and domain),
   *System health* checks (InputPlumber, compositor, NetworkManager, UPower,
-  `umu-run`, MAKO, memory cgroup, storage), and controller-driven rescue
-  actions (*Reset controller*, *Restart the Wi-Fi*, *Force stop Steam*,
-  *Export config backup*).
+  `umu-run`, MAKO, memory cgroup, storage; a running service shows *Active*),
+  and controller-driven rescue actions (*Reset controller*, *Restart the Wi-Fi*,
+  *Force stop Steam*, *Export config backup*).
   *Screen off*, *Auto sleep*, *Smart dock mode*, *Charge limit*,
   *Low battery warning*, *Auto eco mode* (which also switches EPP to `power`
   when available) and *AC / Battery profile* live in
@@ -357,8 +367,10 @@ their respective publishers; no game is provided with this project.</sub>
   refresh rate on mains power; on battery they are **ceilings**: a game set
   lower (or in *Eco* mode) keeps its own value. *Settings › Controllers* also lets you
   pick the *Virtual controller* target (`Xbox 360` or `DualSense` on
-  InputPlumber without creating duplicate virtual devices; `controller_profiles.json`
-  is the single source of truth), configure *Gyro
+  InputPlumber without creating duplicate virtual devices; the choice is saved
+  in `controller_profiles.json`, the only file the interface writes;
+  `target_gamepad` in `config.toml` only gives the default while that file has
+  none), configure *Gyro
   mode* (Native, Mouse or Right stick fallback; unsupported activation,
   invert-Y and stick-sensitivity controls are hidden automatically on
   InputPlumber 0.86.1 while keeping mouse sensitivity), keep displaying unmatched
@@ -430,13 +442,13 @@ leaving Settings closes the keyboard without confirming.
 | **A** on a game folder | Remove it (after confirmation) |
 | **L / R** | Change category (leaves the sub-page) |
 
-### Settings › Graphics
+### Settings › Performance & game profiles › Graphics
 
 | Input | Action |
 |---|---|
-| **A** | Toggle or adjust the option; on *What is it for?*, open the help |
-| **Y** | Help bubble of the row (**B** closes it) |
-| **X** | Add the option to the quick menu, or remove it (a pin marks it) |
+| **A** | Toggle or adjust the option; on a system that is missing, open the help |
+| **+** / **−** | Help bubble of the row (**B** closes it) |
+| **Y** | Global profile: add the option to the quick menu, or remove it; game profile: reset the row |
 
 ### Changing a setting
 - **Switch** (on/off): **A** toggles it right away.
@@ -577,7 +589,7 @@ commented example: [`config/config.example.toml`](config/config.example.toml).
 
 ```toml
 [settings]
-accent        = "#00E5FF"
+accent        = "#38BDF8"
 guide_binding = "GAMEPAD_BTN_MODE" # or "combo:0x13a+0x13b", "long:0x13c@600"
 app_workspace = 2
 
@@ -618,11 +630,11 @@ ssh <target> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log
 
 | Key | Default | Effect |
 |---|---|---|
-| `accent` | `"#00E5FF"` | Accent / focus color (presets in *Settings › Appearance*: cyan, blue, purple, green, orange, red, white) |
+| `accent` | `"#38BDF8"` | Accent / focus color (presets in *Settings › Appearance*: Cyan Bazzite, Steam Blue, Emerald, Amber, Coral, Violet) |
 | `ui_scale` | `1.0` | Global scale (`0.75` to `1.5`) |
-| `animations` | `true` | Interface micro-animations (*Settings › Appearance › Animations*); `false`: everything is instant |
+| `animations` | `true` | Interface micro-animations (*Settings › Appearance › Interface animations*); `false`: everything is instant |
 | `screen_off_minutes` | `5` | Turns the screen off when idle at the home screen, in a gamescope game session: `0` (never), `2`, `5`, `10`, `15` or `30`; any other value is brought to the nearest one |
-| `auto_sleep_minutes` | `0` | Optional suspend (`s2idle`) delay after screen-off on battery: `0` (never), `15` or `30` (*Settings › System › Auto sleep*) |
+| `auto_sleep_minutes` | `0` | Optional suspend (`s2idle`) delay after screen-off on battery: `0` (never), `15` or `30` (*Settings › Power & display › Auto sleep*) |
 | `led_mode` | `"accent"` | Joystick ring LED mode on supported hardware (`"off"`, `"accent"`, `"white"`) (*Settings › Controllers › Joystick LEDs*) |
 | `rumble_intensity` | `"high"` | Built-in controller vibration intensity on supported hardware (`"off"`, `"low"`, `"medium"`, `"high"`) (*Settings › Controllers › Vibration*) |
 | `home_order` | `"recent"` | Tile order: `"recent"` or `"config"` |
@@ -631,10 +643,10 @@ ssh <target> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log
 | `folder_sources` | `[]` | Enabled folders (`steam`, `emulation`, `pcGames`, `applications`, `mine`) |
 | `game_folders` | `[]` | Folders scanned for PC games |
 | `exe_runner` | `""` | `.exe` runner on Linux (e.g. `"wine"`, `"umu-run"`) |
-| `quick_pins` | `["mako_output"]` | *Settings › Graphics* options added to the quick menu, in order (`fsr4`, `fsr4_indicator`, `fsr4_steam`, `mako`, `mako_output`, `mako_quality`, `mako_overlay`, `mako_steam`, `mako_flatpak`) |
+| `quick_pins` | `["mako_output"]` | Graphics options added to the quick menu, in order (`fsr4`, `fsr4_indicator`, `fsr4_steam`, `mako`, `mako_output`, `mako_quality`, `mako_overlay`, `mako_steam`, `mako_flatpak`) |
 | `source_steam` / `source_flatpak` / `source_emulation` | `true` | Enables or hides each source |
 | `source_desktop` | `false` | Includes the system's `.desktop` launchers |
-| `close_steam_after_game` | `true` | When a Steam game ends, closes the client (`steam -shutdown`, after 5 s) if the launcher had started it (*Settings › Library › Close Steam after the game*) |
+| `close_steam_after_game` | `true` | When a Steam game ends, closes the client (`steam -shutdown`, after 5 s) if the launcher had started it (*Settings › Library › Close Steam after exiting a game*) |
 | `hidden_entries` / `favorite_entries` | `[]` | Hidden tiles (**X** menu) / pinned tiles (**Y** button) |
 | `user_name` / `avatar` | `"Kiosk"` / absent | Displayed name, and `"#RRGGBB"` color or picture path |
 | `sound_effects` / `sound_volume` / `sound_device` | `true` / — / `"default"` | Synthesized sounds, volume (`0.0`–`1.0`), ALSA output |
@@ -643,7 +655,7 @@ ssh <target> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log
 | `update_channel` | `"stable"` | Update channel: `stable` or `beta` (prereleases included) |
 | `show_desktop_button` | `true` | *Desktop* button on Bazzite |
 
-`[settings.enhancements]` keeps the choices of *Settings › Graphics*; a missing or
+`[settings.enhancements]` keeps the choices of the *Graphics* tab of the global profile; a missing or
 unknown key takes the default:
 
 | Key | Default | Values |

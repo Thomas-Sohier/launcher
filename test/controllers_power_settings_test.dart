@@ -59,7 +59,7 @@ void main() {
           for (final row in tester.widgetList<SettingsRow>(
             find.byType(SettingsRow),
           ))
-            row.label,
+            row.def!.label,
         ],
         [
           for (final index in category.selectableRowIndexesFor(
@@ -80,10 +80,8 @@ void main() {
     for (final (title, label) in [
       ('Controllers', 'Touchpad'),
       ('Controllers', 'Gyroscope'),
-      ('Power & display', 'Default resolution'),
       ('Power & display', 'Native refresh rate'),
       ('Power & display', 'HDR'),
-      ('Power & display', 'Fan curve'),
     ]) {
       world.select(title, label);
       await tester.pumpAndSettle();

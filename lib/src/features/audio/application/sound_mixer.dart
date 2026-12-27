@@ -14,15 +14,16 @@ class SoundMixer {
     double volume = 1,
     this.maxVoices = 6,
     int sampleRate = kSoundSampleRate,
-    Duration restartWindow = const Duration(milliseconds: 25),
   }) : assert(maxVoices > 0),
        _clips = Map.unmodifiable(clips),
        _restartFrames =
            sampleRate *
-           restartWindow.inMicroseconds ~/
+           _restartWindow.inMicroseconds ~/
            Duration.microsecondsPerSecond {
     this.volume = volume;
   }
+
+  static const Duration _restartWindow = Duration(milliseconds: 25);
 
   /// Output stays linear below this level, then bends smoothly towards full
   /// scale so stacked voices saturate instead of wrapping or hard clipping.

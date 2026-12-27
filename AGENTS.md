@@ -103,15 +103,15 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `power_menu_1920x1080.png` | menu Alimentation du dock |
 | `options_menu_1920x1080.png`, `options_details_1920x1080.png` | menu Options d'une tuile (X) : *Informations* sélectionnée, *Retirer de la liste*, *Fermer le logiciel* ; puis le panneau Informations (source, profil, commande, identifiant) |
 | `options_details_energy_1920x1080.png` | panneau Informations avec la consommation mesurée : moyenne, puis TDP 10 W et 15 W (watts, autonomie, charge GPU) |
-| `quick_menu_2560x1600.png` | menu rapide en jeu, panneau à droite (français) : heure et batteries, jauges 1 ligne pleine hauteur (luminosité, volume, TDP), pilules radio 1 ligne, tunnel WireGuard, profil de Prey « Modifié » et sa consommation, *Limite d'images par seconde* sélectionnée |
+| `quick_menu_2560x1600.png` | menu rapide, onglet *Réglages*, à droite (français) : heure et batteries, jauges de luminosité et volume, sortie audio, tuiles Wi-Fi / Bluetooth / Avion, tunnel WireGuard, tuiles Mode nuit, Microphone, Pavé tactile et Gyroscope |
 | `quick_menu_brightness_2560x1600.png` | même menu, *Luminosité* sélectionnée (marge haute dégagée sous l'en-tête) |
 | `quick_menu_graphics_mako_2560x1600.png`, `quick_menu_graphics_optiscaler_2560x1600.png` | onglet *Graphismes* : micro-barre pipeline actif (`OptiScaler → MAKO`), dépliants exclusifs pleine hauteur avec sous-titre de catégorie (MAKO ouvert / OptiScaler replié, puis inversement avec jauge *Netteté OptiScaler*) |
-| `quick_menu_perf_tab_2560x1600.png` | onglet *Performances* : relevés système en direct (CPU, GPU, RAM, température, puissance) |
+| `quick_menu_perf_tab_2560x1600.png` | onglet *Performance* : profil (défaut / Prey), mesures en direct, ventilateur, consommation du jeu, puis mode, TDP, *Limite d'images* sélectionnée, rafraîchissement |
 | `quick_menu_accent_violet_2560x1600.png` | menu rapide en jeu avec couleur d'accentuation *Violet* |
-| `quick_menu_advanced_2560x1600.png` | même menu, *Avancé* déplié (TDP sélectionné, pilules capteurs, GPU, Image, netteté), bloc du haut résumé en une pilule |
+| `quick_menu_advanced_2560x1600.png` | onglet *Performance*, *Plus de réglages* déplié et défilé : consommation du jeu, mode, TDP, limite d'images, rafraîchissement, GPU, boost, SMT, ombrage demi-taux, *Cœurs CPU* sélectionné |
 | `quick_menu_home_1280x720.png` | menu rapide depuis l'accueil, petit écran : *Profil par défaut*, pilule Wi-Fi sélectionnée |
 | `quick_menu_enhancements_1920x1080.png` | menu rapide depuis l'accueil avec deux options ajoutées : *Génération d'images* (×2, sélectionnée) et *Mesures de MAKO* (interrupteur) |
-| `settings_graphics_1920x1080.png`, `settings_graphics_missing_1920x1080.png` | Paramètres › Graphismes (français) : FSR 4 et MAKO « Détecté », extension Flatpak « Non installé », *Génération d'images* épinglée au menu rapide ; puis FSR 4 « Non configuré » et MAKO « Non installé » |
+| `settings_graphics_1920x1080.png`, `settings_graphics_missing_1920x1080.png` | Paramètres › Perfs & profils jeux › Graphismes (français) : chaîne active, réglages OptiScaler et MAKO, *Multiplicateur* de MAKO épinglé au menu rapide ; puis FSR 4 « Non configuré » et MAKO « Non installé » |
 | `quick_menu_enhancement_blocked_1920x1080.png` | menu rapide sur un jeu Steam : *Génération d'images* grisée, avec la raison |
 | `help_bubble_1920x1080.png`, `help_bubble_ui_scale_150_1280x720.png` | bulle d'aide de *Génération d'images*, puis la même à 150 % sur petit écran |
 | `system_status_strip_1920x1080.png` | bandeau heure, deux manettes et batterie « 64 % · 2 h 10 » seul sur un panneau |
@@ -124,9 +124,9 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `keyboard_letters_1920x1080.png`, `keyboard_symbols_1920x1080.png` | clavier virtuel AZERTY par-dessus les Paramètres : couche lettres (compteur « 20 / 40 ») et couche symboles avec une longue commande défilée jusqu'au curseur |
 | `keyboard_ui_scale_150_1280x720.png`, `keyboard_shift_2560x1600.png` | clavier virtuel à 150 % sur petit écran (vide, **OK** grisé) ; QWERTY, majuscules verrouillées, **OK** visé |
 | `controllers_empty_1920x1080.png`, `controllers_one_1920x1080.png`, `controllers_multiple_1920x1080.png` | page Manettes : aucune manette, une manette, plusieurs manettes avec pastilles de batterie |
-| `controllers_bluetooth_1920x1080.png`, `controllers_hub_1280x720.png`, `controllers_bluetooth_off_1280x720.png` | page Manettes avec appareils Bluetooth, vue compacte 720p et Bluetooth coupé |
+| `controllers_bluetooth_1920x1080.png`, `controllers_hub_1280x720.png`, `controllers_bluetooth_off_1280x720.png` | page Manettes avec appareils Bluetooth (une manette Bluetooth porte l'icône manette), vue compacte 720p et Bluetooth coupé |
 | `settings_1920x1080.png`, `settings_content_1920x1080.png`, `settings_learning_1920x1080.png` | Paramètres : focus sur la barre latérale, focus dans le panneau de droite, et superposition d'apprentissage du bouton Guide |
-| `settings_profile_1920x1080.png`, `settings_profile_1280x720.png`, `settings_profile_unavailable_1280x720.png` | Paramètres › Profil : carte profil, statistiques d'activité, identité et avatar (1080p, 720p, et état indisponible) |
+| `settings_profile_1920x1080.png`, `settings_profile_1280x720.png` | Paramètres › Profil : carte profil, statistiques d'activité, identité et avatar (1080p et 720p) |
 | `settings_profile_picture_1920x1080.png` | Paramètres › Profil › Choisir une image… : navigateur en mode image (images avant sous-dossiers, pas de « Utiliser ce dossier ») |
 | `settings_appearance_1280x720.png`, `settings_brightness_1280x720.png`, `settings_accent_custom_1280x720.png` | Paramètres › Apparence (720p) : palette d'accents, luminosité et mode nuit, puis accent personnalisé |
 | `settings_home_1280x720.png`, `settings_audio_1280x720.png`, `settings_audio_unavailable_1280x720.png` | Paramètres › Accueil (720p) et Audio (720p, sortie audio et volume principal, puis sorties indisponibles) |
@@ -146,12 +146,12 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `settings_application_page*.png` | Paramètres › Applications › une application : haut, « Bouton Guide » en cours de réglage, bas, et 150 % en 1280x720 |
 | `settings_remove_confirm_1920x1080.png` | confirmation « Retirer » une application |
 | `settings_appearance_1920x1080.png` | Paramètres › Accueil, ligne « Ordre des tuiles » sélectionnée |
-| `settings_appearance_accent_1920x1080.png` | Paramètres › Apparence, « Couleur d'accentuation » sélectionnée : pastille + chevrons `‹ Cyan ›`, interrupteurs « Animations » et « Menu rapide complet » en bas de catégorie |
-| `settings_accent_editing_1920x1080.png` | Paramètres › Apparence, « Couleur d'accentuation » en cours de réglage : pastille violette et `‹ Purple ›` sur le cyan enregistré, rappels ←/→, A, B sans L/R |
+| `settings_appearance_accent_1920x1080.png` | Paramètres › Apparence : grille de pastilles d'accent, *Cyan Bazzite* cochée et visée ; puis « Taille de l'interface », « Animations de l'interface », « Menu rapide complet par défaut », luminosité et mode nuit |
+| `settings_accent_editing_1920x1080.png` | même page, accent en cours de réglage : *Emerald* cochée et visée dans la grille, rappels ←/→, **A** OK, **B** Cancel |
 | `settings_appearance_volume_1920x1080.png` | Paramètres › Audio, « Volume des effets » sélectionné : barre de niveau, pourcentage, chevrons |
 | `settings_screen_off_1920x1080.png` | Paramètres › Énergie & écran, « Extinction de l'écran » sélectionnée (session gamescope dédiée seulement) |
 | `settings_charge_limit_1920x1080.png` | Paramètres › Énergie & écran (français), « Limite de charge » sélectionnée (batterie qui le permet seulement) |
-| `settings_status_bar_1920x1080.png` | Paramètres › Accueil › Barre d'état (sous-menu avec fil d'Ariane), ligne « Horloge » sélectionnée |
+| `settings_status_bar_1920x1080.png` | Paramètres › Accueil, section « Barre d'état et raccourcis », ligne « Horloge » sélectionnée |
 | `settings_row_limit_1920x1080.png` | Paramètres › Accueil, « Tuiles par rangée » en cours de réglage (chevrons, rappels ←/→, L/R, A, B) |
 | `settings_ui_scale_1920x1080.png` | Paramètres › Apparence, « Taille de l'interface » en cours de réglage (125 %, rappels L/R ±25 %) |
 | `home_ui_scale_150_1280x720.png`, `settings_ui_scale_150_1280x720.png` | accueil (date à gauche) et Paramètres à 150 % sur un petit écran |
@@ -205,7 +205,9 @@ Pas de « je documenterai après » : une doc périmée est un bug.
 - **Aucun style à la main dans un widget** : texte, couleur, décoration, rayon,
   ombre et espacement viennent de `context.style`
   (`packages/launcher_ui/lib/src/theme/`, détail dans `docs/ui-architecture.md` § Thème). Un besoin non couvert = un
-  nouveau rôle dans le thème ; `test/theme_debt_test.dart` le vérifie.
+  nouveau rôle dans le thème ; `test/theme_debt_test.dart` le vérifie, et
+  refuse aussi les longueurs chiffrées (`EdgeInsets`, `SizedBox`, `Radius`) et
+  les calculs sur un rôle du thème (`gap * 1.5`).
 - **Aucune durée d'animation écrite dans un widget** : elles viennent de
   `context.motion`, nul quand les animations sont coupées ;
   `test/motion_debt_test.dart` le vérifie.

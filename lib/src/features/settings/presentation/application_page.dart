@@ -15,6 +15,7 @@ import 'package:switch_launcher/src/features/settings/models/settings_model.dart
 import 'package:switch_launcher/src/features/settings/presentation/grouped_list.dart';
 import 'package:switch_launcher/src/features/settings/presentation/library_pages.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_frame.dart';
+import 'package:switch_launcher/src/features/settings/presentation/settings_row_tile.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_sections.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
@@ -106,11 +107,7 @@ class _ApplicationPageState extends ConsumerState<ApplicationPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ConsoleCategoryHeading(
-                icon: LucideIcons.appWindow,
-                title: strings.text('Applications'),
-                subtitle: settingsCategorySubtitle('Applications'),
-              ),
+              const SettingsCategoryHeading(SettingsCategoryId.applications),
               SettingsBreadcrumb(
                 parent: strings.text('Applications'),
                 title: entry.title,
@@ -231,16 +228,7 @@ class _ApplicationRowHost extends ConsumerWidget {
 
     void step(int direction) {
       final editor = def.editor!;
-      final nav = ref.read(settingsNavProvider);
-      final notifier = ref.read(settingsNavProvider.notifier);
-      switch (nav.activity) {
-        case Browsing():
-          notifier.selectRow(index);
-        case EditingValue() when nav.rowIndex == index:
-          notifier.stopEditing();
-        case EditingValue() || LearningButton():
-          return;
-      }
+      if (!claimSettingsRow(ref, index)) return;
       final position = (editValue ?? editor.position(entry)) + direction;
       unawaited(
         ref
@@ -261,12 +249,7 @@ class _ApplicationRowHost extends ConsumerWidget {
       editValue: editValue,
       onStep: fixed == null ? step : null,
     );
-    if (!def.isEnabled(entry, settings)) {
-      return Opacity(
-        opacity: context.style.settings.disabledRowOpacity,
-        child: tile,
-      );
-    }
+    if (!def.isEnabled(entry, settings)) return tile;
     return Touchable(
       target: TouchItem(TouchArea.settingsRow, index),
       child: tile,
@@ -300,16 +283,13 @@ class ApplicationRowTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = context.launcher.strings;
-    final label = def.labelFor(entry, strings);
-    final description = def.descriptionFor(entry, strings);
-    final onStep = def.isEnabled(entry, settings) ? this.onStep : null;
+    final reason = def.unavailable?.call(entry, settings);
+    final onStep = reason == null ? this.onStep : null;
+    ({String value, VoidCallback? onPrev, VoidCallback? onNext})? step;
     if (def.editor case final editor?) {
       final position = editValue ?? editor.position(entry);
-      return ConsoleStepperRow(
-        label: label,
-        description: description,
-        valueText: editor.label(entry, position, strings),
-        focused: selected,
+      step = (
+        value: editor.label(entry, position, strings),
         onPrev: onStep == null || position <= editor.min(entry)
             ? null
             : () => onStep(-1),
@@ -318,21 +298,16 @@ class ApplicationRowTile extends StatelessWidget {
             : () => onStep(1),
       );
     }
-    if (def.on case final on?) {
-      return ConsoleToggleRow(
-        label: label,
-        description: description,
-        checked: on(entry, settings),
-        focused: selected,
-      );
-    }
-    return ConsoleActionRow(
+    return RowControl(
+      label: def.labelFor(entry, strings),
+      description: def.descriptionFor(entry, strings),
       icon: def.icon,
-      label: label,
-      description: description,
+      step: step,
+      on: def.on?.call(entry, settings),
       trailingText: def.value?.call(entry, strings),
       destructive: def.kind == ApplicationRowKind.remove,
       focused: selected,
+      disabledReason: reason == null ? null : strings.text(reason),
     );
   }
 }

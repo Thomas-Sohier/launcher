@@ -16,13 +16,26 @@ class ControllerProfileEditor {
   ControllerProfilesNotifier get _profiles =>
       _ref.read(controllerProfilesProvider.notifier);
 
-  /// False when the controller refused it, which has already been said.
-  Future<bool> setTarget(String? appId, GamepadTarget? target) => _thenApply(
-    appId,
-    appId == null
-        ? _profiles.setGlobalTarget(target)
-        : _profiles.setAppTarget(appId, target),
-  );
+  /// False when the controller refused it, which has already been said: the
+  /// former target is then saved back.
+  Future<bool> setTarget(String? appId, GamepadTarget? target) async {
+    final profiles = _profiles;
+    final loaded = await profiles.loaded();
+    if (!_ref.mounted) return true;
+    final before =
+        (appId == null ? loaded.global : loaded.forApp(appId)).targetGamepad;
+    Future<void> save(GamepadTarget? target) => appId == null
+        ? profiles.setGlobalTarget(target)
+        : profiles.setAppTarget(appId, target);
+    await save(target);
+    if (!_ref.mounted || await apply(appId)) return true;
+    // A file that refused the change has already put it back.
+    final current = _ref.read(controllerProfilesProvider);
+    final kept =
+        (appId == null ? current.global : current.forApp(appId)).targetGamepad;
+    if (kept == target && target != before) await save(before);
+    return false;
+  }
 
   Future<bool> setPaddle(String? appId, String paddle, String? target) =>
       _thenApply(

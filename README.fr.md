@@ -55,13 +55,13 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   (*Paramètres › Apparence › Taille de l'interface*).
 - **Micro-animations de console** : la tuile ou le bouton du dock visé se
   soulève, l'élément validé s'enfonce un instant, le curseur rebondit contre un
-  bord, les pages, menus et panneaux entrent en fondu ou en glissant (150 à
-  260 ms, sans jamais retarder la manette). *Paramètres › Apparence ›
-  Animations* les coupe toutes ; l'option d'accessibilité du système les coupe
+  bord, les pages, menus et panneaux entrent en fondu ou en glissant (150 à 260
+  ms, sans jamais retarder la manette). *Paramètres › Apparence › Animations de
+  l'interface* les coupe toutes ; l'option d'accessibilité du système les coupe
   aussi.
 - **Rangée *Tout* & filtres sur l'accueil** : par défaut, l'accueil affiche une
   seule rangée *Tout* regroupant toutes les applications (*Paramètres › Accueil
-  › Grille › Filtres sur l'accueil* est désactivé par défaut). L'activer
+  › Filtres sur l'accueil* est désactivé par défaut). L'activer
   rétablit le cycle **L/R** par source (*Tout* → *Favoris* → *Apps*,
   *Émulation*…), toujours ouvert sur *Tout*. En mode dossiers, *Accueil* montre
   déjà tout.
@@ -83,8 +83,8 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   pour les trois TDP les plus joués. Une moyenne porte sur 5 h de jeu environ.
   Stocké dans `$XDG_STATE_HOME/switch-launcher/energy_log.json`.
 - **Dossiers** : regroupez vos applications par source (*Steam*, *Émulation*,
-  *Jeux PC*, *Applications*, *Mes ajouts*) depuis *Paramètres › Accueil ›
-  Grille*. La forme des tuiles s'y règle aussi (*Forme des tuiles*).
+  *Jeux PC*, *Applications*, *Mes ajouts*) depuis *Paramètres › Accueil*. La
+  forme des tuiles s'y règle aussi (*Forme des tuiles*).
 - **Tous les logiciels** : au-delà de la limite de rangée (**12** par défaut,
   réglable de 6 à 100), la tuile *Tous les logiciels* (ou la pastille
   *Bibliothèque* du dock) ouvre tout le catalogue filtrable avec **L/R**,
@@ -153,31 +153,54 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   `steamos-manager` (affichée uniquement si disponible).
 - **Menu rapide (Legion Go)** : panneau à droite avec trois onglets (**L/R**
   pour basculer entre *Réglages*, *Graphismes* et *Performance*) ; le jeu
-  continue derrière. Sur *Réglages*, des jauges 1 ligne pleine hauteur à
-  contraste dynamique pour la luminosité, le volume, le TDP, la fréquence GPU
-  et la netteté (valeur intégrée dans la barre ; luminosité, volume et réglages
-  CPU/performance globaux — dont CPU boost, SMT et cœurs CPU — sont enregistrés
-  dans `~/.local/state/switch-launcher/` et rétablis au démarrage après un
-  redémarrage), des pilules compactes 1 ligne
-  **Wi-Fi**, **Bluetooth** et **Avion** (**A** bascule ; activer le mode avion
-  demande un second appui sur **A** dans les 4 s pour éviter de couper le
-  Bluetooth par erreur ; avion = toutes les radios coupées), une ligne
-  **WireGuard** dès qu'un tunnel existe (← / → : *Désactivé* ou un tunnel, un
-  seul à la fois), des interrupteurs
-  compacts pour les options Oui/Non et, sous *Avancé*, **Pavé tactile** et
-  **Gyroscope** (avec InputPlumber seulement ; choix mémorisé et remis après une
-  veille ou un redémarrage). Sur *Graphismes*, une micro-barre « Pipeline » résume la
-  chaîne active (`OptiScaler → MAKO`) et chaque moteur détecté (**MAKO** et
-  **OptiScaler**) s'ouvre en dépliant exclusif pleine hauteur avec sous-titre
-  de rôle et pastille d'état (ouvrir l'un replie l'autre en 1 ligne résumée),
-  exposant les réglages sans passer par la touche clavier `Inser` : upscaler,
-  ratio de rendu, netteté RCAS, gén. d'images, mise à l'échelle sortie, CAS,
-  biais mipmap, menu OptiScaler et *Afficher les FPS* (les changements
-  d'`OptiScaler.ini` s'appliquent au prochain lancement, avec mise à jour par
-  section préservant commentaires et clés tierces). La bascule
-  *Menu rapide complet* de *Paramètres › Apparence* (`quick_menu_complete`) affiche
-  soit l'essentiel, soit tous les réglages avancés/experts du menu rapide et de
-  la configuration des jeux.
+  continue derrière. La luminosité, le volume et les réglages CPU/performance
+  globaux (dont boost CPU, SMT et cœurs CPU) sont enregistrés dans
+  `~/.local/state/switch-launcher/` et rétablis au démarrage après un
+  redémarrage.
+  - *Réglages* : jauges de luminosité et de volume et sortie audio ; tuiles
+    **Wi-Fi**, **Bluetooth** et **Avion** (**A** bascule ; activer le mode
+    avion demande un second appui sur **A** dans les 4 s pour éviter de couper
+    le Bluetooth par erreur ; avion = toutes les radios coupées) et une ligne
+    **WireGuard** (← / → : *Désactivé* ou un tunnel, un seul à la fois) ;
+    tuiles **Mode nuit**, **Microphone**, **Pavé tactile** et **Gyroscope**
+    (les deux dernières avec InputPlumber seulement ; choix mémorisé et remis
+    après une veille ou un redémarrage) ; puis les options épinglées depuis la
+    configuration de jeu.
+  - *Graphismes* : une micro-barre « Pipeline » résume la chaîne active
+    (`OptiScaler → MAKO`) et chaque moteur détecté (**MAKO** et **OptiScaler**)
+    s'ouvre en dépliant exclusif avec sous-titre de rôle et pastille d'état
+    (ouvrir l'un replie l'autre en 1 ligne résumée), exposant les réglages sans
+    passer par la touche clavier `Inser` : upscaler, ratio de rendu, netteté
+    RCAS, gén. d'images, mise à l'échelle sortie, CAS, biais mipmap, menu
+    OptiScaler et *Afficher les FPS* (les changements d'`OptiScaler.ini`
+    s'appliquent au prochain lancement, avec mise à jour par section préservant
+    commentaires et clés tierces). En dessous, le filtre *Image* de Gamescope
+    (FSR, NIS…) avec sa netteté (0 à 20, 20 = le plus net ; avec FSR ou NIS
+    seulement), *Stats* (mangoapp) et *HDR*.
+  - *Performance* : le profil modifié (par défaut ou du jeu), les mesures en
+    direct, puis le *Mode* (Éco, Équilibré, Perf, Perso), la puissance (TDP ;
+    la régler passe tout seul en *Perso*), la limite d'images/s et la fréquence
+    d'écran. Seules les limites que l'écran tient exactement sont proposées
+    (30, 48, 60, 72 et 144 sur la Legion Go). La fréquence d'écran suit la
+    limite : la plus basse fréquence de l'écran qui en est un multiple, sinon
+    la plus basse qui suffit, la plus haute sans limite ; sur la Legion Go, 60
+    Hz pour 30 et 60, 144 Hz pour 48, 72, 144 et *Illimité*. Remettre la limite
+    à la valeur héritée retire aussi la fréquence qu'elle avait amenée. Même
+    règle dans la configuration de jeu et les *Paramètres*.
+  - Toujours sur *Performance*, sous *Avancé (CPU & GPU)* : horloge GPU
+    manuelle (conserve la borne haute observée et remonte silencieusement au
+    plancher matériel si `amdgpu` refuse une valeur manuelle plus basse), boost
+    CPU, SMT et ombrage demi-taux. *Plus de réglages* déplie les cœurs CPU, la
+    préférence d'énergie (EPP, `amd_pstate_epp`) et le mode gyroscope.
+  - Les mesures se rafraîchissent chaque seconde uniquement quand l'onglet
+    *Performance* est affiché : CPU global et par cœur, température CPU, GPU %,
+    fréquence MHz, température et VRAM, RAM système, puissance APU (W),
+    puissance batterie (`EnergyRate` UPower), ventilateur (RPM). En jeu, elles
+    ajoutent ce que le jeu consomme : *Processeur* (part de tous les cœurs, 0 %
+    pour un jeu en pause) et *Mémoire* (cache de fichiers récupérable non
+    compté). Un chiffre que le système ne tient pas est absent.
+  La bascule *Menu rapide complet par défaut* de *Paramètres › Apparence*
+  (`quick_menu_complete`) ouvre le menu avec les réglages experts déjà dépliés.
 - **Configuration des jeux (4 catégories)** : vue à deux colonnes
   (*Performance*, *Affichage et graphismes*, *Manette et gyro* si supporté, et
   *Résumé* en mode par jeu) partagée entre les réglages globaux et les
@@ -187,26 +210,9 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   (FSR Gamescope + OptiScaler, ou génération d'images MAKO + OptiScaler).
   **L/R** changent de catégorie, **→/A** entrent dans le contenu, **←/→**
   ajustent, **Y** épingle (global) ou réinitialise la ligne (par jeu), **+**
-  ouvre l'aide et **B** revient à la barre latérale ou ferme la page. En dessous sur *Réglages*, le
-  profil de performance : *Mode* (Éco, Équilibré, Perf, Perso), *Images/s*
-  (seulement les limites que l'écran tient exactement : 30, 48, 60, 72 et 144
-  sur la Legion Go ; son ajustement synchronise aussi la fréquence d'écran et
-  remonte à 144 Hz sur *Illimité* ou > 60 FPS),
-  *Image* (filtre d'agrandissement : FSR, NIS…), *Stats* (mangoapp) et, sous
-  *Avancé*, puissance (TDP), fréquence GPU (conserve la borne haute observée et
-  remonte silencieusement au plancher matériel si `amdgpu` refuse une valeur
-  manuelle plus basse), boost CPU, SMT, cœurs CPU, préférence d'énergie (EPP,
-  `amd_pstate_epp`) et netteté (0 à 20, 20 = le plus net ; avec FSR ou NIS
-  seulement). Régler le TDP passe tout seul en *Perso*.
-  Sur *Performances*, les mesures système se rafraîchissent chaque seconde
-  uniquement lorsque l'onglet est affiché : CPU global et par cœur, température
-  CPU, GPU %, fréquence MHz, température et VRAM, RAM système, puissance APU
-  (W), puissance batterie (`EnergyRate` UPower), ventilateur (RPM) et conso
-  cgroup du jeu actif.
-  En jeu, une ligne en lecture seule sous le titre du profil donne ce que le jeu
-  consomme, relevé chaque seconde menu ouvert : *Processeur* (part de tous les
-  cœurs, 0 % pour un jeu en pause) et *Mémoire* (cache de fichiers récupérable
-  non compté). Un chiffre que le système ne tient pas est absent.
+  ouvre l'aide et **B** revient à la barre latérale ou ferme la page. La ligne
+  *Paramètres › Bibliothèque › Configuration globale des jeux* affiche le nombre
+  de réglages du profil global.
 - **Profil par jeu** : en jeu, chaque réglage s'applique tout de suite et
   s'enregistre dans le profil de ce jeu ; depuis l'accueil, dans le profil par
   défaut (`perf_profiles.json`). Le profil du jeu s'applique au lancement
@@ -217,22 +223,23 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   respecté jusqu'au retour suivant, et les jeux retrouvent toujours leur profil
   complet ou la valeur de base. **X** réinitialise le jeu.
   Un réglage que la machine ne propose pas est masqué, un réglage bloqué dit
-  pourquoi. Fréquence d'écran et VRS : pas encore dans le menu.
+  pourquoi. La fréquence d'écran et le half-rate shading ont leur ligne quand la
+  machine les propose.
 - **Heure et batteries en jeu** : les deux panneaux affichent l'heure, la
   batterie des manettes et celle de la machine avec le temps restant.
 - **Alerte de batterie faible & mode éco automatique** : seuil réglable dans
-  *Paramètres › Système › Alerte batterie faible* (*Désactivé*, ou **5 % à
-  25 %** par pas de 5 %, 15 % par défaut ; plus une alerte critique à 5 % si le
-  seuil est supérieur), et un réglage dédié *Alerte batterie faible manette*
-  (*Désactivé*, ou **5 % à 25 %** par pas de 5 %, 25 % par défaut, également
-  disponible sur un PC sans batterie machine) lorsqu'une
-  manette devient faible — visible par-dessus le jeu sans le mettre en pause ni
-  lui prendre les commandes. *Paramètres › Système › Mode éco
-  automatique* (désactivé par défaut) peut aussi plafonner le TDP (10 W par
-  défaut), la limite d'images/s (30 FPS par défaut) et la fréquence (60 Hz) en
-  jeu sous le seuil choisi (15 % par défaut), sans modifier les profils
-  enregistrés ; brancher la console ou ajuster manuellement le TDP/FPS dans le
-  menu rapide rend la main.
+  *Paramètres › Énergie & écran › Alerte batterie faible* (*Désactivé*, ou **5
+  % à 25 %** par pas de 5 %, 15 % par défaut ; plus une alerte critique à 5 %
+  si le seuil est supérieur), et un réglage dédié *Alerte batterie faible
+  manette* (*Désactivé*, ou **5 % à 25 %** par pas de 5 %, 25 % par défaut,
+  également disponible sur un PC sans batterie machine) lorsqu'une manette
+  devient faible — visible par-dessus le jeu sans le mettre en pause ni lui
+  prendre les commandes. *Paramètres › Énergie & écran › Mode éco automatique*
+  (désactivé par défaut) peut aussi plafonner le TDP (10 W par défaut), la
+  limite d'images/s (30 FPS par défaut) et la fréquence (60 Hz) en jeu sous le
+  seuil choisi (15 % par défaut), sans modifier les profils enregistrés ;
+  brancher la console ou ajuster manuellement le TDP/FPS dans le menu rapide
+  rend la main.
 - **Centre Manettes & Bluetooth** : la page *Manettes* (depuis le dock ou
   *Paramètres › Manettes*) liste les manettes connectées (intégrée, Bluetooth
   et USB, avec pastille de batterie) et gère l'appairage **Bluetooth** via
@@ -317,10 +324,10 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
     liste des jeux, les entrées Flatpak et `.desktop` de Ryujinx (EmuDeck
     compris) sont masquées dans *Applications* ; une entrée ajoutée à la main
     reste.
-- **Graphismes** (*Paramètres › Graphismes*, Linux) : les systèmes qui
-  s'ajoutent aux jeux, chacun avec ses options. **Y** ouvre une bulle d'aide
-  sur n'importe quelle ligne. Chaque système affiche *Détecté*, *Non installé*
-  ou *Non configuré*, et l'aide dit quoi faire.
+- **Graphismes** (*Paramètres › Perfs & profils jeux › Graphismes*, Linux) :
+  les systèmes qui s'ajoutent aux jeux, chacun avec ses options. **+** ouvre
+  une bulle d'aide sur une ligne. Chaque système affiche *Détecté*, *Non
+  installé* ou *Non configuré*, et l'aide dit quoi faire.
   - **FSR 4** : remplace FSR 3.1 dans les jeux Windows lancés par `umu-run`,
     avec un indicateur à l'écran pour vérifier qu'il est actif.
   - **MAKO** ([génération d'images](https://github.com/eugeniosegala/MAKO), à
@@ -340,7 +347,8 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
     coupé. FSR 4 demande que le jeu utilise GE-Proton. À éviter dans les jeux en
     ligne (anti-triche).
   - Les entrées `.desktop` ne sont pas touchées.
-  - **X** ajoute une option au **menu rapide** (ou l'en retire). En jeu, elle s'y
+  - Dans le profil global, **Y** ajoute une option au **menu rapide** (ou l'en
+    retire). En jeu, elle s'y
     règle pour ce jeu seulement ; depuis l'accueil, pour tous.
 - **Options de tuile (X)** : *Informations*, *Retirer de la liste* (ajoute l'id
   dans `hidden_entries`) et *Fermer le logiciel* (si en cours).
@@ -351,52 +359,54 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   *Statistiques d'activité* (temps de jeu total, nombre de jeux joués, top 5 des
   plus joués et 5 derniers lancements issus de `play_time.json` et `history.json`).
 - **Indicateurs** : horloge (24 h / 12 h / masquée), date courte, réseau
-  (filaire / Wi-Fi / hors ligne), batterie machine et batterie des manettes sans
-  fil. Chaque élément se règle dans le sous-menu *Paramètres › Accueil › Barre d’état*.
+  (filaire / Wi-Fi / hors ligne), batterie machine et batterie des manettes
+  sans fil. Chaque élément se règle dans *Paramètres › Accueil*, sous *Barre
+  d'état et raccourcis*.
 - **Informations système, mises à jour & diagnostic** : *Paramètres › Système ›
   Informations système* affiche en lecture seule la machine, le système, le
-  noyau, l'uptime, le disque interne, le *Stockage externe* (carte microSD / USB,
-  dédupliqué sous Bazzite/ostree, avec rescan automatique du catalogue et du
-  stockage au branchement/retrait), la résolution et l'adresse IP. *Paramètres ›
-  Système › Mise à jour* cherche une version plus récente sur GitHub Releases,
-  sur le canal de la ligne *Canal de mise à jour* (*Stable* ou *Bêta*), montre
-  ses notes (**↑/↓** défilent, **A** installe, **B** annule), puis redémarre le
-  launcher (avec confirmation préalable si un jeu est en pause, comme pour la
-  pastille *Bureau*). Une vérification passive silencieuse, au plus toutes les
-  24 h, affiche une pastille discrète sur le bouton *Paramètres* du dock et sur
-  la catégorie *Système*. Fonctionnement et retour arrière : §*Mises à jour*.
-  *Paramètres ›
-  Système › Diagnostic et secours* propose un lecteur de *Journal*
-  (`launcher.log`, filtrable par niveau et domaine), un bilan *État du système*
-  (InputPlumber, compositeur, NetworkManager, UPower, `umu-run`, MAKO, cgroup
-  mémoire, stockage) et des actions de secours à la manette (*Réinitialiser la
-  manette*, *Relancer le Wi-Fi*, *Forcer l'arrêt de Steam*, *Sauvegarder la
-  configuration*).
-  *Extinction de l’écran*, *Veille
+  noyau, l'uptime, le disque interne, le *Stockage externe* (carte microSD /
+  USB, dédupliqué sous Bazzite/ostree, avec rescan automatique du catalogue et
+  du stockage au branchement/retrait), la résolution et l'adresse IP.
+  *Paramètres › Système › Mise à jour* cherche une version plus récente sur
+  GitHub Releases, sur le canal de la ligne *Canal de mise à jour* (*Stable* ou
+  *Bêta*), montre ses notes (**↑/↓** défilent, **A** installe, **B** annule),
+  puis redémarre le launcher (avec confirmation préalable si un jeu est en
+  pause, comme pour la pastille *Bureau*). Une vérification passive
+  silencieuse, au plus toutes les 24 h, affiche une pastille discrète sur le
+  bouton *Paramètres* du dock et sur la catégorie *Système*. Fonctionnement et
+  retour arrière : §*Mises à jour*. *Paramètres › Système › Diagnostic et
+  secours* propose un lecteur de *Journal* (`launcher.log`, filtrable par
+  niveau et domaine), un bilan *État du système* (InputPlumber, compositeur,
+  NetworkManager, UPower, `umu-run`, MAKO, cgroup mémoire, stockage ; un
+  service en marche est indiqué *Actif*) et des actions de secours à la manette
+  (*Réinitialiser la manette*, *Relancer le Wi-Fi*, *Forcer l'arrêt de Steam*,
+  *Sauvegarder la configuration*). *Extinction de l’écran*, *Veille
   automatique*, *Mode dock intelligent*, *Limite de charge*, *Alerte batterie
   faible*, *Mode éco automatique* (qui passe aussi l'EPP en `power` si
   disponible) et *Profil secteur / batterie* sont dans *Paramètres › Énergie &
   écran* (catégorie masquée automatiquement si la machine n'expose aucune de
   ces capacités). Le profil secteur / batterie fixe le TDP et la fréquence sur
   secteur ; sur batterie, ce sont des **plafonds** : un jeu réglé plus bas (ou
-  en mode *Éco*) garde sa valeur. *Paramètres › Manettes* permet aussi de choisir la *Manette
-  virtuelle* (`Xbox 360` ou `DualSense` sous InputPlumber, sans doublon de
-  périphérique virtuel ; `controller_profiles.json` est la source de vérité
-  unique), configurer le *Mode gyro* (Natif, Souris ou Stick
-  droit en repli ; les réglages non pris en charge par InputPlumber 0.86.1
-  — activation, inversion Y et sensibilité stick — sont masqués
-  automatiquement tout en conservant la sensibilité souris), continue
-  d'afficher les batteries L/R détachables non appairées à un nœud d'entrée, et
-  les overrides par jeu de cible/palettes arrière sont persistés dans
-  `controller_profiles.json` et appliqués/restaurés automatiquement par session.
-  *Configuration de jeu › Performances › Avancé* expose aussi *Cœurs CPU*
-  (nombre de cœurs logiques actifs) ; l'affinité CPU est automatiquement
-  désactivée sur les jeux Steam. Les lectures/écritures matérielles de
-  performance passent par une file séquentielle ré-entrante unique
-  (`PerfProfileApplier`) pour éviter les courses et le scintillement.
-  Les LEDs des joysticks signalent batterie faible (rouge), mode Éco Max et
-  charge lorsqu'elles ne sont pas réglées sur *Désactivé*, et la vibration écrit
-  aussi `EV_FF` / `FF_GAIN` sous Linux pour les manettes externes compatibles.
+  en mode *Éco*) garde sa valeur. *Paramètres › Manettes* permet aussi de
+  choisir la *Manette virtuelle* (`Xbox 360` ou `DualSense` sous InputPlumber,
+  sans doublon de périphérique virtuel ; le choix s'enregistre dans
+  `controller_profiles.json`, le seul fichier écrit par l'interface ;
+  `target_gamepad` de `config.toml` ne sert que de valeur par défaut tant que
+  ce fichier n'en a pas), configurer le *Mode gyro* (Natif, Souris ou Stick
+  droit en repli ; les réglages non pris en charge par InputPlumber 0.86.1 —
+  activation, inversion Y et sensibilité stick — sont masqués automatiquement
+  tout en conservant la sensibilité souris), continue d'afficher les batteries
+  L/R détachables non appairées à un nœud d'entrée, et les overrides par jeu de
+  cible/palettes arrière sont persistés dans `controller_profiles.json` et
+  appliqués/restaurés automatiquement par session. *Configuration de jeu ›
+  Performances › Avancé* expose aussi *Cœurs CPU* (nombre de cœurs logiques
+  actifs) ; l'affinité CPU est automatiquement désactivée sur les jeux Steam.
+  Les lectures/écritures matérielles de performance passent par une file
+  séquentielle ré-entrante unique (`PerfProfileApplier`) pour éviter les
+  courses et le scintillement. Les LEDs des joysticks signalent batterie faible
+  (rouge), mode Éco Max et charge lorsqu'elles ne sont pas réglées sur
+  *Désactivé*, et la vibration écrit aussi `EV_FF` / `FF_GAIN` sous Linux pour
+  les manettes externes compatibles.
 
 ---
 
@@ -454,13 +464,13 @@ quitter les Paramètres ferme le clavier sans valider.
 | **A** sur un dossier de jeux | Le retirer (après confirmation) |
 | **L / R** | Changer de catégorie (quitte la sous-page) |
 
-### Paramètres › Graphismes
+### Paramètres › Perfs & profils jeux › Graphismes
 
 | Entrée | Action |
 |---|---|
-| **A** | Basculer ou régler l'option ; sur *À quoi ça sert ?*, ouvrir l'aide |
-| **Y** | Bulle d'aide de la ligne (**B** la ferme) |
-| **X** | Ajouter l'option au menu rapide, ou l'en retirer (une épingle la signale) |
+| **A** | Basculer ou régler l'option ; sur un système absent, ouvrir l'aide |
+| **+** / **−** | Bulle d'aide de la ligne (**B** la ferme) |
+| **Y** | Profil global : ajouter l'option au menu rapide, ou l'en retirer ; profil d'un jeu : réinitialiser la ligne |
 
 ### Modifier un réglage
 
@@ -607,7 +617,7 @@ lancement. Exemple complet et commenté :
 
 ```toml
 [settings]
-accent        = "#00E5FF"
+accent        = "#38BDF8"
 guide_binding = "GAMEPAD_BTN_MODE" # ou "combo:0x13a+0x13b", "long:0x13c@600"
 app_workspace = 2
 
@@ -651,11 +661,11 @@ ssh <cible> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log"
 
 | Clé | Défaut | Effet |
 |---|---|---|
-| `accent` | `"#00E5FF"` | Couleur d'accentuation / focus (prédéfinies dans *Paramètres › Apparence* : cyan, bleu, violet, vert, orange, rouge, blanc) |
+| `accent` | `"#38BDF8"` | Couleur d'accentuation / focus (prédéfinies dans *Paramètres › Apparence* : Cyan Bazzite, Bleu Steam, Émeraude, Ambre, Corail, Violet) |
 | `ui_scale` | `1.0` | Échelle globale (`0.75` à `1.5`) |
-| `animations` | `true` | Micro-animations de l'interface (*Paramètres › Apparence › Animations*) ; `false` : tout est instantané |
+| `animations` | `true` | Micro-animations de l'interface (*Paramètres › Apparence › Animations de l'interface*) ; `false` : tout est instantané |
 | `screen_off_minutes` | `5` | Extinction de l'écran au repos à l'accueil, en session de jeu gamescope : `0` (jamais), `2`, `5`, `10`, `15` ou `30` ; une autre valeur est ramenée à la plus proche |
-| `auto_sleep_minutes` | `0` | Mise en veille (`s2idle`) optionnelle après extinction de l'écran sur batterie : `0` (jamais), `15` ou `30` (*Paramètres › Système › Veille automatique*) |
+| `auto_sleep_minutes` | `0` | Mise en veille (`s2idle`) optionnelle après extinction de l'écran sur batterie : `0` (jamais), `15` ou `30` (*Paramètres › Énergie & écran › Veille automatique*) |
 | `led_mode` | `"accent"` | Mode des LEDs des joysticks sur le matériel compatible (`"off"`, `"accent"`, `"white"`) (*Paramètres › Manettes › LEDs des joysticks*) |
 | `rumble_intensity` | `"high"` | Intensité de vibration des manettes intégrées sur le matériel compatible (`"off"`, `"low"`, `"medium"`, `"high"`) (*Paramètres › Manettes › Vibration*) |
 | `home_order` | `"recent"` | Ordre des tuiles : `"recent"` ou `"config"` |
@@ -664,10 +674,10 @@ ssh <cible> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log"
 | `folder_sources` | `[]` | Dossiers activés (`steam`, `emulation`, `pcGames`, `applications`, `mine`) |
 | `game_folders` | `[]` | Dossiers scannés pour les jeux PC |
 | `exe_runner` | `""` | Lanceur `.exe` sous Linux (ex. `"wine"`, `"umu-run"`) |
-| `quick_pins` | `["mako_output"]` | Options de *Paramètres › Graphismes* ajoutées au menu rapide, dans l'ordre (`fsr4`, `fsr4_indicator`, `fsr4_steam`, `mako`, `mako_output`, `mako_quality`, `mako_overlay`, `mako_steam`, `mako_flatpak`) |
+| `quick_pins` | `["mako_output"]` | Options graphiques ajoutées au menu rapide, dans l'ordre (`fsr4`, `fsr4_indicator`, `fsr4_steam`, `mako`, `mako_output`, `mako_quality`, `mako_overlay`, `mako_steam`, `mako_flatpak`) |
 | `source_steam` / `source_flatpak` / `source_emulation` | `true` | Active ou masque chaque source |
 | `source_desktop` | `false` | Inclut les lanceurs `.desktop` du système |
-| `close_steam_after_game` | `true` | À la fin d'un jeu Steam, ferme le client (`steam -shutdown`, après 5 s) si c'est le launcher qui l'avait démarré (*Paramètres › Bibliothèque › Fermer Steam après la partie*) |
+| `close_steam_after_game` | `true` | À la fin d'un jeu Steam, ferme le client (`steam -shutdown`, après 5 s) si c'est le launcher qui l'avait démarré (*Paramètres › Bibliothèque › Fermer Steam après la sortie du jeu*) |
 | `hidden_entries` / `favorite_entries` | `[]` | Tuiles masquées (menu **X**) / épinglées (touche **Y**) |
 | `user_name` / `avatar` | `"Kiosk"` / absent | Nom affiché et couleur `"#RRGGBB"` ou chemin d'image |
 | `sound_effects` / `sound_volume` / `sound_device` | `true` / — / `"default"` | Sons synthétisés, volume (`0.0`–`1.0`), sortie ALSA |
@@ -676,8 +686,8 @@ ssh <cible> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log"
 | `update_channel` | `"stable"` | Canal de mise à jour : `stable` ou `beta` (préversions comprises) |
 | `show_desktop_button` | `true` | Pastille *Bureau* sur Bazzite |
 
-`[settings.enhancements]` garde les choix de *Paramètres › Graphismes* ; une clé
-absente ou inconnue vaut le défaut :
+`[settings.enhancements]` garde les choix de l'onglet *Graphismes* du profil
+global ; une clé absente ou inconnue vaut le défaut :
 
 | Clé | Défaut | Valeurs |
 |---|---|---|

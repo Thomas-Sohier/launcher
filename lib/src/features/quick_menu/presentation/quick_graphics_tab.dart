@@ -4,12 +4,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/features/enhancements/application/enhancement_loaded.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
+import 'package:switch_launcher/src/features/enhancements/models/graphics_status.dart';
 import 'package:switch_launcher/src/features/enhancements/models/mako.dart'
     as mako_mod;
 import 'package:switch_launcher/src/features/enhancements/models/optiscaler.dart'
     as opti_mod;
-import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
@@ -24,35 +25,33 @@ import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 ({String label, bool active}) _engineSummary(
   QuickSubMenu sub,
   EnhancementValues values,
+  EnhancementGaps missing,
   AppStrings strings,
-) => switch (sub) {
-  QuickSubMenu.mako => () {
-    final loaded = values.isOn(mako_mod.makoLoad);
-    final output = values[mako_mod.makoOutput];
-    if (!loaded || output == 'off') {
-      return (label: 'Off', active: false);
-    }
-    return (
-      label: strings.text(mako_mod.makoOutput.choice(output).label),
-      active: true,
-    );
-  }(),
-  QuickSubMenu.optiscaler => () {
-    final upscaler = values[opti_mod.optiscalerUpscaler];
-    final ratio = values[opti_mod.optiscalerQuality];
-    String short(EnhancementOption option, String id) =>
-        quickChoiceLabel(strings, option, option.choice(id));
-    final upLabel = short(opti_mod.optiscalerUpscaler, upscaler);
-    final ratioShort = ratio == 'auto'
-        ? null
-        : short(opti_mod.optiscalerQuality, ratio);
-    final active = upscaler != 'auto' || ratio != 'auto';
-    return (
-      label: ratioShort == null ? upLabel : '$upLabel · $ratioShort',
-      active: active,
-    );
-  }(),
-};
+) {
+  final active = graphicsEngineActive(sub.enhancement, values, missing);
+  switch (sub) {
+    case QuickSubMenu.mako:
+      return (
+        label: active
+            ? strings.text(
+                mako_mod.makoOutput.choice(values[mako_mod.makoOutput]).label,
+              )
+            : strings.switchState(on: false),
+        active: active,
+      );
+    case QuickSubMenu.optiscaler:
+      String short(EnhancementOption option) =>
+          quickChoiceLabel(strings, option, option.choice(values[option]));
+      final upscaler = short(opti_mod.optiscalerUpscaler);
+      final ratio = values[opti_mod.optiscalerQuality];
+      return (
+        label: ratio == 'auto'
+            ? upscaler
+            : '$upscaler · ${short(opti_mod.optiscalerQuality)}',
+        active: active,
+      );
+  }
+}
 
 String _engineSubtitleKey(QuickSubMenu sub, {required bool makoLive}) =>
     switch (sub) {
@@ -69,6 +68,7 @@ class QuickPipelineBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final values = ref.watch(quickEnhancementsProvider);
     final installed = ref.watch(quickSubMenusProvider);
+    final missing = ref.watch(missingEnhancementsProvider);
     final style = context.style;
     final colors = style.colors;
     final modal = style.modal;
@@ -76,7 +76,7 @@ class QuickPipelineBar extends ConsumerWidget {
     final stages = [
       for (final sub in QuickSubMenu.values)
         if (installed.contains(sub))
-          _engineSummary(sub, values, strings)
+          _engineSummary(sub, values, missing, strings)
         else
           (label: strings.text('Not installed'), active: false),
     ];
@@ -150,13 +150,18 @@ class QuickEngine extends ConsumerWidget {
     final appId = ref.watch(perfMenuProvider.select((p) => p.appId));
     final live =
         appId == null ||
-        ref.read(enhancementSessionProvider).isLoaded(mako_mod.mako, appId);
+        ref.watch(enhancementLoadedProvider((mako_mod.mako, appId)));
     final style = context.style;
     final surfaces = style.surfaces;
     final strings = context.launcher.strings;
     final open = lines.isNotEmpty;
     final summary = installed
-        ? _engineSummary(subMenu, ref.watch(quickEnhancementsProvider), strings)
+        ? _engineSummary(
+            subMenu,
+            ref.watch(quickEnhancementsProvider),
+            ref.watch(missingEnhancementsProvider),
+            strings,
+          )
         : (label: strings.text('Not installed'), active: false);
     final content = Row(
       children: [
@@ -256,7 +261,13 @@ class QuickGraphicsWarnings extends ConsumerWidget {
     final style = context.style;
     final surfaces = style.surfaces;
     final strings = context.launcher.strings;
-    final warnings = _graphicsWarnings(ref, ref.watch(quickSubMenusProvider));
+    final warnings = graphicsWarnings(
+      filter: ref.watch(
+        perfMenuProvider.select((p) => p.display.scalingFilter),
+      ),
+      values: ref.watch(quickEnhancementsProvider),
+      missing: ref.watch(missingEnhancementsProvider),
+    );
     return Column(
       children: [
         for (final warning in warnings)
@@ -288,32 +299,4 @@ class QuickGraphicsWarnings extends ConsumerWidget {
       ],
     );
   }
-}
-
-List<String> _graphicsWarnings(WidgetRef ref, Set<QuickSubMenu> subMenus) {
-  final values = ref.watch(quickEnhancementsProvider);
-  final scalingFilter = ref.watch(
-    perfMenuProvider.select((p) => p.display.scalingFilter),
-  );
-  final warnings = <String>[];
-  if (scalingFilter == ScalingFilter.fsr &&
-      subMenus.contains(QuickSubMenu.optiscaler)) {
-    warnings.add(
-      'Gamescope FSR and OptiScaler are both active: set Gamescope Image filter to Smooth to avoid double upscaling.',
-    );
-  }
-  final makoFgOn =
-      subMenus.contains(QuickSubMenu.mako) &&
-      values.isOn(mako_mod.makoLoad) &&
-      values[mako_mod.makoOutput] != 'off';
-  final optiFgValue = values[opti_mod.optiscalerFrameGen];
-  final optiFgOn =
-      subMenus.contains(QuickSubMenu.optiscaler) &&
-      (optiFgValue == 'optifg' || optiFgValue == 'nukems');
-  if (makoFgOn && optiFgOn) {
-    warnings.add(
-      'MAKO and OptiScaler frame generation are both active: disable one to avoid double frame generation.',
-    );
-  }
-  return warnings;
 }

@@ -232,6 +232,3 @@ List<CatalogApplication> _favorites(
       if (byId[id] case final application?) application,
   ];
 }
-
-/// Alias explicite pour les consommateurs qui parlent en termes de catalogue.
-final catalogSectionsProvider = sectionsProvider;

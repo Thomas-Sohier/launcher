@@ -25,6 +25,7 @@ import 'package:switch_launcher/src/features/network/models/network_status.dart'
 import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 import 'package:switch_launcher/src/features/profile/application/activity_stats_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/machine_readings.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
@@ -44,6 +45,7 @@ import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/led_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
+import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/providers/rumble_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/providers/system_providers.dart';
@@ -108,16 +110,14 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
 
   /// Levels, audio outputs and switches: read from the machine, which the quick
   /// menu or the desktop may have changed.
-  Future<void> _loadMachineValues() async {
-    await Future.wait([
-      ref.read(quickSettingsProvider.notifier).load(),
-      ref.read(audioRoutesProvider.notifier).refresh(),
-      ref.read(systemTogglesProvider.notifier).refresh(),
-      ref.read(padSensorsProvider.notifier).load(),
-      ref.read(perfMenuProvider.notifier).refreshLive(),
-    ]);
-    if (ref.mounted) ref.read(quickValuesReadProvider.notifier).markRead();
-  }
+  Future<void> _loadMachineValues() =>
+      ref.read(machineReadingsProvider.notifier).read({
+        MachineReading.levels,
+        MachineReading.audioRoutes,
+        MachineReading.toggles,
+        MachineReading.padSensors,
+        MachineReading.display,
+      });
 
   MenuEntry? _entry(String id) => ref.read(configProvider).value?.entryById(id);
 
@@ -905,6 +905,7 @@ final _machineValuesProvider = Provider.autoDispose<MachineValues>((ref) {
     ),
     screenRates: ref.watch(_screenRatesProvider),
     controllers: ref.watch(detectedControllersProvider),
+    targetGamepad: ref.watch(globalTargetGamepadProvider),
   );
 });
 
@@ -976,5 +977,14 @@ final settingsViewProvider = Provider.autoDispose<SettingsView>((ref) {
       catalogTitles: const {},
     ),
     machine: ref.watch(_machineValuesProvider),
+    // Already read by the perf menu the machine values come from.
+    globalProfileSettings: ref.watch(
+      perfProfilesProvider.select((profiles) {
+        final global = profiles.value?.global;
+        return global == null
+            ? 0
+            : global.fields.length + global.enhancements.length;
+      }),
+    ),
   );
 });

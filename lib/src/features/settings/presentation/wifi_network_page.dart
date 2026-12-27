@@ -3,7 +3,6 @@
 // row per [WifiPageItem], in the same order.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/domain/connection_link.dart';
@@ -12,7 +11,9 @@ import 'package:switch_launcher/src/features/settings/application/settings_provi
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/models/wifi_band_state.dart';
 import 'package:switch_launcher/src/features/settings/presentation/connection_widgets.dart';
+import 'package:switch_launcher/src/features/settings/presentation/grouped_list.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_frame.dart';
+import 'package:switch_launcher/src/features/settings/presentation/settings_row_tile.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_sections.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
@@ -151,12 +152,20 @@ class _WifiNetworkPageState extends ConsumerState<WifiNetworkPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ConsoleCategoryHeading(
-                icon: LucideIcons.wifi,
-                title: strings.text('Connections'),
-                subtitle: settingsCategorySubtitle('Connections'),
+              const SettingsCategoryHeading(SettingsCategoryId.connections),
+              SettingsBreadcrumb(
+                parent: strings.text('Connections'),
+                title: network.ssid,
+                separatorStyle: style.dot,
+                trailing:
+                    strings.connectionLink(network.link) ??
+                    strings.text('Saved'),
+                trailingStyle: style.status.copyWith(
+                  color: network.link != ConnectionLink.disconnected
+                      ? null
+                      : context.style.colors.muted,
+                ),
               ),
-              _WayBack(network),
               sectionGap,
               row(
                 WifiPageItem.link,
@@ -175,9 +184,15 @@ class _WifiNetworkPageState extends ConsumerState<WifiNetworkPage> {
                     focused: focused,
                     onChanged: widget.fixedPage != null
                         ? null
-                        : (band) => ref
-                              .read(modalProvider.notifier)
-                              .show(WifiBandState(network, band)),
+                        : (band) {
+                            // The finger takes the cursor to the row, as on
+                            // any control, then asks what A asks.
+                            final row = items.indexOf(WifiPageItem.band);
+                            if (!claimSettingsRow(ref, row)) return;
+                            ref
+                                .read(modalProvider.notifier)
+                                .show(WifiBandState(network, band));
+                          },
                   ),
                 ),
                 controlGap,
@@ -326,61 +341,6 @@ class _WifiNetworkPageState extends ConsumerState<WifiNetworkPage> {
     ),
     _ => ('', ''),
   };
-}
-
-/// `← Connections / name`, and the state of the link. Touching it is **B**.
-class _WayBack extends StatelessWidget {
-  const _WayBack(this.network);
-
-  final WifiNetwork network;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = context.style;
-    final connections = style.connections;
-    final strings = context.launcher.strings;
-    final linked = network.link != ConnectionLink.disconnected;
-    return Row(
-      children: [
-        Touchable(
-          target: const TouchKey(NavKey.b),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                LucideIcons.arrowLeft,
-                size: connections.backIconSize,
-                color: style.colors.textSecondary,
-              ),
-              SizedBox(width: connections.metaIconGap),
-              Text(
-                strings.text('Connections'),
-                style: style.text.breadcrumbParent,
-              ),
-            ],
-          ),
-        ),
-        SizedBox(width: connections.titleGap),
-        Text('/', style: connections.dot),
-        SizedBox(width: connections.titleGap),
-        Expanded(
-          child: Text(
-            network.ssid,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: style.text.breadcrumbCurrent,
-          ),
-        ),
-        SizedBox(width: connections.columnGap),
-        Text(
-          strings.connectionLink(network.link) ?? strings.text('Saved'),
-          style: connections.status.copyWith(
-            color: linked ? null : style.colors.muted,
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 class _Summary extends StatelessWidget {

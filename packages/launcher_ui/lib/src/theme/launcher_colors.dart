@@ -37,11 +37,9 @@ class LauncherColors extends ThemeExtension<LauncherColors> {
 
   /// Control surface at rest (4.5 % white).
   final Color tile = const Color(0x0CFFFFFF);
-  final Color tileBorder = const Color(0x13FFFFFF);
 
   /// Console card surfaces (handoff tokens).
   final Color cardIdle = const Color(0x0BFFFFFF);
-  final Color cardHover = const Color(0x14FFFFFF);
   final Color cardElevated = const Color(0x0FFFFFFF);
   final Color segmentedTrack = const Color(0x66080B10);
 
@@ -102,8 +100,8 @@ class LauncherColors extends ThemeExtension<LauncherColors> {
 
   /// Hairline separator (7.5 % white).
   ///
-  /// `tileBorder` and `borderSubtle` are kept as distinct semantic aliases of
-  /// the same value for controls and cards.
+  /// `borderSubtle` is kept as a distinct semantic alias of the same value for
+  /// cards.
   final Color divider = const Color(0x13FFFFFF);
   final Color dividerSoft = const Color(0x0EFFFFFF);
   final Color borderSubtle = const Color(0x13FFFFFF);
@@ -139,7 +137,6 @@ class LauncherColors extends ThemeExtension<LauncherColors> {
   /// `batteryGlyph` is a semantic alias of `healthySoft` for status bars.
   final Color healthySoft = const Color(0xFFA7F3D0);
   final Color serviceUp = const Color(0xFF86EFAC);
-  final Color success = const Color(0xFF35D49A);
 
   // --- Scrims and shadows ---------------------------------------------------
 
@@ -156,14 +153,11 @@ class LauncherColors extends ThemeExtension<LauncherColors> {
 
   // --- Controls -------------------------------------------------------------
 
-  final Color controlOffBorder = const Color(0x33FFFFFF);
-  final Color controlOffKnob = const Color(0xFF8D9EB2);
   final Color sliderTrack = const Color(0x24FFFFFF);
   final Color toggleOffTrack = const Color(0x29FFFFFF);
   final Color sliderThumbBorder = const Color(0xFF0D1118);
   final Color toggleOffKnob = const Color(0xFFFFFFFF);
   final Color glyphFill = const Color(0x26FFFFFF);
-  final Color swatchBorder = const Color(0x40FFFFFF);
   final Color scrollbarThumb = const Color(0x4DFFFFFF);
 
   /// Toast pill: elevated slate at 95 % opacity.
@@ -184,9 +178,6 @@ class LauncherColors extends ThemeExtension<LauncherColors> {
   final Color coverScrimBottom = const Color(0xE6070A10);
   final Color coverScrimMiddle = const Color(0x33070A10);
   final Color coverScrimTop = const Color(0x59070A10);
-
-  /// Content of a disabled row (menu entry the system cannot drive).
-  Color get onSurfaceDisabled => onSurface.withValues(alpha: .35);
 
   // --- Focus & active derived -----------------------------------------------
 

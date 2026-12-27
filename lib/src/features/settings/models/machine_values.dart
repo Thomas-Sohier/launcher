@@ -1,8 +1,9 @@
 // The settings the machine keeps, not the configuration: levels, audio output,
-// night mode, microphone, sensors, screen refresh. Shared with the quick menu, which reads the same
+// night mode, microphone, sensors, screen refresh, virtual controller. Shared with the quick menu, which reads the same
 // providers.
 
 import 'package:flutter/foundation.dart';
+import 'package:switch_launcher/src/domain/gamepad_target.dart';
 import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
 import 'package:switch_launcher/src/features/controllers/models/detected_controllers.dart';
 import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
@@ -23,6 +24,7 @@ class MachineValues {
     this.refreshRate,
     this.screenRates = const [],
     this.controllers = DetectedControllers.none,
+    this.targetGamepad = GamepadTarget.xb360,
   });
 
   /// Whether the machine has answered once: before, nothing is unavailable.
@@ -44,6 +46,9 @@ class MachineValues {
 
   final DetectedControllers controllers;
 
+  /// The virtual controller of the default profile.
+  final GamepadTarget targetGamepad;
+
   @override
   bool operator ==(Object other) =>
       other is MachineValues &&
@@ -55,7 +60,8 @@ class MachineValues {
       other.sensors == sensors &&
       other.refreshRate == refreshRate &&
       listEquals(other.screenRates, screenRates) &&
-      other.controllers == controllers;
+      other.controllers == controllers &&
+      other.targetGamepad == targetGamepad;
 
   @override
   int get hashCode => Object.hash(
@@ -68,11 +74,19 @@ class MachineValues {
     refreshRate,
     Object.hashAll(screenRates),
     controllers,
+    targetGamepad,
   );
 }
 
 /// Which value of the machine a row sets.
-enum MachineSetting { brightness, volume, audioOutput, refreshRate, tunnel }
+enum MachineSetting {
+  brightness,
+  volume,
+  audioOutput,
+  refreshRate,
+  tunnel,
+  virtualController,
+}
 
 /// Position among the audio outputs. Read only: the machine is written by
 /// `SettingsActions`, never by [write].

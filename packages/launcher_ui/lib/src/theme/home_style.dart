@@ -43,8 +43,6 @@ class HomeStyle {
   double get statusIconSize => 14 * _px;
   double get statusBatterySize => 16 * _px;
 
-  /// Between two items of the status capsule, and inside one of them.
-  double get statusGap => 12 * _px;
   double get statusInnerGap => 4 * _px;
   EdgeInsets get statusPadding =>
       EdgeInsets.symmetric(horizontal: 12 * _px, vertical: 6 * _px);
@@ -63,6 +61,34 @@ class HomeStyle {
   double get footerIconSize => 14 * _px;
   double get footerHintGap => 28 * _px;
   double get footerGap => 10 * _px;
+
+  /// Between the footer's gamepad glyph and the battery after it.
+  double get footerBatteryGap => footerGap / 2;
+
+  /// Share of the footer its hints may take.
+  double get footerHintsMaxFraction => .72;
+
+  /// Around a dock button, half of [gap] on each side.
+  EdgeInsets dockButtonPadding(double gap) =>
+      EdgeInsets.symmetric(horizontal: gap / 2);
+
+  /// How far the name of a dock button may reach on each side of its disc of
+  /// [size].
+  double dockLabelOverhang(double size) => size * 1.5;
+
+  double get lastLaunchIconGap => statusIconSize * .45;
+
+  /// The person shown in an avatar of [size] without a name.
+  double avatarGlyphSize(double size) => size * .62;
+
+  /// The bolt beside a battery icon of [size].
+  double chargeBoltSize(double size) => size * .8;
+
+  /// The cross over the icon of [size] of a dead wired link: its side, and how
+  /// far it sticks out of the icon.
+  double deadLinkMarkSize(double size) => size * .5;
+  double deadLinkMarkRight(double size) => size * .12;
+  double deadLinkMarkBottom(double size) => size * .08;
 
   double get dockLabelSize => math.max(10, 11 * _px);
 

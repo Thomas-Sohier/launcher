@@ -1,8 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:switch_launcher/src/features/cpu_affinity/cpu_topology_port.dart';
-import 'package:switch_launcher/src/features/cpu_affinity/linux_cpu_topology.dart';
-
-const String _defaultSysCpuRoot = '/sys/devices/system/cpu';
 
 /// Parses a Linux sysfs CPU list (e.g. `0,8`, `0-1`, `0-1,4-5`, `0,2,8,10`)
 /// into a sorted, deduplicated list of logical CPU IDs.
@@ -118,17 +114,4 @@ class CpuTopology {
   @override
   String toString() =>
       'CpuTopology(${physicalCoreCount}C/${logicalCoreCount}T: $cores)';
-}
-
-/// Reads Linux CPU topology from `/sys/devices/system/cpu` without hotplug.
-class CpuTopologyService implements CpuTopologyPort {
-  const CpuTopologyService({this.sysCpuRoot = _defaultSysCpuRoot});
-
-  final String sysCpuRoot;
-
-  /// Reads `cpu*/topology/thread_siblings_list` and returns the parsed topology.
-  ///
-  /// Falls back to [CpuTopology.empty] if [sysCpuRoot] is missing or unreadable.
-  @override
-  Future<CpuTopology> read() => LinuxCpuTopology(sysCpuRoot: sysCpuRoot).read();
 }

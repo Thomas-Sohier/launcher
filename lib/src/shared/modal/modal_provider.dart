@@ -8,10 +8,9 @@
 // read-only provider for its widget.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/shared/modal/launcher_modal.dart';
 
-/// State of a modal drawn above the home or Guide surface. While one is up it
-/// owns the input; the shell routes keys to it by its type.
-abstract interface class LauncherModal {}
+export 'package:switch_launcher/src/shared/modal/launcher_modal.dart';
 
 final modalProvider = NotifierProvider<ModalNotifier, LauncherModal?>(
   ModalNotifier.new,

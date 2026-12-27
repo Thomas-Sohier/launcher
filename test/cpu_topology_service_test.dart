@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/cpu_affinity/cpu_topology_service.dart';
+import 'package:switch_launcher/src/features/cpu_affinity/linux_cpu_topology.dart';
 
 void main() {
   group('parseCpuList', () {
@@ -167,9 +168,9 @@ void main() {
     });
   });
 
-  group('CpuTopologyService', () {
+  group('LinuxCpuTopology', () {
     test('returns empty topology when directory does not exist', () async {
-      final service = CpuTopologyService(
+      final service = LinuxCpuTopology(
         sysCpuRoot: p.join(Directory.systemTemp.path, 'nonexistent_cpu_root'),
       );
       expect(await service.read(), CpuTopology.empty);
@@ -195,7 +196,7 @@ void main() {
       await Directory(p.join(tempDir.path, 'cpuidle')).create();
       await Directory(p.join(tempDir.path, 'cpu2')).create();
 
-      final service = CpuTopologyService(sysCpuRoot: tempDir.path);
+      final service = LinuxCpuTopology(sysCpuRoot: tempDir.path);
       final topology = await service.read();
       expect(topology.cores, [
         [0, 4],

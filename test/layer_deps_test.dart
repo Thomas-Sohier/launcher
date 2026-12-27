@@ -25,6 +25,21 @@ void main() {
     expect(violations, isEmpty, reason: violations.join('\n'));
   });
 
+  test('les actions des Settings et de la configuration des jeux ne '
+      's’importent pas mutuellement', () {
+    const settings =
+        'lib/src/features/settings/application/settings_actions.dart';
+    const gameConfig =
+        'lib/src/features/game_config/application/game_config_actions.dart';
+    bool imports(String from, String to) =>
+        _imports(from, File(from).readAsStringSync()).contains(to);
+    expect(
+      imports(settings, gameConfig) && imports(gameConfig, settings),
+      isFalse,
+    );
+    expect(imports(gameConfig, settings), isFalse);
+  });
+
   test('les formes relative, conditionnelle et package sont résolues', () {
     expect(
       _imports('lib/src/shared/a/b.dart', '''

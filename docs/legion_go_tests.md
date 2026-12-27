@@ -181,7 +181,7 @@ Claude peut lancer les commandes pendant que tu regardes l'écran.
 
 ## 11. Graphismes (FSR 4, MAKO)
 
-- [ ] *Paramètres › Graphismes* : FSR 4 « Détecté » ; MAKO aussi une fois
+- [ ] *Paramètres › Perfs & profils jeux › Graphismes* : FSR 4 « Détecté » ; MAKO aussi une fois
   installé, sans relancer le launcher.
 - [ ] Prey avec *Remplacer FSR 3.1 par FSR 4* et l'indicateur : version lue : …
 - [ ] Prey avec MAKO en ×2, puis cible 120 depuis le menu rapide : effet

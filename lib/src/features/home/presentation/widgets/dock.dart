@@ -53,7 +53,7 @@ class Dock extends StatelessWidget {
           children: [
             for (var i = 0; i < actions.length; i++)
               Padding(
-                padding: EdgeInsets.symmetric(horizontal: metrics.dockGap / 2),
+                padding: context.style.home.dockButtonPadding(metrics.dockGap),
                 child: _DockButton(
                   index: i,
                   action: actions[i],
@@ -136,8 +136,8 @@ class _DockButton extends ConsumerWidget {
           // The name hangs under the disc without widening the dock row.
           Positioned(
             top: size + home.dockLabelGap,
-            left: -size * 1.5,
-            right: -size * 1.5,
+            left: -home.dockLabelOverhang(size),
+            right: -home.dockLabelOverhang(size),
             child: AnimatedOpacity(
               opacity: isHighlighted ? 1 : 0,
               duration: context.motion.fast,

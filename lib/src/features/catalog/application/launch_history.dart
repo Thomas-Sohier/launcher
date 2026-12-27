@@ -77,6 +77,7 @@ class FileLaunchHistoryStore implements LaunchHistoryStore {
 
   final FileJsonStateStore<List<LaunchRecord>> _store;
 
+  @visibleForTesting
   String get path => _store.path;
 
   static List<LaunchRecord> _decode(Object? raw) {

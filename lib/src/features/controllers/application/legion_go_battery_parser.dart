@@ -27,12 +27,10 @@ const legionGoBatteryStatusCharging = 0x04;
 /// Link byte value observed when a controller is attached to the console rails.
 const legionGoBatteryLinkDocked = 0x02;
 
-/// Name used for the left detachable controller (matched by
-/// `controllerBatterySide` → `'L'`).
+/// Name used for the left detachable controller.
 const legionGoLeftControllerName = 'Legion Go Controller Left';
 
-/// Name used for the right detachable controller (matched by
-/// `controllerBatterySide` → `'R'`).
+/// Name used for the right detachable controller.
 const legionGoRightControllerName = 'Legion Go Controller Right';
 
 /// Default path where the optional root helper writes the latest reading when

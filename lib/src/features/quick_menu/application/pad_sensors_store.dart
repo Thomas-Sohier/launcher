@@ -1,6 +1,7 @@
 // The player's choice for the controller sensors:
 // `$XDG_STATE_HOME/switch-launcher/pad_sensors.json`.
 
+import 'package:flutter/foundation.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
 import 'package:switch_launcher/src/shared/storage/json_state_store.dart';
 import 'package:switch_launcher/src/shared/system/store_exception.dart';
@@ -29,6 +30,7 @@ class FilePadSensorsStore implements PadSensorsStore {
 
   final FileJsonStateStore<PadSensors> _store;
 
+  @visibleForTesting
   String get path => _store.path;
 
   static PadSensors _decode(Object? raw) {

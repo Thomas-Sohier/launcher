@@ -3,6 +3,7 @@
 
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/input/game_config_input.dart';
+import 'package:switch_launcher/src/app/shell/input/press_again.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
@@ -25,7 +26,6 @@ import 'package:switch_launcher/src/features/settings/models/settings_model.dart
 import 'package:switch_launcher/src/features/settings/models/wifi_band_state.dart';
 import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
-import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/providers/diagnostics_providers.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
@@ -216,11 +216,11 @@ class SettingsInput extends ShellInput {
         cursor(moved: ref.read(logViewerProvider).selectedIndex != before);
       case NavKey.l2:
         final before = ref.read(logViewerProvider).selectedIndex;
-        viewer.pageSelection(-8);
+        viewer.pageSelection(-1);
         cursor(moved: ref.read(logViewerProvider).selectedIndex != before);
       case NavKey.r2:
         final before = ref.read(logViewerProvider).selectedIndex;
-        viewer.pageSelection(8);
+        viewer.pageSelection(1);
         cursor(moved: ref.read(logViewerProvider).selectedIndex != before);
       case NavKey.l:
       case NavKey.minus:
@@ -269,15 +269,9 @@ class SettingsInput extends ShellInput {
     }
     if (row?.editor case final editor?) {
       sfx(SoundEffect.select);
-      final settings = ref.read(settingsProvider);
-      final current = row!.label == 'Virtual controller'
-          ? settings.copyWith(
-              targetGamepad: ref.read(globalTargetGamepadProvider),
-            )
-          : settings;
       ref
           .read(settingsNavProvider.notifier)
-          .startEditing(editor.position(current));
+          .startEditing(editor.position(ref.read(settingsProvider)));
       return;
     }
     if (row != null && row.toggle != null) {
@@ -308,20 +302,13 @@ class SettingsInput extends ShellInput {
     }
   }
 
-  Duration? _airplaneAskedAt;
-  static const _airplaneConfirmWindow = Duration(seconds: 4);
+  final _airplane = PressAgain();
 
   /// Airplane mode cuts a Bluetooth controller off: turning it on takes a
   /// second press, as in the quick menu.
   bool _airplaneConfirmed() {
     if (ref.read(connectivityProvider).airplane != false) return true;
-    final now = ref.read(monotonicClockProvider)();
-    final askedAt = _airplaneAskedAt;
-    if (askedAt != null && now - askedAt < _airplaneConfirmWindow) {
-      _airplaneAskedAt = null;
-      return true;
-    }
-    _airplaneAskedAt = now;
+    if (_airplane.press(ref.read(monotonicClockProvider)())) return true;
     sfx(SoundEffect.move);
     say('Press A again to enable Airplane mode (turns off Bluetooth)');
     return false;

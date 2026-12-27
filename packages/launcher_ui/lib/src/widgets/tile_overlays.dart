@@ -1,5 +1,6 @@
 // Small pills drawn over a tile, driven by `HomeStyle` tokens.
 
+import 'package:launcher_ui/src/theme/filled_icons.dart';
 import 'package:launcher_ui/src/theme/launcher_style.dart';
 import 'package:launcher_ui/src/theme/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -69,7 +70,11 @@ class FavoriteStar extends StatelessWidget {
       decoration: home.favoriteStar,
       child: Padding(
         padding: EdgeInsets.all(home.favoriteStarPadding(size)),
-        child: Icon(Icons.star_rounded, color: style.colors.accent, size: size),
+        child: Icon(
+          FilledIcons.favorite,
+          color: style.colors.accent,
+          size: size,
+        ),
       ),
     );
   }

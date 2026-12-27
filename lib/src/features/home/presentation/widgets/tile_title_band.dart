@@ -75,7 +75,7 @@ class TileTitleBand extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          Icons.star_rounded,
+                          FilledIcons.favorite,
                           size: home.favoriteIconSize,
                           color: colors.accent,
                         ),

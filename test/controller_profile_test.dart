@@ -17,7 +17,6 @@ import 'package:switch_launcher/src/features/settings/application/settings_actio
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/machine_capabilities.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_schema.dart';
-import 'package:switch_launcher/src/features/settings/models/settings_view.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -679,9 +678,67 @@ void main() {
         container.read(controllerProfilesProvider).global.targetGamepad,
         GamepadTarget.ds5,
       );
-      expect(config.saved.single.targetGamepad, GamepadTarget.ds5);
+      // config.toml is left as it was.
+      expect(config.saved, isEmpty);
     },
   );
+
+  test('config.toml gives the default until the profiles hold one', () async {
+    final store = MemoryControllerProfileStore();
+    final config = _RecordingConfig(
+      const Settings(targetGamepad: GamepadTarget.ds5),
+    );
+    final port = _FakeControllerProfilePort();
+    final container = ProviderContainer(
+      overrides: [
+        configProvider.overrideWith(() => config),
+        controllerProfileStoreProvider.overrideWithValue(store),
+        controllerProfilePortProvider.overrideWithValue(port),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container.read(configProvider.future);
+    await container.read(controllerProfilesProvider.notifier).loaded();
+    expect(container.read(globalTargetGamepadProvider), GamepadTarget.ds5);
+
+    final row = kSettingsSchema
+        .expand((category) => category.rows)
+        .firstWhere((row) => row.id == SettingsRowId.virtualController);
+    // Already in use: nothing to write anywhere.
+    await container
+        .read(settingsActionsProvider)
+        .saveEdit(row, GamepadTarget.ds5.index);
+    expect(store.profiles.global.targetGamepad, isNull);
+
+    await container
+        .read(settingsActionsProvider)
+        .saveEdit(row, GamepadTarget.xb360.index);
+    expect(store.profiles.global.targetGamepad, GamepadTarget.xb360);
+    expect(container.read(globalTargetGamepadProvider), GamepadTarget.xb360);
+    expect(config.saved, isEmpty);
+    expect(container.read(settingsProvider).targetGamepad, GamepadTarget.ds5);
+  });
+
+  test('a refused target of a game goes back too', () async {
+    final store = MemoryControllerProfileStore();
+    final port = _TimingOutPort()..timingOut = true;
+    final container = _container(port, ControllerProfiles.empty);
+    final applier = container.read(controllerProfileApplierProvider);
+    port.timingOut = false;
+    await applier.apply('game:a');
+    port.timingOut = true;
+    expect(
+      await container
+          .read(controllerProfileEditorProvider)
+          .setTarget('game:a', GamepadTarget.ds5),
+      isFalse,
+    );
+    expect(
+      container.read(controllerProfilesProvider).forApp('game:a').targetGamepad,
+      isNull,
+    );
+    expect(store.profiles.forApp('game:a').targetGamepad, isNull);
+  });
 
   group('a refused virtual controller goes back', () {
     final row = kSettingsSchema
@@ -751,14 +808,8 @@ void main() {
           controllerProfilePortProvider.overrideWithValue(
             _FakeControllerProfilePort(),
           ),
-          settingsViewProvider.overrideWithValue(
-            SettingsView(
-              guideBinding: Binding.guideButton(),
-              gamepadCount: 0,
-              capabilities: const MachineCapabilities(
-                hasControllerProfile: true,
-              ),
-            ),
+          machineCapabilitiesProvider.overrideWithValue(
+            const MachineCapabilities(hasControllerProfile: true),
           ),
         ],
       );
@@ -819,7 +870,7 @@ void main() {
       expect(inUse(), 'DualSense (Gyro + touchpad)');
 
       // Pressing A in Settings starts editing at the synced DualSense index,
-      // and moving left + A saves Xbox 360 back to both stores.
+      // and moving left + A saves Xbox 360 back to the controller profiles.
       final press = container.read(shellControllerProvider.notifier).navigate;
       press(NavKey.a);
       await tester.pump();
@@ -838,7 +889,7 @@ void main() {
         container.read(controllerProfilesProvider).global.targetGamepad,
         GamepadTarget.xb360,
       );
-      expect(config.saved.last.targetGamepad, GamepadTarget.xb360);
+      expect(config.saved, isEmpty);
       expect(container.read(globalTargetGamepadProvider), GamepadTarget.xb360);
       expect(inUse(), 'Xbox 360');
 
@@ -849,11 +900,14 @@ void main() {
 }
 
 class _RecordingConfig extends ConfigNotifier {
+  _RecordingConfig([this.initial = const Settings()]);
+
+  final Settings initial;
   final saved = <Settings>[];
 
   @override
   Future<LauncherConfig> build() async =>
-      LauncherConfig(settings: const Settings(), sections: const []);
+      LauncherConfig(settings: initial, sections: const []);
 
   @override
   Future<void> saveSettings(Settings settings) async {

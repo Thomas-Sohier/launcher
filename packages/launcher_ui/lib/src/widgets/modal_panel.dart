@@ -102,10 +102,8 @@ class ModalPanel extends StatefulWidget {
     this.statusStrip,
     this.sideRail,
     required this.header,
-    this.subHeader,
     required this.body,
     this.bodyPadding,
-    this.fillBody = false,
     this.narrow = false,
     this.hints = const [],
     this.footer,
@@ -126,19 +124,11 @@ class ModalPanel extends StatefulWidget {
   /// width, [header] scrolling with the body, [footer] under the rail too.
   final Widget? sideRail;
   final Widget header;
-
-  /// Fixed slot rendered below [header] and above the body rule (e.g. tabs).
-  final Widget? subHeader;
   final List<Widget> body;
 
   /// Optional padding applied inside the scrollable body of a side panel so
   /// the first item's focus frame never clips against the header rule.
   final EdgeInsets? bodyPadding;
-
-  /// On a side placement, stretches the body column to at least the viewport
-  /// height so an `Expanded` section fills the remaining space down to the
-  /// footer while still scrolling on small screens.
-  final bool fillBody;
 
   /// A centred dialog with short rows (Power, confirmations).
   final bool narrow;
@@ -214,10 +204,8 @@ class _ModalPanelState extends State<ModalPanel>
       :statusStrip,
       :sideRail,
       :header,
-      :subHeader,
       :body,
       :bodyPadding,
-      :fillBody,
       :hints,
     ) = widget;
     final style = context.style;
@@ -270,7 +258,7 @@ class _ModalPanelState extends State<ModalPanel>
                               padding: bodyPadding,
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [header, ?subHeader, ...body],
+                                children: [header, ...body],
                               ),
                             ),
                           ),
@@ -284,21 +272,8 @@ class _ModalPanelState extends State<ModalPanel>
                   children: [
                     ?statusStrip,
                     header,
-                    ?subHeader,
                     const Rule(),
-                    if (fillBody)
-                      Expanded(
-                        child: CustomScrollView(
-                          slivers: [
-                            SliverFillRemaining(
-                              hasScrollBody: false,
-                              child: paddedBody,
-                            ),
-                          ],
-                        ),
-                      )
-                    else
-                      Expanded(child: SingleChildScrollView(child: paddedBody)),
+                    Expanded(child: SingleChildScrollView(child: paddedBody)),
                     footer,
                     SizedBox(height: modal.itemInset),
                   ],
@@ -328,7 +303,6 @@ class _ModalPanelState extends State<ModalPanel>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               widget.header,
-              ?widget.subHeader,
               const Rule(),
               Flexible(
                 child: SingleChildScrollView(
@@ -391,7 +365,6 @@ class ModalHeader extends StatelessWidget {
     this.leading,
     this.title,
     this.content,
-    this.padding,
     this.gap,
   }) : assert(icon != null || leading != null),
        assert(title != null || content != null);
@@ -402,9 +375,6 @@ class ModalHeader extends StatelessWidget {
   final String? title;
   final Widget? content;
 
-  /// [ModalStyle.headerPadding] when null.
-  final EdgeInsets? padding;
-
   /// After [leading]; [ModalStyle.headerIconGap] when null.
   final double? gap;
 
@@ -413,7 +383,7 @@ class ModalHeader extends StatelessWidget {
     final style = context.style;
     final modal = style.modal;
     return Padding(
-      padding: padding ?? modal.headerPadding,
+      padding: modal.headerPadding,
       child: Row(
         children: [
           leading ??
@@ -447,7 +417,6 @@ class ModalMenuItem extends StatelessWidget {
     this.icon,
     this.leading,
     required this.label,
-    this.detail,
     required this.highlighted,
     this.destructive = false,
   }) : assert(icon != null || leading != null);
@@ -457,9 +426,6 @@ class ModalMenuItem extends StatelessWidget {
   /// Replaces the icon (an application cover).
   final Widget? leading;
   final String label;
-
-  /// Secondary line under the label.
-  final String? detail;
 
   final bool highlighted;
   final bool destructive;
@@ -484,28 +450,15 @@ class ModalMenuItem extends StatelessWidget {
                 ),
             SizedBox(width: modal.itemIconGap),
             Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: style.text.consoleRowLabel.copyWith(
-                      color: destructive
-                          ? style.colors.dangerText
-                          : style.colors.rowLabel,
-                    ),
-                  ),
-                  if (detail case final detail?)
-                    Text(
-                      detail,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: style.text.consoleRowDescription,
-                    ),
-                ],
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style.text.consoleRowLabel.copyWith(
+                  color: destructive
+                      ? style.colors.dangerText
+                      : style.colors.rowLabel,
+                ),
               ),
             ),
           ],

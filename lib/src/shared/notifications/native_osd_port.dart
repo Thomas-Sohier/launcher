@@ -78,12 +78,11 @@ class DaemonNativeOsd implements NativeOsdPort {
   DaemonNativeOsd({
     required this.socketPath,
     required NativeOsdClientFactory clientFactory,
-    this.clientName = 'switch_launcher_osd',
   }) : _clientFactory = clientFactory;
 
   final String socketPath;
   final NativeOsdClientFactory _clientFactory;
-  final String clientName;
+  static const String clientName = 'switch_launcher_osd';
 
   _Link _link = const _Idle();
 

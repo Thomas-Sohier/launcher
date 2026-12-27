@@ -2,6 +2,7 @@
 // a machine that can apply everything, a global profile and one game that
 // departs from it.
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:switch_launcher/src/config/config_model.dart';
@@ -19,6 +20,7 @@ import 'package:switch_launcher/src/features/game_config/application/game_config
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/machine_readings.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
@@ -114,7 +116,7 @@ List<Override> gameConfigPreview({
     for (final system in kEnhancements) _DetectedEnhancement(system),
   ]),
   systemTogglesProvider.overrideWith(_Toggles.new),
-  gameConfigMachineReadProvider.overrideWith(() => _Read(onRefresh)),
+  machineReadingsProvider.overrideWith(() => _Readings(onRefresh)),
   gameConfigMachineProvider.overrideWithValue(
     const GameConfigMachine(
       read: true,
@@ -207,16 +209,22 @@ class _Toggles extends SystemTogglesNotifier {
   Future<void> refresh() async {}
 }
 
-class _Read extends GameConfigMachineRead {
-  _Read(this.onRefresh);
+/// Counts the readings of the page instead of doing them.
+class _Readings extends MachineReadings {
+  _Readings(this.onRefresh);
 
   final void Function()? onRefresh;
 
   @override
-  bool build() => true;
-
-  @override
-  Future<void> refresh() async => onRefresh?.call();
+  Future<void> read(
+    Set<MachineReading> what, {
+    Map<MachineReading, Future<void>> started = const {},
+  }) async {
+    if (!setEquals(what, gameConfigReadings)) {
+      return super.read(what, started: started);
+    }
+    onRefresh?.call();
+  }
 }
 
 class _ControllerPort implements ControllerProfilePort {

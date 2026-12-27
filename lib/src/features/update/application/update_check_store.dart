@@ -103,6 +103,7 @@ class FileUpdateCheckStore implements UpdateCheckStore {
 
   final FileJsonStateStore<UpdateCheckState> _store;
 
+  @visibleForTesting
   String get path => _store.path;
 
   static UpdateCheckState _decode(Object? raw) {

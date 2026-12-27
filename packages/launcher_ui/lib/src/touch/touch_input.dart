@@ -22,6 +22,9 @@ enum TouchArea {
   section,
   settingsCategory,
   settingsRow,
+
+  /// An entry of the Controllers page.
+  controllers,
   choice,
 
   /// A key of the virtual keyboard; the value is its `(row, column)`.

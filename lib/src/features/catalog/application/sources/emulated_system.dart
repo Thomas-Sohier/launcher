@@ -96,7 +96,6 @@ class FlatpakEmulator extends EmulatorCandidate {
 class EmulatedSystem {
   const EmulatedSystem({
     required this.id,
-    required this.name,
     required this.folder,
     required this.extensions,
     required this.emulators,
@@ -105,9 +104,6 @@ class EmulatedSystem {
 
   /// Stable, part of the tile ids.
   final String id;
-
-  /// Shown to the player.
-  final String name;
 
   /// Below `~/Emulation/roms`.
   final String folder;
@@ -138,7 +134,6 @@ Uri? switchCover(String fileName) {
 const emulatedSystems = [
   EmulatedSystem(
     id: 'switch',
-    name: 'Nintendo Switch',
     folder: 'switch',
     extensions: {'.nsp', '.xci', '.nca', '.nro'},
     emulators: [

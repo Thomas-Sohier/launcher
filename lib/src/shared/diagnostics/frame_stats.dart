@@ -81,18 +81,14 @@ class FrameSummary {
 /// ou quand la tranche couvre [window]. Les mesures arrivent en retard : un
 /// changement d'écran est daté par le numéro de la première image concernée.
 class FrameStats {
-  FrameStats({
-    required this.report,
-    this.window = const Duration(seconds: 30),
-    FrameContext initial = FrameContext.home,
-  }) : _context = initial;
+  FrameStats({required this.report, this.window = const Duration(seconds: 30)});
 
   final void Function(FrameSummary summary) report;
   final Duration window;
 
   static const _maxPending = 32;
 
-  FrameContext _context;
+  FrameContext _context = FrameContext.home;
   final _pending = <({int fromFrame, FrameContext context})>[];
   _Slice? _slice;
 

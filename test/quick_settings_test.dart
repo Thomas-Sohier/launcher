@@ -123,14 +123,11 @@ void main() {
       '@DEFAULT_AUDIO_SINK@',
       '0',
     ]);
-    expect(parseWpctlVolume('Volume: 0.45'), 0.45);
-    expect(parseWpctlVolume('Volume: 0.30 [MUTED]'), 0.30);
     expect(parseWpctlVolumeState('Volume: 0.45'), (volume: 0.45, muted: false));
     expect(parseWpctlVolumeState('Volume: 0.30 [MUTED]'), (
       volume: 0.30,
       muted: true,
     ));
-    expect(parseWpctlVolume('garbage'), isNull);
     expect(parseWpctlVolumeState('garbage'), isNull);
   });
 

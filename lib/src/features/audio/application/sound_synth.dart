@@ -16,11 +16,8 @@ import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 const int kSoundSampleRate = 48000;
 
 /// Renders [effect] as mono float samples in [-1, 1].
-Float32List renderSoundEffect(
-  SoundEffect effect, {
-  int sampleRate = kSoundSampleRate,
-}) {
-  final synth = _Synth(sampleRate);
+Float32List renderSoundEffect(SoundEffect effect) {
+  final synth = _Synth(kSoundSampleRate);
   final samples = switch (effect) {
     SoundEffect.move => synth.tick(),
     SoundEffect.boundary => synth.bump(),
@@ -88,15 +85,13 @@ class _Synth {
   /// Adds a burst of high-passed noise: the "contact" of a click.
   void _click(
     Float64List out, {
-    double start = 0,
     required double tau,
     double gain = 1,
     double highPass = 2500,
   }) {
-    final first = (start * rate).round();
     final hp = _OnePole.highPass(highPass, rate);
-    for (var i = first; i < out.length; i++) {
-      final t = (i - first) / rate;
+    for (var i = 0; i < out.length; i++) {
+      final t = i / rate;
       final env = _envelope(t, attack: .0003, tau: tau);
       if (t > .001 && env < 1e-4) break;
       out[i] += hp.process(_noise()) * env * gain;

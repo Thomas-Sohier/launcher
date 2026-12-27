@@ -10,6 +10,7 @@ import 'package:switch_launcher/src/features/controllers/models/controller_batte
 import 'package:switch_launcher/src/features/controllers/models/detected_controllers.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controller_summary.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_row_tile.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_rows.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
@@ -20,10 +21,14 @@ class ControllersHubSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SettingsRows(
-    before: const {'Connected controllers': _DetectedControllersCard()},
+    before: const {
+      SettingsRowId.connectedControllers: _DetectedControllersCard(),
+    },
     builders: {
-      'Connected controllers': (context, row) => _ManagerButton(row: row),
-      'Virtual controller': (context, row) => _VirtualController(row: row),
+      SettingsRowId.connectedControllers: (context, row) =>
+          _ManagerButton(row: row),
+      SettingsRowId.virtualController: (context, row) =>
+          _VirtualController(row: row),
     },
   );
 }

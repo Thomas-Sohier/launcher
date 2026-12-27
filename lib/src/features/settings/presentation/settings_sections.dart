@@ -16,26 +16,6 @@ import 'package:switch_launcher/src/features/settings/presentation/settings_rows
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
-/// Optional subtitle key displayed under a settings category heading.
-/// Localized by [ConsoleCategoryHeading] via `context.launcher.strings.text`.
-String? settingsCategorySubtitle(String title) => switch (title) {
-  'Performance & game profiles' =>
-    'Unified Global and Per-game screen · same view as Game profile',
-  'Library' =>
-    'Automatic sources (Steam, Flatpak, emulation) and scanned game folders',
-  'Applications' =>
-    'Visual list of applications, artwork and individual launch settings',
-  'Connections' =>
-    'Wi-Fi networks, band selection, access point pinning (BSSID), WireGuard and Bluetooth',
-  'System' =>
-    'Language, updates, service health, hardware info and Bazzite troubleshooting',
-  'Power & display' =>
-    '8.8″ 60/144 Hz panel, smart dock, 80 % limit, AC/Battery profile and Auto Eco mode',
-  'Controllers' =>
-    'TrueStrike controllers, InputPlumber, Guide button, vibration and joystick LED rings',
-  _ => null,
-};
-
 /// The accents offered in Settings › Appearance, three per line. One that comes
 /// from the configuration and is none of them is shown first.
 class AccentSwatchGrid extends StatelessWidget {
@@ -125,7 +105,9 @@ class ProfileSection extends StatelessWidget {
             ProfileHeaderCard(user: user, stats: stats, system: system),
       ),
       SizedBox(height: context.style.surfaces.consoleSectionGap),
-      const SettingsRows(builders: {'Activity statistics': _activity}),
+      const SettingsRows(
+        builders: {SettingsRowId.activityStatistics: _activity},
+      ),
     ],
   );
 
@@ -318,6 +300,24 @@ class ActivityCard extends StatelessWidget {
                 ],
               ],
             ),
+    );
+  }
+}
+
+/// Heading of the category [id], as the schema names it: for the pages drawn
+/// over a category.
+class SettingsCategoryHeading extends StatelessWidget {
+  const SettingsCategoryHeading(this.id, {super.key});
+
+  final SettingsCategoryId id;
+
+  @override
+  Widget build(BuildContext context) {
+    final category = kSettingsSchema.firstWhere((c) => c.id == id);
+    return ConsoleCategoryHeading(
+      icon: category.icon,
+      title: context.launcher.strings.text(category.label),
+      subtitle: category.subtitle,
     );
   }
 }

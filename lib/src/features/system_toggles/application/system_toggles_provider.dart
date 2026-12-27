@@ -1,46 +1,12 @@
 // State of the shared on/off settings: one source for the quick menu and
 // Settings, read back from the system after every write.
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_port.dart';
 import 'package:switch_launcher/src/providers/system_toggles_providers.dart';
 
-@immutable
-class SystemToggles {
-  const SystemToggles({
-    this.nightMode = const ToggleUnknown(),
-    this.microphone = const ToggleUnknown(),
-    this.hdr = const ToggleUnknown(),
-  });
-
-  final SystemToggleState nightMode;
-  final SystemToggleState microphone;
-  final SystemToggleState hdr;
-
-  SystemToggleState operator [](SystemToggle toggle) => switch (toggle) {
-    SystemToggle.nightMode => nightMode,
-    SystemToggle.microphone => microphone,
-    SystemToggle.hdr => hdr,
-  };
-
-  SystemToggles withState(SystemToggle toggle, SystemToggleState value) =>
-      SystemToggles(
-        nightMode: toggle == SystemToggle.nightMode ? value : nightMode,
-        microphone: toggle == SystemToggle.microphone ? value : microphone,
-        hdr: toggle == SystemToggle.hdr ? value : hdr,
-      );
-
-  @override
-  bool operator ==(Object other) =>
-      other is SystemToggles &&
-      other.nightMode == nightMode &&
-      other.microphone == microphone &&
-      other.hdr == hdr;
-
-  @override
-  int get hashCode => Object.hash(nightMode, microphone, hdr);
-}
+export 'package:switch_launcher/src/features/system_toggles/application/system_toggles_port.dart'
+    show SystemToggles;
 
 class SystemTogglesNotifier extends Notifier<SystemToggles> {
   @override

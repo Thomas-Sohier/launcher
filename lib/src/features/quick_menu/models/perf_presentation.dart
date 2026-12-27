@@ -92,7 +92,6 @@ const quickIcons = <QuickRow, IconData>{
   QuickRow.gpuManual: LucideIcons.circuitBoard,
   QuickRow.halfRateShading: LucideIcons.blend,
   QuickRow.hdr: LucideIcons.sun,
-  QuickRow.vibrance: LucideIcons.palette,
   QuickRow.performance: LucideIcons.gauge,
   QuickRow.fpsLimit: LucideIcons.timer,
   QuickRow.scalingFilter: LucideIcons.ratio,
@@ -138,7 +137,6 @@ const quickRowLabels = <QuickRow, String>{
   QuickRow.sharpness: 'Sharpness',
   QuickRow.overlay: 'Stats (MangoHud)',
   QuickRow.hdr: 'HDR',
-  QuickRow.vibrance: 'Colour vibrance',
 };
 
 IconData perfFieldIcon(PerfField field) => switch (field) {
@@ -335,3 +333,25 @@ String formatEnhancementValue(
   final choice = option.choices.where((c) => c.id == id).firstOrNull;
   return strings.text(choice?.label ?? id);
 }
+
+/// Why the machine cannot apply [field] (AppStrings key): the one wording of
+/// the quick menu and of the game configuration.
+String perfUnavailableReason(PerfField field, DisplayPerfState display) =>
+    switch (field) {
+      PerfField.refreshRate when display.refreshRate != null =>
+        'The rates of this screen are not known',
+      PerfField.refreshRate when display.screenRates.isNotEmpty =>
+        'The current rate cannot be read',
+      PerfField.fpsLimit ||
+      PerfField.refreshRate ||
+      PerfField.scalingFilter ||
+      PerfField.scalingMode ||
+      PerfField.sharpness ||
+      PerfField.allowTearing => 'Not available without gamescope',
+      PerfField.perfOverlayLevel => 'Not available: MangoHud is not running',
+      PerfField.vrs => 'Not available in this session',
+      _ => 'Not available on this machine',
+    };
+
+/// The same for the HDR switch.
+const hdrUnavailableReason = 'Not available on this screen';

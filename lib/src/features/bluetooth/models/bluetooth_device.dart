@@ -1,7 +1,5 @@
 import 'package:flutter/foundation.dart';
 
-const _unset = Object();
-
 /// A Bluetooth device discovered or paired through the platform's stack.
 @immutable
 class BluetoothDevice {
@@ -27,27 +25,16 @@ class BluetoothDevice {
   final bool isAudio;
   final int? batteryPercent;
 
-  BluetoothDevice copyWith({
-    String? address,
-    String? name,
-    bool? paired,
-    bool? connected,
-    bool? trusted,
-    bool? isGamepad,
-    bool? isAudio,
-    Object? batteryPercent = _unset,
-  }) {
+  BluetoothDevice copyWith({String? name, bool? paired, bool? connected}) {
     return BluetoothDevice(
-      address: address ?? this.address,
+      address: address,
       name: name ?? this.name,
       paired: paired ?? this.paired,
       connected: connected ?? this.connected,
-      trusted: trusted ?? this.trusted,
-      isGamepad: isGamepad ?? this.isGamepad,
-      isAudio: isAudio ?? this.isAudio,
-      batteryPercent: identical(batteryPercent, _unset)
-          ? this.batteryPercent
-          : batteryPercent as int?,
+      trusted: trusted,
+      isGamepad: isGamepad,
+      isAudio: isAudio,
+      batteryPercent: batteryPercent,
     );
   }
 

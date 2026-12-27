@@ -154,7 +154,6 @@ void main() {
     await expectLater(notifier.saveSettings(const Settings()), refused);
     await expectLater(notifier.saveSections((s) => s), refused);
     await expectLater(notifier.saveGuideBinding(Binding.defaultGuide), refused);
-    await expectLater(notifier.reload(), refused);
   });
 
   test('a valid file reports nothing and is not copied', () async {

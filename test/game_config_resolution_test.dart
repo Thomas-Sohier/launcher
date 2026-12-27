@@ -13,13 +13,16 @@ import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_profile_port.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
+import 'package:switch_launcher/src/features/enhancements/models/graphics_status.dart';
 import 'package:switch_launcher/src/features/enhancements/models/optiscaler.dart';
+import 'package:switch_launcher/src/features/game_config/application/game_config_machine.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_values.dart';
 import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
+import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_port.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
@@ -290,14 +293,17 @@ void main() {
         await notifier.setGameField('g', PerfField.cpuAffinityCores, 0);
         await notifier.setGameEnhancement('g', 'mako_output', 'x3');
 
-        final resolved = notifier.resolveConfigForGame('g');
+        Future<GamePerfProfile> effective() async => (await container.read(
+          perfProfilesProvider.future,
+        )).effectiveFor('g');
+        final resolved = await effective();
         expect(resolved.cpuAffinityCores, 0);
         expect(resolved.enhancements, {'mako': 'on', 'mako_output': 'x3'});
 
         await notifier.clearGameField('g', PerfField.cpuAffinityCores);
         await notifier.clearGameEnhancement('g', 'mako_output');
-        expect(notifier.resolveConfigForGame('g').cpuAffinityCores, 4);
-        expect(notifier.resolveConfigForGame('g').enhancements, {'mako': 'on'});
+        expect((await effective()).cpuAffinityCores, 4);
+        expect((await effective()).enhancements, {'mako': 'on'});
 
         await notifier.resetApp('g');
         expect(store.profiles.apps, isEmpty);
@@ -392,26 +398,33 @@ void main() {
         expect(cpuCoresSummary.single.category, GameConfigCategory.performance);
         expect(cpuCoresSummary.single.label, 'CPU cores');
 
+        bool affinityEnabled(CatalogApplication? game) => GameConfigValues(
+          game: game,
+          perf: PerfProfiles.empty,
+          controllers: ControllerProfiles.empty,
+          globalTarget: GamepadTarget.xb360,
+          gyroCapabilities: const GyroFallbackCapabilities(),
+          missing: const {},
+          obstacles: const {},
+          machine: const GameConfigMachine(),
+          hdr: const ToggleUnknown(),
+          pins: const [],
+          strings: const AppStrings('en'),
+        ).rowOf(GameConfigPerfItem(field: PerfField.cpuAffinityCores)).enabled;
+
+        expect(affinityEnabled(null), isTrue);
         expect(
-          isGameConfigItemEnabled(
-            item: GameConfigPerfItem(field: PerfField.cpuAffinityCores),
-            effectiveProfile: GamePerfProfile.empty,
-            effectiveEnhancements: const EnhancementValues(),
-            missing: const {},
-            obstacles: const {},
-            hasOverrides: false,
-          ),
-          isTrue,
-        );
-        expect(
-          isGameConfigItemEnabled(
-            item: GameConfigPerfItem(field: PerfField.cpuAffinityCores),
-            effectiveProfile: GamePerfProfile.empty,
-            effectiveEnhancements: const EnhancementValues(),
-            missing: const {},
-            obstacles: const {},
-            hasOverrides: false,
-            isSteamGame: true,
+          affinityEnabled(
+            const CatalogApplicationAdapter(
+              namespace: 'steam',
+              sourceId: '1',
+              title: 'Steam game',
+              source: CatalogSource(kind: CatalogSourceKind.steam),
+              launchSpec: ApplicationLaunchSpec(
+                executable: 'steam',
+                steamAppId: 1,
+              ),
+            ),
           ),
           isFalse,
         );
@@ -432,22 +445,18 @@ void main() {
       },
     );
 
-    test('gameConfigGraphicsWarnings detects FSR+OptiScaler and dual FG', () {
-      final fsrAndOpti = gameConfigGraphicsWarnings(
-        effectiveProfile: const GamePerfProfile(
-          scalingFilter: ScalingFilter.fsr,
-        ),
-        effectiveEnhancements: const EnhancementValues({
-          'optiscaler_upscaler': 'fsr31',
-        }),
+    test('graphicsWarnings detects FSR+OptiScaler and dual FG', () {
+      final fsrAndOpti = graphicsWarnings(
+        filter: ScalingFilter.fsr,
+        values: const EnhancementValues({'optiscaler_upscaler': 'fsr31'}),
         missing: const {},
       );
       expect(fsrAndOpti.length, 1);
       expect(fsrAndOpti.first, contains('Gamescope FSR'));
 
-      final dualFg = gameConfigGraphicsWarnings(
-        effectiveProfile: GamePerfProfile.empty,
-        effectiveEnhancements: const EnhancementValues({
+      final dualFg = graphicsWarnings(
+        filter: null,
+        values: const EnhancementValues({
           'mako': 'on',
           'mako_output': 'x2',
           'optiscaler_frame_gen': 'optifg',
@@ -457,11 +466,9 @@ void main() {
       expect(dualFg.length, 1);
       expect(dualFg.first, contains('MAKO and OptiScaler'));
 
-      final clean = gameConfigGraphicsWarnings(
-        effectiveProfile: const GamePerfProfile(
-          scalingFilter: ScalingFilter.linear,
-        ),
-        effectiveEnhancements: const EnhancementValues({
+      final clean = graphicsWarnings(
+        filter: ScalingFilter.linear,
+        values: const EnhancementValues({
           'mako': 'on',
           'mako_output': 'x2',
           'optiscaler_upscaler': 'fsr31',

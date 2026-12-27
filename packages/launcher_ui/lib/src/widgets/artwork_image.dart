@@ -13,7 +13,6 @@ class ArtworkImage extends StatelessWidget {
     this.height,
     this.borderRadius,
     this.overlay,
-    this.fit = BoxFit.cover,
   });
 
   /// What to decode; null shows [fallback].
@@ -27,7 +26,6 @@ class ArtworkImage extends StatelessWidget {
 
   /// Drawn over the picture, never over [fallback].
   final Widget? overlay;
-  final BoxFit fit;
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +40,7 @@ class ArtworkImage extends StatelessWidget {
           null,
           image,
         ),
-        fit: fit,
+        fit: BoxFit.cover,
         width: height == null ? null : width,
         height: height,
         frameBuilder: switch (overlay) {

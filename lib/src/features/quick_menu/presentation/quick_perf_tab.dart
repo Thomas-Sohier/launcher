@@ -335,7 +335,7 @@ class _StatLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = context.style;
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: style.modal.sliderGap / 2),
+      padding: style.modal.statLinePadding,
       child: Row(
         children: [
           Expanded(child: Text(label, style: style.text.consoleRowDescription)),

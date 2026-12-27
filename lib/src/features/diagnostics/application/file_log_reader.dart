@@ -23,9 +23,6 @@ class FileLogReader implements LogReaderPort {
   final int maxBytes;
 
   @override
-  bool get isSupported => true;
-
-  @override
   Future<List<LogEntry>> readRecent({int maxEntries = 500}) async {
     if (maxEntries <= 0 || maxBytes <= 0) return const [];
 

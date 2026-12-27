@@ -242,11 +242,7 @@ class _GameConfigPane extends ConsumerWidget {
     active:
         fixedNav?.onContent ??
         ref.watch(settingsNavProvider.select((n) => n.onContent)),
-    heading: ConsoleCategoryHeading(
-      icon: category.icon,
-      title: context.launcher.strings.text(category.label),
-      subtitle: settingsCategorySubtitle(category.title),
-    ),
+    heading: SettingsCategoryHeading(category.id),
   );
 }
 
@@ -418,7 +414,7 @@ class _SidebarCategory extends ConsumerWidget {
     final category = kSettingsSchema[index];
     final hasBadge =
         fixed == null &&
-        category.title == 'System' &&
+        category.id == SettingsCategoryId.system &&
         ref.watch(hasUpdateAvailableProvider);
     return Touchable(
       target: TouchItem(TouchArea.settingsCategory, index),
@@ -469,7 +465,7 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
 
   List<RowDef> get _rows => _parentRow?.subRows ?? _cat.rows;
 
-  bool get _browsable => _parentRow?.browsableSubPage ?? _cat.browsable;
+  bool get _browsable => _parentRow?.browsableSubPage ?? false;
 
   SettingsNavState get _nav =>
       widget.preview?.nav ?? ref.read(settingsNavProvider);
@@ -593,26 +589,9 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
                   icon: cat.icon,
                   parent: parentRow == null ? null : strings.text(cat.label),
                   title: strings.text(parentRow?.label ?? cat.label),
-                  subtitle: parentRow == null
-                      ? settingsCategorySubtitle(cat.title)
-                      : null,
+                  subtitle: parentRow == null ? cat.subtitle : null,
                 ),
-                if (parentRow == null && cat.title == 'Connections')
-                  const ConnectionsHubSection()
-                else if (parentRow == null && cat.title == 'Library')
-                  const LibraryHubSection()
-                else if (parentRow == null && cat.title == 'Controllers')
-                  const ControllersHubSection()
-                else if (parentRow == null && cat.title == 'System')
-                  const SystemHubSection()
-                else if (parentRow != null &&
-                    cat.title == 'System' &&
-                    parentRow.label == 'System information')
-                  const SystemInfoSubMenuSection()
-                else if (parentRow == null && cat.title == 'Profile')
-                  const ProfileSection()
-                else
-                  const SettingsRows(),
+                _section(cat, parentRow),
               ],
             ),
           ),
@@ -620,6 +599,29 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
       ),
     );
   }
+}
+
+/// What the pane shows under its heading: most categories are plain rows.
+Widget _section(CatDef category, RowDef? parentRow) {
+  if (parentRow != null) {
+    return parentRow.id == SettingsRowId.systemInformation
+        ? const SystemInfoSubMenuSection()
+        : const SettingsRows();
+  }
+  return switch (category.id) {
+    SettingsCategoryId.profile => const ProfileSection(),
+    SettingsCategoryId.library => const LibraryHubSection(),
+    SettingsCategoryId.controllers => const ControllersHubSection(),
+    SettingsCategoryId.connections => const ConnectionsHubSection(),
+    SettingsCategoryId.system => const SystemHubSection(),
+    // The last two have their own pane.
+    SettingsCategoryId.appearance ||
+    SettingsCategoryId.home ||
+    SettingsCategoryId.audio ||
+    SettingsCategoryId.power ||
+    SettingsCategoryId.performance ||
+    SettingsCategoryId.applications => const SettingsRows(),
+  };
 }
 
 class _LearningOverlay extends StatelessWidget {
@@ -636,7 +638,8 @@ class _LearningOverlay extends StatelessWidget {
         child: Container(
           width: settings.learningWidth,
           padding: settings.learningCardPadding,
-          decoration: style.surfaces.learningCard,
+          decoration: style.surfaces.panel,
+          foregroundDecoration: style.surfaces.panelOutline,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

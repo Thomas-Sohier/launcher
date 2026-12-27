@@ -1283,19 +1283,19 @@ void main() {
     });
 
     test(
-      'row sits right after Version and pressing A drives checkOrInstall',
+      'row sits right after Update channel and pressing A drives checkOrInstall',
       () async {
         final systemCat = kSettingsSchema.firstWhere(
           (cat) => cat.title == 'System',
         );
         final systemIndex = kSettingsSchema.indexOf(systemCat);
-        final versionIndex = systemCat.rows.indexWhere(
-          (r) => r.label == 'Version',
+        final channelIndex = systemCat.rows.indexWhere(
+          (r) => r.label == 'Update channel',
         );
         final updateRowIndex = systemCat.rows.indexWhere(
           (r) => r.label == 'Software update',
         );
-        expect(updateRowIndex, versionIndex + 1);
+        expect(updateRowIndex, channelIndex + 1);
         final updateRow = systemCat.rows[updateRowIndex];
         expect(updateRow.action, SettingsRowAction.checkOrInstallUpdate);
         expect(updateRow.isCommand, isTrue);

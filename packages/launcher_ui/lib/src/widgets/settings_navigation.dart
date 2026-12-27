@@ -1,10 +1,7 @@
-// The sidebar item and the headings of a settings page.
+// The sidebar of the settings pages: its items and group labels.
 
-import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/src/theme/launcher_motion.dart';
 import 'package:launcher_ui/src/theme/launcher_style.dart';
-import 'package:launcher_ui/src/theme/lucide_icons.dart';
-import 'package:launcher_ui/src/touch/touch_input.dart';
 import 'package:launcher_ui/src/widgets/focus_frame.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -113,89 +110,6 @@ class SidebarItem extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Title of the open category or sub-menu, at the top of its rows.
-class CategoryHeading extends StatelessWidget {
-  const CategoryHeading({
-    super.key,
-    required this.icon,
-    required this.title,
-    this.parent,
-  });
-  final IconData icon;
-  final String title;
-
-  /// Optional parent category title shown as a breadcrumb (`‹ Parent › Title`).
-  /// Touching the parent acts as **B**.
-  final String? parent;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = context.style;
-    final settings = style.settings;
-    final parent = this.parent;
-    return Padding(
-      padding: EdgeInsets.only(bottom: settings.headingBottomPadding),
-      child: Row(
-        children: [
-          if (parent != null) ...[
-            Touchable(
-              target: const TouchKey(NavKey.b),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    LucideIcons.chevronLeft,
-                    size: settings.headingIconSize,
-                    color: style.colors.accent,
-                  ),
-                  Text(parent, style: style.text.categoryTitleMuted),
-                ],
-              ),
-            ),
-            SizedBox(width: settings.breadcrumbSeparatorGap),
-            Icon(
-              LucideIcons.chevronRight,
-              size: settings.headingIconSize,
-              color: style.colors.muted,
-            ),
-            SizedBox(width: settings.breadcrumbSeparatorGap),
-          ] else ...[
-            Icon(
-              icon,
-              color: style.colors.accent,
-              size: settings.headingIconSize,
-            ),
-            SizedBox(width: settings.headingGap),
-          ],
-          Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: style.text.categoryTitle,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Heading of a group of rows, shown in capitals.
-class SectionHeading extends StatelessWidget {
-  const SectionHeading({super.key, required this.label});
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = context.style;
-    return Padding(
-      padding: style.settings.sectionHeadingPadding,
-      child: Text(label.toUpperCase(), style: style.text.sectionLabel),
     );
   }
 }

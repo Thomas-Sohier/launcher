@@ -253,13 +253,11 @@ void main() {
   group('System information rows', () {
     Map<String, String> values(SettingsView view, {String language = 'fr'}) {
       final system = kSettingsSchema.firstWhere((cat) => cat.title == 'System');
-      final version = system.rows.firstWhere((row) => row.label == 'Version');
       final info = system.rows.firstWhere(
         (row) => row.label == 'System information',
       );
       final strings = AppStrings(language);
       return {
-        version.label: version.value!(view, const Settings(), strings),
         for (final row in info.subRows)
           row.label: row.value!(view, const Settings(), strings),
       };
@@ -282,7 +280,7 @@ void main() {
           screenSize: const Size(1920, 1080),
         ),
       );
-      expect(rows['Version'], kAppVersion);
+      expect(rows['Launcher version'], kAppVersion);
       expect(rows['Machine'], 'switch-kiosk');
       expect(rows['Operating system'], 'Debian GNU/Linux 12 (bookworm)');
       expect(rows['Kernel'], '6.1.0-13-amd64');

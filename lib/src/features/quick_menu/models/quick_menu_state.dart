@@ -17,22 +17,20 @@ import 'package:switch_launcher/src/features/help/help_bubble_state.dart';
 import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/epp_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/perf_presentation.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_port.dart';
-import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_provider.dart';
-import 'package:switch_launcher/src/providers/epp_providers.dart';
-import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
+import 'package:switch_launcher/src/shared/modal/launcher_modal.dart';
 
 /// What the menu can put on a line: one of its own rows, or an option the
 /// player added.
 sealed class QuickItem {
   /// Drawn as a tile, switched with A.
   bool get isTile;
-
-  /// Part of the game (or default) profile.
-  bool get inProfile;
 }
 
 /// An enhancement option: a line of its engine in the Graphics tab, or one the
@@ -46,8 +44,6 @@ final class QuickPin implements QuickItem {
 
   @override
   bool get isTile => false;
-  @override
-  bool get inProfile => true;
 
   @override
   bool operator ==(Object other) =>
@@ -83,8 +79,6 @@ final class QuickSectionToggle implements QuickItem {
 
   @override
   bool get isTile => false;
-  @override
-  bool get inProfile => true;
 
   @override
   bool operator ==(Object other) =>
@@ -130,8 +124,7 @@ enum QuickRow implements QuickItem {
   scalingFilter,
   sharpness,
   overlay,
-  hdr,
-  vibrance;
+  hdr;
 
   bool get isRadio => this == wifi || this == bluetooth || this == airplane;
 
@@ -153,10 +146,6 @@ enum QuickRow implements QuickItem {
   @override
   bool get isTile =>
       isRadio || sensor != null || this == nightLight || this == microphone;
-
-  @override
-  bool get inProfile =>
-      index >= performance.index && this != hdr && this != vibrance;
 }
 
 /// Whether an [EnhancementOption] is a pure binary on/off switch.
@@ -333,8 +322,6 @@ class QuickMachine {
           (perf.display.scalingFilter == ScalingFilter.fsr ||
               perf.display.scalingFilter == ScalingFilter.nis),
     QuickRow.overlay => perf.overlayAvailable,
-    // No mechanism drives it safely yet.
-    QuickRow.vibrance => false,
   };
 
   /// Why [row] does nothing right now (English, translated by the widget), or
@@ -353,17 +340,22 @@ class QuickMachine {
     QuickRow.overlay when available(row) && perf.overlay == null =>
       'The current display level cannot be read',
     _ when available(row) => null,
-    QuickRow.refreshRate when _rateKnown =>
-      'The rates of this screen are not known',
-    QuickRow.fpsLimit ||
-    QuickRow.refreshRate ||
-    QuickRow.scalingFilter => 'Not available without gamescope',
-    QuickRow.overlay => 'Not available: MangoHud is not running',
-    QuickRow.halfRateShading => 'Not available in this session',
-    QuickRow.brightness || QuickRow.hdr => 'Not available on this screen',
-    QuickRow.vibrance => 'Not available yet',
+    QuickRow.brightness => 'Not available on this screen',
+    QuickRow.hdr => hdrUnavailableReason,
     _ when row.isTile => 'Not available',
-    _ => 'Not available on this machine',
+    _ => switch (_fieldOf(row)) {
+      final field? => perfUnavailableReason(field, perf.display),
+      null => 'Not available on this machine',
+    },
+  };
+
+  static PerfField? _fieldOf(QuickRow row) => switch (row) {
+    QuickRow.fpsLimit => PerfField.fpsLimit,
+    QuickRow.refreshRate => PerfField.refreshRate,
+    QuickRow.scalingFilter => PerfField.scalingFilter,
+    QuickRow.overlay => PerfField.perfOverlayLevel,
+    QuickRow.halfRateShading => PerfField.vrs,
+    _ => null,
   };
 
   bool get _rateKnown => perf.display.refreshRate != null;
@@ -505,7 +497,6 @@ List<QuickSectionLines> quickTabSections(
         if (machine.available(QuickRow.sharpness)) const [QuickRow.sharpness],
         const [QuickRow.overlay],
         const [QuickRow.hdr],
-        const [QuickRow.vibrance],
       ],
     ),
   ],

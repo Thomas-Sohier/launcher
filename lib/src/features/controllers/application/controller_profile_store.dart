@@ -30,8 +30,6 @@ class FileControllerProfileStore implements ControllerProfileStore {
 
   final FileJsonStateStore<ControllerProfiles> _store;
 
-  String get path => _store.path;
-
   @override
   Future<ControllerProfiles> read() => _store.read();
 

@@ -49,8 +49,7 @@ void main() {
     addTearDown(container.dispose);
     final navigation = container.read(settingsNavProvider.notifier);
 
-    // Profile: headings (0, 2, 5) are skipped; the greyed row (4) is not, so
-    // the reason it gives can be read.
+    // Profile: headings (0, 2, 4) are skipped.
     final labels = <String>[];
     expect(navigation.intoContent(), isTrue);
     expect(container.read(settingsNavProvider).rowIndex, 1);
@@ -60,12 +59,11 @@ void main() {
     expect(labels, [
       'Activity statistics',
       'Local playtime tracking',
-      'Automatic login at startup',
       'Name',
       'Picture',
       'Choose a picture…',
     ]);
-    expect(container.read(settingsNavProvider).rowIndex, 8);
+    expect(container.read(settingsNavProvider).rowIndex, 7);
 
     // Controllers: Devices heading (0), Connected controllers (1), Virtual
     // profile heading (2), Virtual controller (3), Guide (4), Touchpad (5),
@@ -257,7 +255,7 @@ void main() {
     expect(navigation.intoContent(), isTrue);
     expect(
       container.read(settingsNavProvider).row!.label,
-      'Default resolution',
+      'Native refresh rate',
     );
   });
 
@@ -641,7 +639,6 @@ void main() {
       hasBattery: true,
     );
     const screen = [
-      'Default resolution',
       'Native refresh rate',
       'HDR',
       'Smart dock mode',
@@ -650,7 +647,6 @@ void main() {
     const battery = [
       'Auto sleep',
       'Charge limit',
-      'Fan curve',
       'Low battery warning',
       'Controller low battery warning',
       'AC / Battery profile',

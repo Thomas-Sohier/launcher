@@ -12,6 +12,7 @@ import 'package:switch_launcher/src/features/network/models/wireguard_state.dart
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/presentation/connection_widgets.dart';
+import 'package:switch_launcher/src/features/settings/presentation/grouped_list.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_rows.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
@@ -36,11 +37,9 @@ class ConnectionsHubSection extends ConsumerWidget {
     final rowGap = SizedBox(height: surfaces.consoleRowGap);
     final sectionGap = SizedBox(height: surfaces.consoleSectionGap);
     final divider = [sectionGap, const Rule(), sectionGap];
-    Widget heading(String label) => SettingsSectionLabel(
-      scope.rows.firstWhere((r) => r.isSectionHeading && r.label == label),
-    );
-    Widget slot(HubSlot slot, SettingsRowBuilder builder) => SettingsRow(
-      scope.rows.firstWhere((row) => row.slot == slot).label,
+    Widget heading(SettingsRowId id) => SettingsSectionLabel(scope.row(id));
+    Widget slot(HubSlot slot, SettingsRowBuilder builder) => SettingsRow.of(
+      scope.rows.firstWhere((row) => row.slot == slot),
       builder: builder,
     );
     Widget pair(Widget left, Widget right) => Row(
@@ -51,13 +50,13 @@ class ConnectionsHubSection extends ConsumerWidget {
       ],
     );
     Widget tile(
-      String label, {
+      SettingsRowId id, {
       required IconData icon,
       required String on,
       bool cut = false,
     }) => Expanded(
       child: SettingsRow(
-        label,
+        id,
         builder: (_, row) => ConsoleQuickTile(
           icon: icon,
           label: row.label,
@@ -77,12 +76,12 @@ class ConnectionsHubSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        heading('Wireless'),
+        heading(SettingsRowId.wireless),
         rowGap,
         Row(
           children: [
             tile(
-              'Wi-Fi',
+              SettingsRowId.wifi,
               icon: wifi && !airplane ? LucideIcons.wifi : LucideIcons.wifiOff,
               cut: airplane,
               on: switch (hub.inUse) {
@@ -94,7 +93,7 @@ class ConnectionsHubSection extends ConsumerWidget {
             ),
             SizedBox(width: surfaces.consoleRowGap),
             tile(
-              'Bluetooth',
+              SettingsRowId.bluetooth,
               icon: LucideIcons.bluetooth,
               cut: airplane,
               on: connected == 0
@@ -103,7 +102,7 @@ class ConnectionsHubSection extends ConsumerWidget {
             ),
             SizedBox(width: surfaces.consoleRowGap),
             tile(
-              'Airplane mode',
+              SettingsRowId.airplane,
               icon: LucideIcons.plane,
               on: strings.text('Active'),
             ),
@@ -112,8 +111,11 @@ class ConnectionsHubSection extends ConsumerWidget {
         sectionGap,
         Row(
           children: [
-            Expanded(child: heading('Networks nearby')),
-            const SettingsRow('Refresh', builder: _refreshButton),
+            Expanded(child: heading(SettingsRowId.networksNearby)),
+            const SettingsRow(
+              SettingsRowId.refreshNetworks,
+              builder: _refreshButton,
+            ),
           ],
         ),
         rowGap,
@@ -134,7 +136,7 @@ class ConnectionsHubSection extends ConsumerWidget {
                 for (final (index, entry) in hub.nearby.indexed)
                   slot(
                     HubSlot(HubList.nearbyNetworks, index),
-                    (context, row) => CardLine(
+                    (context, row) => GroupedLine(
                       padding: context.style.connections.linePadding,
                       first: index == 0,
                       last: index == hub.nearby.length - 1,
@@ -158,16 +160,16 @@ class ConnectionsHubSection extends ConsumerWidget {
             ),
           ),
         ...divider,
-        heading('WireGuard VPN'),
+        heading(SettingsRowId.wireGuardVpn),
         rowGap,
-        const SettingsRow('WireGuard', builder: _tunnelRow),
+        const SettingsRow(SettingsRowId.wireGuard, builder: _tunnelRow),
         rowGap,
         pair(
-          const SettingsRow('Import a .conf'),
-          const SettingsRow('Import from phone'),
+          const SettingsRow(SettingsRowId.importTunnel),
+          const SettingsRow(SettingsRowId.importTunnelFromPhone),
         ),
         ...divider,
-        heading('Bluetooth peripherals'),
+        heading(SettingsRowId.bluetoothPeripherals),
         rowGap,
         if (hub.devices.isNotEmpty)
           DecoratedBox(
@@ -178,7 +180,7 @@ class ConnectionsHubSection extends ConsumerWidget {
                 for (final (index, entry) in hub.devices.indexed)
                   slot(
                     HubSlot(HubList.bluetoothDevices, index),
-                    (context, row) => CardLine(
+                    (context, row) => GroupedLine(
                       padding: context.style.connections.linePadding,
                       first: index == 0,
                       last: index == hub.devices.length - 1,
@@ -201,12 +203,12 @@ class ConnectionsHubSection extends ConsumerWidget {
             style: context.style.text.consoleMessage,
           ),
         ...divider,
-        heading('Full lists'),
-        for (final label in const [
-          'Wi-Fi networks',
-          'Bluetooth devices',
-          'WireGuard tunnels',
-        ]) ...[rowGap, SettingsRow(label)],
+        heading(SettingsRowId.fullLists),
+        for (final id in const [
+          SettingsRowId.wifiNetworks,
+          SettingsRowId.bluetoothDevices,
+          SettingsRowId.wireGuardTunnels,
+        ]) ...[rowGap, SettingsRow(id)],
       ],
     );
   }

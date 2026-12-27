@@ -19,9 +19,6 @@ class RescueException implements Exception {
 
 /// Recovery actions exposed under Settings › System › Diagnostics.
 abstract interface class RescuePort {
-  /// Whether rescue actions are available on this platform.
-  bool get isSupported;
-
   /// Re-initialises the active controller backend (e.g. InputPlumber composite
   /// device refresh + target/profile/intercept mode re-application).
   Future<void> resetController();
@@ -43,9 +40,6 @@ class UnsupportedRescue implements RescuePort {
 
   static const _unsupportedMessage =
       'Rescue actions are not available on this platform';
-
-  @override
-  bool get isSupported => false;
 
   @override
   Future<void> resetController() async =>

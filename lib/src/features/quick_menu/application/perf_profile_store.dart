@@ -1,6 +1,7 @@
 // Stockage des profils de performance : `$XDG_STATE_HOME/switch-launcher/
 // perf_profiles.json`, comme `history.json`, jamais le `config.toml`.
 
+import 'package:flutter/foundation.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/storage/json_state_store.dart';
@@ -33,6 +34,7 @@ class FilePerfProfileStore implements PerfProfileStore {
 
   final FileJsonStateStore<PerfProfiles> _store;
 
+  @visibleForTesting
   String get path => _store.path;
 
   static PerfProfiles _decode(Object? raw) {

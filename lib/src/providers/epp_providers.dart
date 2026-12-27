@@ -5,11 +5,13 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/epp_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/linux_epp.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
+
+export 'package:switch_launcher/src/features/quick_menu/application/epp_port.dart'
+    show EppState;
 
 EppPort platformEpp() {
   if (Platform.isLinux) return LinuxEpp();
@@ -24,33 +26,6 @@ final eppPortProvider = Provider<EppPort>((ref) {
   ref.onDispose(() => unawaited(port.dispose()));
   return port;
 });
-
-@immutable
-class EppState {
-  const EppState({
-    this.available = false,
-    this.current,
-    this.options = const [],
-  });
-
-  static const unavailable = EppState();
-
-  final bool available;
-  final String? current;
-  final List<String> options;
-
-  bool get isSupported => available && options.length >= 2;
-
-  @override
-  bool operator ==(Object other) =>
-      other is EppState &&
-      other.available == available &&
-      other.current == current &&
-      listEquals(other.options, options);
-
-  @override
-  int get hashCode => Object.hash(available, current, Object.hashAll(options));
-}
 
 final eppStateProvider = NotifierProvider<EppNotifier, EppState>(
   EppNotifier.new,

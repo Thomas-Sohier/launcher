@@ -78,7 +78,7 @@ class HomeFooter extends StatelessWidget {
                         size: home.footerIconSize,
                       ),
                       if (battery case final reading?) ...[
-                        SizedBox(width: home.footerGap / 2),
+                        SizedBox(width: home.footerBatteryGap),
                         Semantics(
                           label: strings.labelled(
                             'Controller battery',
@@ -122,7 +122,8 @@ class HomeFooter extends StatelessWidget {
                 ),
                 ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxWidth: constraints.maxWidth * .72,
+                    maxWidth:
+                        constraints.maxWidth * home.footerHintsMaxFraction,
                   ),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,

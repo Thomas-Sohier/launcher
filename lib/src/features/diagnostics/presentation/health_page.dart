@@ -1,11 +1,13 @@
-// Settings › System › System health sub-page: displays asynchronous backend
-// health checks using launcher_ui rows and status badges.
+// Settings › System › System health sub-page: every backend check in one card,
+// walked line by line.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/diagnostics/models/health_check.dart';
-import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/features/diagnostics/presentation/health_service_line.dart';
+import 'package:switch_launcher/src/features/settings/presentation/grouped_list.dart';
+import 'package:switch_launcher/src/features/settings/presentation/settings_frame.dart';
 import 'package:switch_launcher/src/providers/diagnostics_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
@@ -82,9 +84,11 @@ class _HealthPageState extends ConsumerState<HealthPage> {
       children: [
         Padding(
           padding: metrics.listHeadingPadding,
-          child: PageBreadcrumb(
-            parent: widget.parentTitle ?? strings.text('System'),
-            current: strings.text('System health'),
+          child: SettingsColumn(
+            child: SettingsBreadcrumb(
+              parent: widget.parentTitle ?? strings.text('System'),
+              title: strings.text('System health'),
+            ),
           ),
         ),
         Expanded(
@@ -114,147 +118,49 @@ class _HealthPageState extends ConsumerState<HealthPage> {
                 ),
               ),
             ),
-            AsyncData(:final value) => _buildList(value, strings),
+            AsyncData(:final value) => _buildList(value),
           },
         ),
       ],
     );
   }
 
-  Widget _buildList(List<HealthCheckItem> items, AppStrings strings) {
+  Widget _buildList(List<HealthCheckItem> items) {
     if (_rowKeys.length != items.length) {
       _rowKeys = List<GlobalKey>.generate(items.length, (_) => GlobalKey());
     }
+    final style = context.style;
     return LauncherScrollbar(
       controller: _scrollController,
       child: SingleChildScrollView(
         controller: _scrollController,
-        padding: context.style.settings.listPadding,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < items.length; i++)
-              KeyedSubtree(
-                key: _rowKeys[i],
-                child: _HealthRow(
-                  item: items[i],
-                  selected: widget.selectedIndex == i,
-                  showRule: i < items.length - 1,
-                  strings: strings,
-                ),
-              ),
-          ],
+        padding: style.settings.listPadding,
+        child: SettingsColumn(
+          child: Container(
+            margin: style.surfaces.consoleSectionInset,
+            decoration: style.connections.tableCard(focused: false),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, item) in items.indexed)
+                  KeyedSubtree(
+                    key: _rowKeys[index],
+                    child: Touchable(
+                      target: TouchItem(TouchArea.settingsRow, index),
+                      child: GroupedLine(
+                        padding: style.connections.tableLinePadding,
+                        first: index == 0,
+                        last: index == items.length - 1,
+                        focused: widget.selectedIndex == index,
+                        child: HealthServiceLine(item),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );
-  }
-}
-
-class _HealthRow extends StatelessWidget {
-  const _HealthRow({
-    required this.item,
-    required this.selected,
-    required this.showRule,
-    required this.strings,
-  });
-
-  final HealthCheckItem item;
-  final bool selected;
-  final bool showRule;
-  final AppStrings strings;
-
-  @override
-  Widget build(BuildContext context) {
-    final detail = item.detail;
-    return SettingRow(
-      label: strings.text(item.labelKey),
-      description: detail == null ? null : strings.text(detail),
-      selected: selected,
-      showRule: showRule,
-      value: _HealthStatusBadge(status: item.status, strings: strings),
-    );
-  }
-}
-
-class _HealthStatusBadge extends StatelessWidget {
-  const _HealthStatusBadge({required this.status, required this.strings});
-
-  final HealthStatus status;
-  final AppStrings strings;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = context.style;
-    final colors = style.colors;
-    final metrics = style.settings;
-
-    return switch (status) {
-      HealthStatus.ok => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            LucideIcons.circleCheck,
-            size: metrics.valueChevronSize,
-            color: colors.success,
-          ),
-          SizedBox(width: metrics.rowActionGap),
-          StatusChip(label: strings.text('OK')),
-        ],
-      ),
-      HealthStatus.warning => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            LucideIcons.triangleAlert,
-            size: metrics.valueChevronSize,
-            color: colors.dangerSoft,
-          ),
-          SizedBox(width: metrics.rowActionGap),
-          Container(
-            padding: style.modal.chipPadding,
-            decoration: style.surfaces.quickWarningCard,
-            child: Text(
-              strings.text('Warning'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: style.text.chipLabel.copyWith(color: colors.dangerSoft),
-            ),
-          ),
-        ],
-      ),
-      HealthStatus.unavailable => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            LucideIcons.circleMinus,
-            size: metrics.valueChevronSize,
-            color: colors.muted,
-          ),
-          SizedBox(width: metrics.rowActionGap),
-          StatusChip(label: strings.text('Unavailable'), muted: true),
-        ],
-      ),
-      HealthStatus.error => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            LucideIcons.circleAlert,
-            size: metrics.valueChevronSize,
-            color: colors.danger,
-          ),
-          SizedBox(width: metrics.rowActionGap),
-          Container(
-            padding: style.modal.chipPadding,
-            decoration: style.surfaces.quickWarningCard,
-            child: Text(
-              strings.text('Error'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: style.text.chipLabel.copyWith(color: colors.danger),
-            ),
-          ),
-        ],
-      ),
-    };
   }
 }

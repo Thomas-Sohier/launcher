@@ -1,8 +1,6 @@
 // The list pages of Settings: the added applications (a category), the
 // installed ones to add from, the game folders (a sub-page of Library), and
-// the frame they share with the connection lists. Rows are built lazily at a
-// fixed height, so a long list stays cheap and scrolling to the cursor is
-// exact.
+// the card row of the connection lists.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart' show NavKey;
@@ -29,16 +27,14 @@ class ApplicationsList extends ConsumerWidget {
   const ApplicationsList({
     super.key,
     this.fixedNav,
-    this.fixedFilter,
     this.fixedPlayTimes,
     required this.category,
     required this.applications,
     required this.home,
   });
 
-  /// Navigation, filter and play times frozen for previews.
+  /// Navigation and play times frozen for previews; the filter is then *All*.
   final SettingsNavState? fixedNav;
-  final ApplicationFilter? fixedFilter;
   final Map<String, Duration>? fixedPlayTimes;
   final CatDef category;
   final List<MenuEntry> applications;
@@ -49,11 +45,9 @@ class ApplicationsList extends ConsumerWidget {
     final style = context.style;
     final strings = context.launcher.strings;
     final fixed = fixedNav;
-    final ApplicationFilter filter =
-        fixedFilter ??
-        (fixed != null
-            ? ApplicationFilter.all
-            : ref.watch(applicationFilterProvider));
+    final ApplicationFilter filter = fixed != null
+        ? ApplicationFilter.all
+        : ref.watch(applicationFilterProvider);
     final playTimes =
         fixedPlayTimes ??
         (fixed != null ? null : ref.watch(playTimeProvider).value) ??
@@ -71,11 +65,7 @@ class ApplicationsList extends ConsumerWidget {
       header: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ConsoleCategoryHeading(
-            icon: category.icon,
-            title: strings.text(category.title),
-            subtitle: settingsCategorySubtitle(category.title),
-          ),
+          SettingsCategoryHeading(category.id),
           Row(
             children: [
               _FilterTrack(current: filter),
@@ -101,7 +91,7 @@ class ApplicationsList extends ConsumerWidget {
               ),
             )
           : const _EmptyFilter(),
-      line: (index) {
+      line: (index, {required focused}) {
         final (:row, :entry) = shown[index];
         final tile = manualCatalogId(entry.id);
         return _ApplicationLine(
@@ -273,7 +263,7 @@ class _ApplicationLine extends StatelessWidget {
                 favorite: favorite,
               ),
               SizedBox(height: settings.lineGap),
-              DottedLine(
+              DottedLine.cut(
                 text: applicationSource(entry, strings),
                 end: playTime == null ? null : strings.playSpan(playTime!),
               ),
@@ -375,7 +365,7 @@ class ApplicationTitle extends StatelessWidget {
         if (favorite) ...[
           gap,
           Icon(
-            Icons.star_rounded,
+            FilledIcons.favorite,
             size: style.settings.favoriteIconSize,
             color: style.colors.accent,
           ),
@@ -440,11 +430,7 @@ class AddApplicationList extends ConsumerWidget {
       header: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ConsoleCategoryHeading(
-            icon: LucideIcons.appWindow,
-            title: strings.text('Applications'),
-            subtitle: settingsCategorySubtitle('Applications'),
-          ),
+          const SettingsCategoryHeading(SettingsCategoryId.applications),
           SettingsBreadcrumb(
             parent: strings.text('Applications'),
             title: strings.text('Add an application'),
@@ -468,7 +454,7 @@ class AddApplicationList extends ConsumerWidget {
           'The applications installed on this machine appear here.',
         ),
       ),
-      line: (index) =>
+      line: (index, {required focused}) =>
           _InstalledLine(application: applications[index], row: index),
       footerRow: fileRow,
       footer: Touchable(
@@ -509,7 +495,7 @@ class _InstalledLine extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               ApplicationTitle(title: application.title),
-              DottedLine(
+              DottedLine.cut(
                 text: [
                   strings.text(switch (application.kind) {
                     CatalogSourceKind.desktop => 'Desktop',
@@ -593,11 +579,7 @@ class GameFoldersList extends ConsumerWidget {
       header: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ConsoleCategoryHeading(
-            icon: LucideIcons.gamepad2,
-            title: strings.text('Library'),
-            subtitle: settingsCategorySubtitle('Library'),
-          ),
+          const SettingsCategoryHeading(SettingsCategoryId.library),
           SettingsBreadcrumb(
             parent: strings.text('Library'),
             title: strings.text('Game folders'),
@@ -626,7 +608,7 @@ class GameFoldersList extends ConsumerWidget {
           'screen.',
         ),
       ),
-      line: (index) => GameFolderLine(
+      line: (index, {required focused}) => GameFolderLine(
         folder: folders[index],
         games: summary.folderGames[folders[index]],
       ),
@@ -672,7 +654,7 @@ class GameFolderLine extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: style.text.folderPath,
               ),
-              DottedLine(
+              DottedLine.cut(
                 text: strings.text(FolderStorage.of(folder).label),
                 end: games == null ? null : strings.gameCount(games!),
               ),
@@ -689,155 +671,6 @@ class GameFolderLine extends StatelessWidget {
   }
 }
 
-/// A heading that stays put over [count] rows scrolling with the cursor.
-class SettingsListPage extends ConsumerStatefulWidget {
-  const SettingsListPage({
-    super.key,
-    required this.fixedNav,
-    required this.storageKey,
-    required this.heading,
-    required this.count,
-    required this.row,
-    this.empty,
-  });
-
-  final SettingsNavState? fixedNav;
-
-  /// Keeps the scroll position across a visit to a sub-page.
-  final String storageKey;
-  final Widget heading;
-  final int count;
-  final Widget Function(
-    int index, {
-    required bool selected,
-    required bool showRule,
-  })
-  row;
-
-  /// Shown under the rows while there is nothing to list.
-  final Widget? empty;
-
-  @override
-  ConsumerState<SettingsListPage> createState() => _SettingsListPageState();
-}
-
-class _SettingsListPageState extends ConsumerState<SettingsListPage> {
-  final ScrollController _scroll = ScrollController();
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _follow(false));
-    if (widget.fixedNav == null) {
-      ref.listenManual(
-        settingsNavProvider.select((n) => n.rowIndex),
-        (_, _) =>
-            WidgetsBinding.instance.addPostFrameCallback((_) => _follow(true)),
-      );
-    }
-  }
-
-  /// Brings the focused row into view, with half a row of what comes next.
-  void _follow(bool animate) {
-    if (!mounted || !_scroll.hasClients) return;
-    final SettingsNavState nav =
-        widget.fixedNav ?? ref.read(settingsNavProvider);
-    final row = nav.rowIndex;
-    if (row == null) return;
-    final metrics = context.style.settings;
-    final extent = metrics.libraryRowExtent;
-    final position = _scroll.position;
-    final top = metrics.listPadding.top + row * extent;
-    var offset = position.pixels;
-    final lowest = top + extent * 1.5 - position.viewportDimension;
-    final highest = top - extent / 2;
-    if (offset > highest) offset = highest;
-    if (offset < lowest) offset = lowest;
-    offset = offset.clamp(0.0, position.maxScrollExtent);
-    if (offset == position.pixels) return;
-    // Without animation: opened there, not scrolled there.
-    final motion = animate
-        ? context.motion
-        : const LauncherMotion(enabled: false);
-    _scroll.scrollTo(offset, motion: motion);
-  }
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final metrics = context.style.settings;
-    final empty = widget.empty;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(padding: metrics.listHeadingPadding, child: widget.heading),
-        Expanded(
-          child: LauncherScrollbar(
-            controller: _scroll,
-            child: CustomScrollView(
-              key: PageStorageKey(widget.storageKey),
-              controller: _scroll,
-              slivers: [
-                SliverPadding(
-                  padding: metrics.listPadding,
-                  sliver: SliverFixedExtentList.builder(
-                    itemExtent: metrics.libraryRowExtent,
-                    itemCount: widget.count,
-                    itemBuilder: (context, index) => _RowHost(
-                      fixedNav: widget.fixedNav,
-                      index: index,
-                      showRule: index < widget.count - 1,
-                      row: widget.row,
-                    ),
-                  ),
-                ),
-                if (empty != null) SliverToBoxAdapter(child: empty),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Subscribes only to whether this row holds the cursor.
-class _RowHost extends ConsumerWidget {
-  const _RowHost({
-    required this.fixedNav,
-    required this.index,
-    required this.showRule,
-    required this.row,
-  });
-
-  final SettingsNavState? fixedNav;
-  final int index;
-  final bool showRule;
-  final Widget Function(
-    int index, {
-    required bool selected,
-    required bool showRule,
-  })
-  row;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final fixed = fixedNav;
-    final selected = fixed != null
-        ? fixed.rowIndex == index
-        : ref.watch(settingsNavProvider.select((n) => n.rowIndex == index));
-    return Touchable(
-      target: TouchItem(TouchArea.settingsRow, index),
-      child: row(index, selected: selected, showRule: showRule),
-    );
-  }
-}
-
 /// Rounded console card row for Applications, Library folders and Connections.
 class ConsoleListCardRow extends StatelessWidget {
   const ConsoleListCardRow({
@@ -845,7 +678,6 @@ class ConsoleListCardRow extends StatelessWidget {
     required this.leading,
     required this.title,
     this.subtitle,
-    this.subtitleMono,
     this.badgeText,
     this.trailing,
     this.selected = false,
@@ -856,7 +688,6 @@ class ConsoleListCardRow extends StatelessWidget {
   final Widget leading;
   final String title;
   final String? subtitle;
-  final String? subtitleMono;
   final String? badgeText;
   final Widget? trailing;
   final bool selected;
@@ -876,7 +707,7 @@ class ConsoleListCardRow extends StatelessWidget {
         child: Row(
           children: [
             leading,
-            SizedBox(width: surfaces.consoleInlineGap * 1.5),
+            SizedBox(width: surfaces.consoleLeadingGap),
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -911,13 +742,6 @@ class ConsoleListCardRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: style.text.consoleRowDescription,
-                    ),
-                  if (subtitleMono != null && subtitleMono!.isNotEmpty)
-                    Text(
-                      subtitleMono!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: style.text.consoleSubtitleMono,
                     ),
                 ],
               ),

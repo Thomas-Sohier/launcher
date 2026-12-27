@@ -37,7 +37,7 @@ class LastLaunchLine extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(LucideIcons.history, color: style.colors.textSubtle, size: size),
-        SizedBox(width: size * .45),
+        SizedBox(width: style.home.lastLaunchIconGap),
         Flexible(
           child: Text(
             strings.lastLaunch([name, ?when, ?played].join(' · ')),

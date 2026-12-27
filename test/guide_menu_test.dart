@@ -18,6 +18,7 @@ import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart'
 import 'package:switch_launcher/src/features/power/application/power_port.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
@@ -340,7 +341,7 @@ void main() {
       await setUpGuide();
       c.read(overlayProvider.notifier).show(OverlayChoice.gameProfile);
       await press(NavKey.quickMenu);
-      expect(c.read(quickMenuProvider)?.inProfile, isTrue);
+      expect(c.read(quickMenuProvider), QuickRow.performance);
       expect(row(), OverlayChoice.gameProfile);
       await press(NavKey.b);
       expect(modal(), isNull);

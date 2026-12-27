@@ -3,12 +3,12 @@
 // profil du jeu au premier plan, ou dans le global depuis l'accueil.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/features/enhancements/application/enhancement_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_applier.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_settings.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
@@ -73,14 +73,6 @@ final quickPinObstacleProvider = FutureProvider.autoDispose
           .obstacle(option, appId, values);
     });
 
-/// Ce qu'il faut pour écrire dans le profil visé.
-typedef _ProfileTarget = ({
-  String? appId,
-  PerfProfilesNotifier profiles,
-  Future<PerfProfiles> loaded,
-  PerfProfileApplier applier,
-});
-
 class PerfMenuNotifier extends Notifier<PerfMenuState> {
   /// Limites d'images proposées ; 0 = pas de limite.
   static const fpsPresets = [0, 30, 40, 45, 48, 60, 72, 90, 120, 144];
@@ -99,32 +91,6 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
     0,
     ...{...screenRates}.toList()..sort(),
   ];
-
-  /// Computes the target display refresh rate to pair with [fpsLimit] given
-  /// the panel's supported [screenRates] and [currentRefresh]. Returns null
-  /// when no refresh rate change is needed or [screenRates] is empty.
-  static int? targetRefreshRateForFps(
-    int fpsLimit,
-    List<int> screenRates,
-    int? currentRefresh,
-  ) {
-    if (screenRates.isEmpty) return null;
-    final sorted = [...screenRates]..sort();
-    final maxHz = sorted.last;
-    if (fpsLimit == 0) {
-      if (currentRefresh == null || currentRefresh < maxHz) return maxHz;
-      return null;
-    }
-    for (final hz in sorted) {
-      if (hz >= fpsLimit && hz % fpsLimit == 0) {
-        return hz;
-      }
-    }
-    if (currentRefresh == null || fpsLimit > currentRefresh) {
-      return maxHz;
-    }
-    return null;
-  }
 
   @override
   PerfMenuState build() => PerfMenuState.unavailable;
@@ -256,54 +222,22 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
     if (id != null) await ref.read(perfProfileApplierProvider).begin(id);
   }
 
-  /// Enregistre [value] pour [field] dans le profil du jeu, sinon le global.
-  /// À appeler dans [serialize].
-  Future<void> record(PerfField field, Object? value) =>
-      _record(_target(), field, value);
+  /// Enregistre [value], que la machine a déjà pris, pour [field] dans le
+  /// profil du jeu, sinon le global. À appeler dans [serialize].
+  Future<void> record(PerfField field, Object? value) async {
+    final target = _target();
+    await target.record({field: value});
+    _ownsProfile(target);
+  }
 
-  /// De quoi enregistrer dans le profil visé, lu avant tout `await` :
-  /// l'enregistrement aboutit même si le notifier a disparu entre-temps.
-  _ProfileTarget _target() => (
-    appId: state.targetAppId,
-    profiles: ref.read(perfProfilesProvider.notifier),
-    loaded: ref.read(perfProfilesProvider.future),
-    applier: ref.read(perfProfileApplierProvider),
-  );
+  /// Le profil visé, pris avant tout `await`.
+  PerfTarget _target() =>
+      ref.read(perfSettingsProvider).target(state.targetAppId);
 
-  Future<void> _record(_ProfileTarget target, PerfField field, Object? value) =>
-      _recordFields(target, [(field, value)]);
-
-  Future<void> _recordFields(
-    _ProfileTarget target,
-    List<(PerfField, Object?)> updates,
-  ) async {
-    if (updates.isEmpty) return;
-    final (appId: id, profiles: notifier, :loaded, :applier) = target;
-    final profiles = await loaded;
-    for (final (field, value) in updates) {
-      Log.perf.info(
-        'profile ${id != null ? 'of "$id"' : 'global'}: '
-        '${field.name} = $value',
-      );
-    }
-    if (id != null) {
-      var next = (profiles.apps[id] ?? GamePerfProfile.empty).withEnabled(
-        enabled: true,
-      );
-      for (final (field, value) in updates) {
-        next = next.withField(field, value);
-      }
-      await notifier.setApp(id, next);
-      if (ref.mounted) state = state.copyWith(hasOverride: true);
-    } else {
-      var next = profiles.global;
-      for (final (field, value) in updates) {
-        next = next.withField(field, value);
-      }
-      await notifier.setGlobal(next);
-    }
-    for (final (field, _) in updates) {
-      applier.markTouched(field);
+  /// Le jeu a désormais un profil propre, quand [target] est le sien.
+  void _ownsProfile(PerfTarget target) {
+    if (target.gameId != null && ref.mounted) {
+      state = state.copyWith(hasOverride: true);
     }
   }
 
@@ -389,40 +323,49 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
         _set(QuickRow.sharpness, level.clamp(0, DisplayPerfPort.maxSharpness)),
   );
 
-  /// Écrit [value], puis l'enregistre une fois acceptée. Un refus relit l'état
-  /// réel et remonte.
+  /// Écrit et enregistre [value] ; une limite d'images emmène sa fréquence
+  /// d'écran. Un refus n'enregistre rien, relit l'état réel et remonte.
   Future<void> _set(QuickRow row, Object value) async {
     final display = _display;
     final hud = _overlay;
     final target = _target();
     final shown = state.display;
+    final field = switch (row) {
+      QuickRow.overlay => PerfField.perfOverlayLevel,
+      QuickRow.scalingFilter => PerfField.scalingFilter,
+      QuickRow.halfRateShading => PerfField.vrs,
+      QuickRow.refreshRate => PerfField.refreshRate,
+      QuickRow.sharpness => PerfField.sharpness,
+      QuickRow.fpsLimit => PerfField.fpsLimit,
+      _ => null,
+    };
+    if (field == null) return;
+    final values = pacedValues(field, value, screenRates: shown.screenRates);
+    final paired = row == QuickRow.fpsLimit
+        ? values[PerfField.refreshRate] as int?
+        : null;
     await prepare();
-    int? pairedRate;
     try {
-      switch (value) {
-        case final PerfOverlayLevel level:
-          await hud.set(level);
-        case final ScalingFilter filter:
-          await display.setScalingFilter(filter);
-        case final VrsMode mode:
-          await display.setVrs(mode);
-        case final int hz when row == QuickRow.refreshRate:
-          await display.setRefreshRate(hz);
-        case final int level when row == QuickRow.sharpness:
-          await display.setSharpness(level);
-        case final int fps when row == QuickRow.fpsLimit:
-          final hz = targetRefreshRateForFps(
-            fps,
-            shown.screenRates,
-            shown.refreshRate,
-          );
-          await display.setFpsLimit(fps);
-          if (hz != null && hz != shown.refreshRate) {
-            await display.setRefreshRate(pairedRate = hz);
-          }
-        default:
-          return;
-      }
+      await target.write(values, () async {
+        switch (value) {
+          case final PerfOverlayLevel level:
+            await hud.set(level);
+          case final ScalingFilter filter:
+            await display.setScalingFilter(filter);
+          case final VrsMode mode:
+            await display.setVrs(mode);
+          case final int hz when row == QuickRow.refreshRate:
+            await display.setRefreshRate(hz);
+          case final int level when row == QuickRow.sharpness:
+            await display.setSharpness(level);
+          case final int fps:
+            await display.setFpsLimit(fps);
+            if (paired != null && paired != shown.refreshRate) {
+              await display.setRefreshRate(paired);
+            }
+        }
+        return const [];
+      });
     } on Object {
       if (ref.mounted) await _readLive();
       rethrow;
@@ -433,27 +376,14 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
         display: _with(
           state.display,
           fpsLimit: row == QuickRow.fpsLimit ? value as int : null,
-          refreshRate: row == QuickRow.refreshRate ? value as int : pairedRate,
+          refreshRate: row == QuickRow.refreshRate ? value as int : paired,
           sharpness: row == QuickRow.sharpness ? value as int : null,
           scalingFilter: value is ScalingFilter ? value : null,
           vrs: value is VrsMode ? value : null,
         ),
       );
     }
-    await _recordFields(target, [
-      (
-        switch (row) {
-          QuickRow.overlay => PerfField.perfOverlayLevel,
-          QuickRow.scalingFilter => PerfField.scalingFilter,
-          QuickRow.halfRateShading => PerfField.vrs,
-          QuickRow.refreshRate => PerfField.refreshRate,
-          QuickRow.sharpness => PerfField.sharpness,
-          _ => PerfField.fpsLimit,
-        },
-        value,
-      ),
-      if (pairedRate != null) (PerfField.refreshRate, pairedRate),
-    ]);
+    _ownsProfile(target);
   }
 
   /// Un cran sur une option d'amélioration ajoutée au menu : dans le profil du
@@ -470,14 +400,9 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
     EnhancementOption option,
     String Function(EnhancementValues values) choose,
   ) => serialize(() async {
-    // Tout est lu avant les `await` : le réglage s'enregistre même si le
-    // notifier a disparu entre-temps.
-    final id = state.targetAppId;
-    final notifier = ref.read(perfProfilesProvider.notifier);
-    final session = ref.read(enhancementSessionProvider);
-    final profiles = await ref.read(perfProfilesProvider.future);
-    final previousGlobal = profiles.global;
-    final previousApp = id == null ? null : profiles.apps[id];
+    final target = _target();
+    final id = target.gameId;
+    final profiles = await target.profiles;
     // Pas quickEnhancementsProvider, qui dépend de ce notifier.
     var values = EnhancementValues(profiles.activeGlobal.enhancements);
     if (id != null) {
@@ -485,36 +410,8 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
     }
     final next = choose(values);
     if (next == values[option]) return;
-    Log.perf.info(
-      'enhancement ${id != null ? 'of "$id"' : 'global'}: '
-      '${option.key} = $next',
-    );
-    if (id != null) {
-      await notifier.setGameEnhancement(id, option.key, next);
-      if (ref.mounted) state = state.copyWith(hasOverride: true);
-    } else {
-      await notifier.setGlobalEnhancement(option.key, next);
-    }
-    if (!ref.mounted) return;
-    try {
-      await session.refresh();
-    } on EnhancementException {
-      if (id != null) {
-        if (previousApp != null) {
-          await notifier.setApp(id, previousApp);
-        } else {
-          await notifier.resetApp(id);
-        }
-        if (ref.mounted) {
-          state = state.copyWith(
-            hasOverride: previousApp != null && previousApp.enabled,
-          );
-        }
-      } else {
-        await notifier.setGlobal(previousGlobal);
-      }
-      rethrow;
-    }
+    await target.setEnhancement(option, next);
+    _ownsProfile(target);
   });
 
   /// Preset suivant (ou précédent) sans retour à la ligne.

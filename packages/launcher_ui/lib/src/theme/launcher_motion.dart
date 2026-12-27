@@ -49,9 +49,6 @@ class LauncherMotion {
   /// Draws the eye: overshoots slightly before settling.
   Curve get emphasised => Curves.easeOutBack;
 
-  /// For what leaves.
-  Curve get leaving => Curves.easeInCubic;
-
   /// Starting opacity for a subtle in-place content swap (`ContentSwitcher`).
   double get switchFromSubtle => .2;
 

@@ -3,6 +3,8 @@
 // Nothing above this layer knows about sysfs paths or CPU directories.
 // Platform selection happens once in `providers/epp_providers.dart`.
 
+import 'package:flutter/foundation.dart';
+
 /// Failure when reading or writing the CPU EPP preference.
 class EppException implements Exception {
   const EppException(this.message);
@@ -52,4 +54,32 @@ class UnsupportedEpp implements EppPort {
 
   @override
   Future<void> dispose() async {}
+}
+
+/// The preference as last read.
+@immutable
+class EppState {
+  const EppState({
+    this.available = false,
+    this.current,
+    this.options = const [],
+  });
+
+  static const unavailable = EppState();
+
+  final bool available;
+  final String? current;
+  final List<String> options;
+
+  bool get isSupported => available && options.length >= 2;
+
+  @override
+  bool operator ==(Object other) =>
+      other is EppState &&
+      other.available == available &&
+      other.current == current &&
+      listEquals(other.options, options);
+
+  @override
+  int get hashCode => Object.hash(available, current, Object.hashAll(options));
 }

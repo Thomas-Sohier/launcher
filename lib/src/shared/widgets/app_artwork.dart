@@ -15,7 +15,6 @@ class AppArtwork extends StatelessWidget {
     this.height,
     this.borderRadius,
     this.overlay,
-    this.fit = BoxFit.cover,
   }) : filePath = null;
 
   /// A configured file path (absolute, or relative to the config folder).
@@ -24,12 +23,11 @@ class AppArtwork extends StatelessWidget {
     required String path,
     required this.fallback,
     this.width,
-    this.height,
-    this.borderRadius,
-    this.overlay,
-    this.fit = BoxFit.cover,
   }) : artwork = null,
-       filePath = path;
+       filePath = path,
+       height = null,
+       borderRadius = null,
+       overlay = null;
 
   final Uri? artwork;
   final String? filePath;
@@ -42,7 +40,6 @@ class AppArtwork extends StatelessWidget {
 
   /// Drawn over the picture, never over [fallback].
   final Widget? overlay;
-  final BoxFit fit;
 
   /// File path of a catalogue [artwork] URI; null without one.
   static String? resolve(String assetsRoot, Uri? artwork) {
@@ -69,7 +66,6 @@ class AppArtwork extends StatelessWidget {
       width: width,
       height: height,
       borderRadius: borderRadius,
-      fit: fit,
     ),
   );
 }

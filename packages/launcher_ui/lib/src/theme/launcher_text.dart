@@ -40,25 +40,6 @@ class LauncherText {
 
   // --- Screen and dialog titles --------------------------------------------
 
-  /// Page title of Settings and Controllers.
-  late final TextStyle screenTitle = role(
-    textTheme.displaySmall,
-    colors.onSurface,
-    weight: FontWeight.w600,
-  );
-
-  /// Heading of a settings category.
-  late final TextStyle categoryTitle = role(
-    textTheme.headlineSmall,
-    colors.onSurface,
-    weight: FontWeight.w600,
-  );
-
-  /// [categoryTitle] of the parent in a breadcrumb.
-  late final TextStyle categoryTitleMuted = categoryTitle.copyWith(
-    color: colors.muted,
-  );
-
   /// Title of a modal panel or dialog.
   late final TextStyle dialogTitle = role(
     textTheme.headlineSmall,
@@ -86,34 +67,11 @@ class LauncherText {
     weight: FontWeight.w600,
   );
 
-  /// Value being edited with the arrows.
-  late final TextStyle valueEdit = role(
-    textTheme.titleLarge,
-    colors.accent,
-    weight: FontWeight.w700,
-  ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
-
   /// Compact value beside a level (volume / brightness indicator).
   late final TextStyle menuItemValue = role(
     textTheme.titleMedium,
     colors.onSurface,
   );
-
-  /// Label of a compact 1-line quick menu row or filled level bar.
-  late final TextStyle quickRowLabel = role(
-    textTheme.titleLarge,
-    colors.onSurface,
-    weight: FontWeight.w700,
-    scale: .84,
-  );
-
-  /// Value inside a full-height quick menu level bar.
-  late final TextStyle quickBarValue = role(
-    textTheme.titleLarge,
-    colors.onSurface,
-    weight: FontWeight.w700,
-    scale: .84,
-  ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 
   // --- Running text --------------------------------------------------------
 
@@ -137,15 +95,6 @@ class LauncherText {
     colors.accent,
     weight: FontWeight.w600,
   ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
-  late final TextStyle valueReadOnly = value.copyWith(color: colors.muted);
-
-  /// Section label of a Settings list (upper-case).
-  late final TextStyle sectionLabel = role(
-    textTheme.bodyLarge,
-    colors.muted,
-    weight: FontWeight.w700,
-    letterSpacing: 1.2 * unit,
-  );
 
   /// Group label of the Settings sidebar (`11 px`).
   late final TextStyle sidebarSectionLabel = _console(
@@ -177,22 +126,6 @@ class LauncherText {
     textTheme.bodyMedium,
     colors.onSurface,
     weight: FontWeight.w700,
-  );
-
-  /// Charge percentage of a controller battery badge.
-  late final TextStyle badge = role(
-    textTheme.bodyMedium,
-    colors.onSurface,
-    weight: FontWeight.w700,
-    scale: .85,
-  );
-
-  /// One-line status under the input test ("Guide button detected").
-  late final TextStyle status = role(
-    textTheme.bodyMedium,
-    colors.muted,
-    weight: FontWeight.w400,
-    scale: .9,
   );
 
   // --- Virtual keyboard ----------------------------------------------------

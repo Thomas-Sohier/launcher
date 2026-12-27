@@ -11,14 +11,12 @@ import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.da
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
 import 'package:switch_launcher/src/features/controllers/application/legion_go_battery_parser.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
-import 'package:switch_launcher/src/features/controllers/presentation/controllers_container.dart';
+import 'package:switch_launcher/src/features/controllers/models/controllers_touch.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_preview.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
-import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
-import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 class _FakeBluetoothPort implements BluetoothPort {
@@ -257,19 +255,20 @@ void main() {
   testWidgets('shows Turn on Bluetooth when BluetoothPoweredOff', (
     tester,
   ) async {
-    var poweredOn = 0;
+    final touched = <TouchTarget>[];
     await tester.pumpWidget(
       MaterialApp(
         home: LauncherScope(
           theme: LauncherTheme(accent: Colors.cyan),
           strings: const AppStrings('en'),
           assetsRoot: '',
-          child: ControllersPage(
-            fixedStatus: const SettingsBarStatus(),
-            devices: const [],
-            bluetoothState: const BluetoothPoweredOff(),
-            onSelect: (_) {},
-            onPowerOnBluetooth: () => poweredOn++,
+          child: TouchInput(
+            onTouch: touched.add,
+            child: const ControllersPage(
+              fixedStatus: SettingsBarStatus(),
+              devices: [],
+              bluetoothState: BluetoothPoweredOff(),
+            ),
           ),
         ),
       ),
@@ -277,68 +276,9 @@ void main() {
 
     expect(find.text('Turn on Bluetooth'), findsWidgets);
     await tester.tap(find.byKey(const Key('bluetooth-action-card')));
-    expect(poweredOn, 1);
-  });
-
-  testWidgets('ControllersContainer invokes Bluetooth scan and pair actions', (
-    tester,
-  ) async {
-    final input = ManualInputService();
-    await input.start([]);
-    final bt = _FakeBluetoothPort()
-      ..current = const BluetoothReady(
-        devices: [
-          BluetoothDevice(
-            address: 'AA:BB:CC:DD:EE:FF',
-            name: '8BitDo Pro 2',
-            isGamepad: true,
-            batteryPercent: 72,
-          ),
-        ],
-        scanning: false,
-      );
-    final container = ProviderContainer(
-      overrides: [
-        inputServiceProvider.overrideWithValue(input),
-        bluetoothPortProvider.overrideWithValue(bt),
-        assetsRootProvider.overrideWithValue(''),
-      ],
-    );
-    addTearDown(() async {
-      container.dispose();
-      await input.dispose();
-    });
-
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          home: LauncherScope(
-            theme: LauncherTheme(accent: Colors.cyan),
-            strings: const AppStrings('en'),
-            assetsRoot: '',
-            child: const ControllersContainer(),
-          ),
-        ),
-      ),
-    );
-    await tester.pump();
-    await tester.ensureVisible(find.byKey(const Key('bluetooth-action-card')));
-    await tester.tap(find.byKey(const Key('bluetooth-action-card')));
-    await tester.pump();
-    expect(bt.calls, contains('startDiscovery'));
-
-    await tester.ensureVisible(find.text('8BitDo Pro 2'));
-    await tester.tap(find.text('8BitDo Pro 2'));
-    await tester.pump();
-    expect(bt.calls, contains('pairAndConnect:AA:BB:CC:DD:EE:FF'));
-    expect(find.text('72 %'), findsOneWidget);
-    expect(
-      container.read(toastProvider)?.message,
-      'Device paired and connected',
-    );
-    // Past the life of the toast.
-    await tester.pump(const Duration(seconds: 5));
+    expect(touched, [
+      const TouchItem(TouchArea.controllers, ControllersTouch(0, NavKey.a)),
+    ]);
   });
 
   test(

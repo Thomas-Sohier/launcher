@@ -51,9 +51,6 @@ class LinuxMountWatcher implements MountWatcherPort {
   final DirectoryWatcher _watchDirectory;
   final Duration debounce;
 
-  /// The directories this watcher monitors.
-  List<String> get watchPaths => _watchPaths;
-
   @override
   Stream<void> watchChanges() {
     late final StreamController<void> controller;

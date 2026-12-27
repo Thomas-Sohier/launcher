@@ -4,6 +4,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
+import 'package:switch_launcher/src/features/enhancements/models/graphics_status.dart';
 import 'package:switch_launcher/src/features/enhancements/models/mako.dart';
 import 'package:switch_launcher/src/features/enhancements/models/optiscaler.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
@@ -95,27 +97,20 @@ class _GraphicsHeader extends ConsumerWidget {
 
   static _Pipeline _of(GameConfigValues values, AppStrings strings) {
     final chosen = values.enhancements;
-    String text(String id, {required bool ratio}) => formatGameConfigOption(
-      ratio ? optiscalerQuality : optiscalerUpscaler,
-      id,
-      strings,
-    );
+    bool active(Enhancement engine) =>
+        graphicsEngineActive(engine, chosen, values.missing);
     final upscaler = chosen[optiscalerUpscaler];
     final ratio = chosen[optiscalerQuality];
-    final optiscalerOn =
-        !values.missing.containsKey(optiscaler.id) &&
-        (upscaler != optiscalerUpscaler.initial ||
-            ratio != optiscalerQuality.initial);
-    final makoOn =
-        !values.missing.containsKey(mako.id) && chosen.isOn(makoLoad);
+    final optiscalerOn = active(optiscaler);
+    final makoOn = active(mako);
     return (
       optiscaler: optiscalerOn
-          ? 'OptiScaler · ${[text(upscaler, ratio: false), if (ratio != optiscalerQuality.initial) text(ratio, ratio: true)].join(' ')}'
+          ? 'OptiScaler · ${[formatGameConfigOption(optiscalerUpscaler, upscaler, strings), if (ratio != optiscalerQuality.initial) formatGameConfigOption(optiscalerQuality, ratio, strings)].join(' ')}'
           : 'OptiScaler · ${strings.text('Auto')}',
       optiscalerOn: optiscalerOn,
       mako: makoOn
           ? 'MAKO · ${formatGameConfigOption(makoOutput, chosen[makoOutput], strings)}'
-          : 'MAKO · Off',
+          : 'MAKO · ${strings.switchState(on: false)}',
       makoOn: makoOn,
       warnings: ValueList(values.warnings),
     );
@@ -259,39 +254,42 @@ class _Summary extends ConsumerWidget {
           key: keyOf(resetAll.id),
           active: focusedId == resetAll.id,
           outline: false,
-          child: ConsoleCard(
-            danger: true,
-            focused: focusedId == resetAll.id,
-            dimmed: !reset.enabled,
-            onTap: () => touchGameConfig(context, TouchRow(resetAll.id)),
-            child: Row(
-              children: [
-                Icon(
-                  LucideIcons.rotateCcw,
-                  size: context.style.surfaces.consoleIconSize,
-                  color: context.style.colors.danger,
-                ),
-                SizedBox(width: context.style.surfaces.consoleIconGap),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        strings.text(resetAll.label),
-                        style: context.style.text.consoleRowLabel.copyWith(
-                          color: context.style.colors.dangerText,
-                        ),
-                      ),
-                      Text(
-                        reset.disabledReason ?? strings.clearsOverridesOf(game),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.style.text.consoleRowDescription,
-                      ),
-                    ],
+          child: Touchable(
+            target: gameConfigTarget(TouchRow(resetAll.id)),
+            child: ConsoleCard(
+              danger: true,
+              focused: focusedId == resetAll.id,
+              dimmed: !reset.enabled,
+              child: Row(
+                children: [
+                  Icon(
+                    LucideIcons.rotateCcw,
+                    size: context.style.surfaces.consoleIconSize,
+                    color: context.style.colors.danger,
                   ),
-                ),
-              ],
+                  SizedBox(width: context.style.surfaces.consoleIconGap),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          strings.text(resetAll.label),
+                          style: context.style.text.consoleRowLabel.copyWith(
+                            color: context.style.colors.dangerText,
+                          ),
+                        ),
+                        Text(
+                          reset.disabledReason ??
+                              strings.clearsOverridesOf(game),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.style.text.consoleRowDescription,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -340,9 +338,8 @@ class _OverrideRow extends StatelessWidget {
           SizedBox(width: style.tableGap),
           Text(entry.valueText, style: style.tableValue),
           SizedBox(width: style.tableButtonGap),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => touchGameConfig(context, TouchReset(item.id)),
+          Touchable(
+            target: gameConfigTarget(TouchReset(item.id)),
             child: Container(
               padding: style.tableButtonPadding,
               decoration: style.button(),

@@ -136,66 +136,6 @@ class LauncherSurfaces {
 
   // --- Rows -----------------------------------------------------------------
 
-  /// Track behind a full-height 1-line quick menu level slider.
-  BoxDecoration quickSliderTrack({required bool focused}) => BoxDecoration(
-    color: colors.background,
-    borderRadius: _radii.borderSmall,
-    border: Border.all(
-      color: focused ? colors.divider : colors.tileBorder,
-      width: rule,
-    ),
-  );
-
-  /// Filled part of a full-height 1-line quick menu level slider.
-  BoxDecoration quickSliderFill({required bool blocked}) =>
-      BoxDecoration(color: blocked ? colors.divider : colors.accent);
-
-  /// Hard-stop shader painting text/icons dark over the filled region of a
-  /// [FilledLevelBar] and light over the unfilled track.
-  Shader quickSliderTextShader(
-    Rect bounds, {
-    required double fraction,
-    required bool blocked,
-  }) {
-    final fgFilled = blocked ? colors.onSurfaceDisabled : colors.onAccent;
-    final fgEmpty = blocked ? colors.onSurfaceDisabled : colors.onSurface;
-    return LinearGradient(
-      colors: [fgFilled, fgFilled, fgEmpty, fgEmpty],
-      stops: [0.0, fraction, fraction, 1.0],
-    ).createShader(bounds);
-  }
-
-  /// Compact toggle pill inside a quick menu row.
-  BoxDecoration quickTogglePill({
-    required bool on,
-    required double height,
-    bool disabled = false,
-  }) => BoxDecoration(
-    color: on
-        ? (disabled ? colors.divider : colors.accent)
-        : Colors.transparent,
-    borderRadius: _radii.pill(height),
-    border: Border.all(
-      color: disabled
-          ? colors.divider
-          : on
-          ? colors.accent
-          : colors.controlOffBorder,
-      width: rule,
-    ),
-  );
-
-  /// Knob of the compact quick menu toggle pill.
-  BoxDecoration quickToggleKnob({required bool on, bool disabled = false}) =>
-      BoxDecoration(
-        color: disabled
-            ? colors.muted
-            : on
-            ? colors.onAccent
-            : colors.controlOffKnob,
-        shape: BoxShape.circle,
-      );
-
   /// Active graphics pipeline bar at the top of the Graphics tab.
   BoxDecoration get quickPipelineBar => BoxDecoration(
     color: colors.background,
@@ -265,16 +205,6 @@ class LauncherSurfaces {
     border: active ? Border.all(color: colors.accentBorder, width: rule) : null,
   );
 
-  /// Trough of a segmented control.
-  BoxDecoration get segmentTrack =>
-      BoxDecoration(color: colors.background, borderRadius: _radii.borderPanel);
-
-  /// One segment: filled with the accent when it is the current value.
-  BoxDecoration segment({required bool selected}) => BoxDecoration(
-    color: selected ? colors.accent : Colors.transparent,
-    borderRadius: _radii.borderPanel,
-  );
-
   /// Small accent chip ("Modified").
   BoxDecoration get accentChip => BoxDecoration(
     color: colors.accentSoft,
@@ -296,20 +226,11 @@ class LauncherSurfaces {
     border: Border.all(color: colors.dividerSoft, width: rule),
   );
 
-  /// Row of a Settings list or sidebar: lit when it holds the focus, or tinted
-  /// with the accent when it is the active sidebar item.
-  BoxDecoration listRow({required bool focused, bool active = false}) =>
-      BoxDecoration(
-        color: active
-            ? colors.accentSoft
-            : focused
-            ? colors.focusedFill
-            : Colors.transparent,
-        borderRadius: _radii.borderRow,
-        border: active
-            ? Border.all(color: colors.accentBorder, width: rule)
-            : null,
-      );
+  /// Row of a list: lit when it holds the focus.
+  BoxDecoration listRow({required bool focused}) => BoxDecoration(
+    color: focused ? colors.focusedFill : Colors.transparent,
+    borderRadius: _radii.borderRow,
+  );
 
   /// Hairline under a Settings row.
   BoxDecoration get rowRule => BoxDecoration(
@@ -328,22 +249,6 @@ class LauncherSurfaces {
   BoxDecoration get footerBar => BoxDecoration(
     color: colors.chrome,
     border: Border(top: BorderSide(color: colors.divider)),
-  );
-
-  // --- Cards ----------------------------------------------------------------
-
-  /// The card that asks for a gesture ("press a button or combo"): accent
-  /// outline with a soft glow.
-  BoxDecoration get learningCard => BoxDecoration(
-    color: colors.tile,
-    borderRadius: BorderRadius.circular(4 * unit),
-    border: Border.all(color: colors.accent, width: 3 * unit),
-    boxShadow: [
-      BoxShadow(
-        color: colors.accent.withValues(alpha: .18),
-        blurRadius: 22 * unit,
-      ),
-    ],
   );
 
   // --- Virtual keyboard -----------------------------------------------------
@@ -414,10 +319,23 @@ class LauncherSurfaces {
 
   /// Between the label line of a card and its control, and between two rows.
   double get consoleRowGap => 8 * _px;
+
+  /// Sides of the arrows drawn in a wide glyph of [height].
+  double consoleGlyphArrowSize(double height) => height * .62;
+  double consoleGlyphUpDownSize(double height) => height * .68;
   double get consoleInlineGap => 8 * _px;
+
+  /// Between the picture of a card and its texts.
+  double get consoleLeadingGap => consoleInlineGap * 1.5;
   double get consoleIconGap => 10 * _px;
   double get consoleSmallGap => 4 * _px;
+
+  /// Between a title and the line it explains.
+  double get consoleHairGap => consoleSmallGap / 2;
   double get consoleSectionGap => 16 * _px;
+
+  /// Above a card that follows a breadcrumb.
+  EdgeInsets get consoleSectionInset => EdgeInsets.only(top: consoleSectionGap);
   double get consoleTileLabelGap => 6 * _px;
   double get consoleSliderTrackHeight => 6 * _px;
   double get consoleSliderThumbSize => 16 * _px;
@@ -466,14 +384,13 @@ class LauncherSurfaces {
   /// stays the one at rest.
   BoxDecoration consoleCard({
     required bool focused,
-    bool hovered = false,
     BorderRadius? borderRadius,
     Color? fill,
     Color? idleBorder,
   }) {
     final radius = borderRadius ?? _radii.borderMd;
     return BoxDecoration(
-      color: fill ?? (hovered ? colors.cardHover : colors.cardIdle),
+      color: fill ?? colors.cardIdle,
       borderRadius: radius,
       border: focused
           ? consoleFocusBorder
@@ -495,12 +412,8 @@ class LauncherSurfaces {
 
   /// Danger console card (`dangerFillSoft` + `dangerBorder`, or pure white
   /// focus ring when focused).
-  BoxDecoration consoleCardDanger({
-    required bool focused,
-    BorderRadius? borderRadius,
-  }) => consoleCard(
+  BoxDecoration consoleCardDanger({required bool focused}) => consoleCard(
     focused: focused,
-    borderRadius: borderRadius,
     fill: colors.dangerFillSoft,
     idleBorder: colors.dangerBorder,
   );
@@ -653,16 +566,6 @@ class LauncherSurfaces {
     shape: BoxShape.circle,
     color: colors.accentSoft,
     border: Border.all(color: colors.accentBorder, width: rule),
-  );
-
-  /// Neutral dark gradient fallback for covers without artwork.
-  BoxDecoration get consoleCoverFallback => BoxDecoration(
-    gradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [colors.coverFallbackTop, colors.coverFallbackBottom],
-    ),
-    border: Border.all(color: colors.borderSubtle, width: rule),
   );
 
   /// Square badge holding an icon on the neutral cover gradient.

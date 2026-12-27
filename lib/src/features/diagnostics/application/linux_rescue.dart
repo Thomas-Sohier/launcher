@@ -53,9 +53,6 @@ class LinuxRescue implements RescuePort {
   final DateTime Function() _clock;
 
   @override
-  bool get isSupported => true;
-
-  @override
   Future<void> resetController() async {
     final reset = _onResetController;
     if (reset == null) {

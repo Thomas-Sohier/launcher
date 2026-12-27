@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/machine_readings.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_writer.dart';
@@ -147,18 +148,15 @@ final quickMachineProvider = Provider.autoDispose(
   ),
 );
 
-/// Whether the values have been read once: before that, nothing is declared
+/// Whether the levels have been read once: before that, nothing is declared
 /// unavailable.
-final quickValuesReadProvider = NotifierProvider<QuickValuesRead, bool>(
-  QuickValuesRead.new,
+final quickValuesReadProvider = Provider<bool>(
+  (ref) => ref.watch(
+    machineReadingsProvider.select(
+      (done) => done.contains(MachineReading.levels),
+    ),
+  ),
 );
-
-class QuickValuesRead extends Notifier<bool> {
-  @override
-  bool build() => false;
-
-  void markRead() => state = true;
-}
 
 final quickSettingsProvider =
     NotifierProvider<QuickSettingsNotifier, QuickSettings>(
@@ -270,15 +268,14 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
 
   /// Switches to the performance profile [id] (a segment hit by a finger).
   /// Throws [QuickSettingsException].
-  Future<void> selectProfile(String id) async {
-    try {
-      state = state.copyWith(profile: id);
-      await _port.setPerformanceProfile(id);
-      await load();
-    } on QuickSettingsException {
-      await load();
-      rethrow;
-    }
+  Future<void> selectProfile(String id) =>
+      _guarded(QuickRow.performance, () => _writeProfile(_port, id));
+
+  Future<void> _writeProfile(QuickSettingsPort port, String id) async {
+    state = state.copyWith(profile: id);
+    await port.setPerformanceProfile(id);
+    // The TDP interface appears or disappears with the profile.
+    await load();
   }
 
   /// Sets [row], the brightness or the volume, to [value] (0..1): Settings
@@ -293,29 +290,19 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
       if (!ref.mounted) return;
     }
     final port = _port;
-    final keeper = ref.read(quickLevelsKeeperProvider);
-    try {
+    await _guarded(row, indicator: false, () {
       if (row == QuickRow.brightness) {
-        keeper.markBrightnessTouched();
-        state = state.copyWith(brightness: level);
-        await port.setBrightness(level);
-        await keeper.rememberBrightness(level);
-      } else {
-        keeper.markVolumeTouched();
-        final unmute = state.volumeMuted && level > 0;
-        state = state.copyWith(
-          volume: level,
-          volumeMuted: unmute ? false : null,
-        );
-        if (unmute) await port.setVolumeMuted(muted: false);
-        await port.setVolume(level);
-        await keeper.rememberVolume(level);
+        return _writeBrightness(port, level, indicator: false);
       }
-    } on QuickSettingsException catch (e) {
-      Log.quickMenu.warning('setLevel ${row.name} failed', e);
-      await load();
-      rethrow;
-    }
+      final unmute = state.volumeMuted && level > 0;
+      return _writeVolume(
+        port,
+        level,
+        unmute: unmute,
+        muted: !unmute && state.volumeMuted,
+        indicator: false,
+      );
+    });
   }
 
   /// Toggles the mute state of the default audio output. Throws
@@ -400,7 +387,12 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
           if (s.brightness case final v?) await _writeBrightness(port, v);
         case QuickRow.volume:
           if (s.volume case final v?) {
-            await _writeVolume(port, v, unmute: !s.volumeMuted);
+            await _writeVolume(
+              port,
+              v,
+              unmute: !s.volumeMuted,
+              muted: s.volumeMuted,
+            );
           }
         case QuickRow.tdp:
           final t = s.tdp ?? await _enableTdp(s);
@@ -416,23 +408,32 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
     });
   }
 
-  Future<void> _writeBrightness(QuickSettingsPort port, double v) async {
+  /// The one write of the brightness: shown, kept and remembered.
+  Future<void> _writeBrightness(
+    QuickSettingsPort port,
+    double v, {
+    bool indicator = true,
+  }) async {
+    if (ref.mounted) state = state.copyWith(brightness: v);
     final keeper = ref.read(quickLevelsKeeperProvider)..markBrightnessTouched();
     await port.setBrightness(v);
-    _showLevel(LevelKind.brightness, v);
+    if (indicator) _showLevel(LevelKind.brightness, v);
     await keeper.rememberBrightness(v);
   }
 
+  /// The same for the volume, [unmute] lifting the mute first.
   Future<void> _writeVolume(
     QuickSettingsPort port,
     double v, {
     required bool unmute,
-    bool muted = false,
+    required bool muted,
+    bool indicator = true,
   }) async {
+    if (ref.mounted) state = state.copyWith(volume: v, volumeMuted: muted);
     final keeper = ref.read(quickLevelsKeeperProvider)..markVolumeTouched();
     if (unmute) await port.setVolumeMuted(muted: false);
     await port.setVolume(v);
-    _showLevel(LevelKind.volume, muted ? 0 : v);
+    if (indicator) _showLevel(LevelKind.volume, muted ? 0 : v);
     await keeper.rememberVolume(v);
   }
 
@@ -459,25 +460,22 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
     await _guarded(row, () async {
       switch (row) {
         case QuickRow.brightness:
-          final v = _step(s.brightness, direction);
-          state = s.copyWith(brightness: v);
-          await _writeBrightness(port, v);
+          await _writeBrightness(port, _step(s.brightness, direction));
         case QuickRow.volume:
-          final v = _step(s.volume, direction);
           final unmute = s.volumeMuted && direction > 0;
-          final muted = unmute ? false : s.volumeMuted;
-          state = s.copyWith(volume: v, volumeMuted: muted);
-          await _writeVolume(port, v, unmute: unmute, muted: muted);
+          await _writeVolume(
+            port,
+            _step(s.volume, direction),
+            unmute: unmute,
+            muted: !unmute && s.volumeMuted,
+          );
         case QuickRow.performance:
           if (!s.hasProfiles) return;
           final i = s.profiles.indexOf(s.profile!);
           final next =
               s.profiles[(i + direction + s.profiles.length) %
                   s.profiles.length];
-          state = s.copyWith(profile: next);
-          await port.setPerformanceProfile(next);
-          // The TDP interface appears or disappears with the profile.
-          await load();
+          await _writeProfile(port, next);
         case QuickRow.tdp:
           final t = s.tdp ?? await _enableTdp(s);
           if (t == null) return;
@@ -537,14 +535,19 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
     });
   }
 
-  /// Runs a write; a refusal reads the state back and goes on up.
-  Future<void> _guarded(QuickRow row, Future<void> Function() write) async {
+  /// Runs a write; a refusal reads the state back and goes on up, with the
+  /// level indicator when [indicator].
+  Future<void> _guarded(
+    QuickRow row,
+    Future<void> Function() write, {
+    bool indicator = true,
+  }) async {
     try {
       await write();
     } on QuickSettingsException catch (e) {
       Log.quickMenu.warning('${row.name} refused', e);
       if (ref.mounted) await load();
-      if (ref.mounted) {
+      if (indicator && ref.mounted) {
         if (row == QuickRow.brightness && state.brightness != null) {
           _showLevel(LevelKind.brightness, state.brightness!);
         } else if (row == QuickRow.volume && state.volume != null) {

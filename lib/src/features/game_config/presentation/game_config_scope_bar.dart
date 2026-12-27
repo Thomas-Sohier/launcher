@@ -64,7 +64,7 @@ class _GameConfigScopeBarState extends ConsumerState<GameConfigScopeBar> {
         label: game?.title ?? strings.text('Global (default)'),
         selected: selected,
         focused: selected && onScope,
-        onTap: () => touchGameConfig(context, TouchScope(game)),
+        target: TouchScope(game),
       );
     }
 
@@ -119,9 +119,8 @@ class _GameConfigScopeBarState extends ConsumerState<GameConfigScopeBar> {
             FocusFrame(
               active: widget.active && area == GameConfigArea.fullScreen,
               outline: false,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => touchGameConfig(context, const TouchFullScreen()),
+              child: Touchable(
+                target: gameConfigTarget(const TouchFullScreen()),
                 child: Container(
                   height: style.pillHeight,
                   padding: style.pillPadding,
@@ -151,13 +150,13 @@ class _ScopePill extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.focused,
-    required this.onTap,
+    required this.target,
   });
 
   final String label;
   final bool selected;
   final bool focused;
-  final VoidCallback onTap;
+  final GameConfigTouch target;
 
   @override
   Widget build(BuildContext context) {
@@ -165,9 +164,8 @@ class _ScopePill extends StatelessWidget {
     return FocusFrame(
       active: focused,
       outline: false,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+      child: Touchable(
+        target: gameConfigTarget(target),
         child: AnimatedContainer(
           duration: context.motion.fast,
           curve: context.motion.standard,
@@ -215,7 +213,7 @@ class GameConfigTabs extends ConsumerWidget {
                 category: category,
                 selected: category == open,
                 focused: active && onTabs && category == open,
-                onTap: () => touchGameConfig(context, TouchCategory(index)),
+                target: TouchCategory(index),
               ),
             ),
           ],
@@ -230,13 +228,13 @@ class _GameConfigTab extends StatelessWidget {
     required this.category,
     required this.selected,
     required this.focused,
-    required this.onTap,
+    required this.target,
   });
 
   final GameConfigCategory category;
   final bool selected;
   final bool focused;
-  final VoidCallback onTap;
+  final GameConfigTouch target;
 
   @override
   Widget build(BuildContext context) {
@@ -245,9 +243,8 @@ class _GameConfigTab extends StatelessWidget {
     return FocusFrame(
       active: focused,
       outline: false,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+      child: Touchable(
+        target: gameConfigTarget(target),
         child: AnimatedContainer(
           duration: context.motion.fast,
           curve: context.motion.standard,

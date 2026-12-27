@@ -40,32 +40,33 @@ class LibraryHubSection extends ConsumerWidget {
 
     return SettingsRows(
       before: {
-        'Automatic sources': _CatalogueLine(
+        SettingsRowId.automaticSources: _CatalogueLine(
           summary: summary,
           sources: sources,
           now: now,
         ),
       },
       trailing: {
-        'Local game folders': Text(
+        SettingsRowId.localGameFolders: Text(
           strings.folderCount(sources.gameFolders.length),
           style: context.style.text.listCount,
         ),
       },
       builders: {
-        'Steam library': (_, row) => source(row, CatalogSourceKind.steam),
-        'Flatpak applications': (_, row) =>
+        SettingsRowId.steamLibrary: (_, row) =>
+            source(row, CatalogSourceKind.steam),
+        SettingsRowId.flatpakApplications: (_, row) =>
             source(row, CatalogSourceKind.flatpak),
-        'Emulation & ROMs': (_, row) =>
+        SettingsRowId.emulation: (_, row) =>
             source(row, CatalogSourceKind.emulation),
-        'Desktop entries (.desktop)': (_, row) =>
+        SettingsRowId.desktopEntries: (_, row) =>
             source(row, CatalogSourceKind.desktop),
-        'Game folders': (_, row) => _FoldersCard(
+        SettingsRowId.gameFolders: (_, row) => _FoldersCard(
           folders: sources.gameFolders,
           games: summary.folderGames,
           focused: row.focused,
         ),
-        'Refresh the catalogue': (_, row) => ConsoleActionRow(
+        SettingsRowId.refreshCatalogue: (_, row) => ConsoleActionRow(
           icon: row.def.icon,
           label: summary.scan is LibraryScanRunning
               ? strings.text('Scanning the sources…')

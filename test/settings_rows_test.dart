@@ -41,7 +41,7 @@ void main() {
       await tester.pumpAndSettle();
       final drawn = tester
           .widgetList<SettingsRow>(find.byType(SettingsRow))
-          .map((w) => w.label)
+          .map((w) => w.def!.label)
           .toList();
       final category = kSettingsSchema.firstWhere((c) => c.title == title);
       expect(drawn, [
@@ -55,16 +55,21 @@ void main() {
     tester,
   ) async {
     final world = await _World.open(tester);
-    for (final label in [
-      'Automatic login at startup',
-      'Built-in speaker equalizer',
-    ]) {
+    for (final label in ['Touchpad', 'Gyroscope']) {
       world.select(
         kSettingsSchema.firstWhere((c) => c.rows.contains(row(label))).title,
         label,
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('Not available'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byWidgetPredicate(
+            (w) => w is SettingsRow && w.def == row(label),
+          ),
+          matching: find.textContaining('Not available'),
+        ),
+        findsOneWidget,
+      );
       world.sounds.played.clear();
       world.press(NavKey.a);
       await tester.pumpAndSettle();

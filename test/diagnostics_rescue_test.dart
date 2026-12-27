@@ -7,25 +7,21 @@ import 'package:switch_launcher/src/features/diagnostics/application/rescue_port
 
 void main() {
   group('UnsupportedRescue', () {
-    test(
-      'reports unsupported and throws RescueException on every action',
-      () async {
-        const rescue = UnsupportedRescue();
-        expect(rescue.isSupported, isFalse);
-        await expectLater(
-          rescue.resetController(),
-          throwsA(isA<RescueException>()),
-        );
-        await expectLater(
-          rescue.forceStopSteam(),
-          throwsA(isA<RescueException>()),
-        );
-        await expectLater(
-          rescue.exportConfigBackup(),
-          throwsA(isA<RescueException>()),
-        );
-      },
-    );
+    test('throws RescueException on every action', () async {
+      const rescue = UnsupportedRescue();
+      await expectLater(
+        rescue.resetController(),
+        throwsA(isA<RescueException>()),
+      );
+      await expectLater(
+        rescue.forceStopSteam(),
+        throwsA(isA<RescueException>()),
+      );
+      await expectLater(
+        rescue.exportConfigBackup(),
+        throwsA(isA<RescueException>()),
+      );
+    });
   });
 
   group('LinuxRescue', () {
@@ -54,7 +50,6 @@ void main() {
         stateDir: stateDir.path,
         onResetController: () async => resetCalls++,
       );
-      expect(okRescue.isSupported, isTrue);
       await okRescue.resetController();
       expect(resetCalls, 1);
 
