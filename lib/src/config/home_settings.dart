@@ -16,6 +16,8 @@ class HomeSettings extends ConfigValue {
     this.rowLimit = defaultRowLimit,
     this.filters = false,
     this.gridColumns = defaultGridColumns,
+    this.wallpaperDim = 0.0,
+    this.wallpaperBlur = 0.0,
   }) : _folderSources = folderSources,
        _hiddenEntryIds = hiddenEntryIds,
        _favoriteEntries = favoriteEntries;
@@ -24,6 +26,18 @@ class HomeSettings extends ConfigValue {
   final double cornerRadiusFraction;
   final double tileAspectRatio;
   final double overscanSafeAreaFraction;
+
+  /// Dark scrim opacity drawn over the wallpaper (`wallpaper_dim`), clamped
+  /// to `[minWallpaperDim, maxWallpaperDim]`.
+  final double wallpaperDim;
+  static const double minWallpaperDim = 0.0;
+  static const double maxWallpaperDim = 0.8;
+
+  /// Gaussian blur sigma applied to the wallpaper image (`wallpaper_blur`),
+  /// clamped to `[minWallpaperBlur, maxWallpaperBlur]`.
+  final double wallpaperBlur;
+  static const double minWallpaperBlur = 0.0;
+  static const double maxWallpaperBlur = 24.0;
 
   /// The dock's Desktop button (shown only where a desktop session exists).
   final bool showDesktopButton;
@@ -94,6 +108,12 @@ class HomeSettings extends ConfigValue {
       final int columns => columns.clamp(minGridColumns, maxGridColumns),
       _ => defaultGridColumns,
     },
+    wallpaperDim: ((m['wallpaper_dim'] as num?)?.toDouble() ?? 0.0)
+        .clamp(minWallpaperDim, maxWallpaperDim)
+        .toDouble(),
+    wallpaperBlur: ((m['wallpaper_blur'] as num?)?.toDouble() ?? 0.0)
+        .clamp(minWallpaperBlur, maxWallpaperBlur)
+        .toDouble(),
   );
 
   HomeSettings copyWith({
@@ -109,6 +129,8 @@ class HomeSettings extends ConfigValue {
     int? rowLimit,
     bool? filters,
     int? gridColumns,
+    double? wallpaperDim,
+    double? wallpaperBlur,
   }) => HomeSettings(
     background: background ?? this.background,
     cornerRadiusFraction: cornerRadiusFraction ?? this.cornerRadiusFraction,
@@ -123,6 +145,8 @@ class HomeSettings extends ConfigValue {
     rowLimit: rowLimit ?? this.rowLimit,
     filters: filters ?? this.filters,
     gridColumns: gridColumns ?? this.gridColumns,
+    wallpaperDim: wallpaperDim ?? this.wallpaperDim,
+    wallpaperBlur: wallpaperBlur ?? this.wallpaperBlur,
   );
 
   @override
@@ -139,5 +163,7 @@ class HomeSettings extends ConfigValue {
     rowLimit,
     filters,
     gridColumns,
+    wallpaperDim,
+    wallpaperBlur,
   ];
 }

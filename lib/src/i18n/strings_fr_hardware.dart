@@ -371,4 +371,9 @@ const _frHardware = <String, String>{
       'Les capteurs de la console (pavé tactile et gyroscope) se règlent directement depuis le Menu rapide.',
   'Controllers hub · InputPlumber & BlueZ':
       'Hub manettes · InputPlumber & BlueZ',
+  'Sleep timer': 'Minuterie de veille',
+  'Puts the console to sleep after a countdown':
+      'Met la console en veille à la fin du compte à rebours',
+  'Going to sleep in 1 minute': 'Mise en veille dans 1 minute',
+  'Estimated battery': 'Autonomie estimée',
 };

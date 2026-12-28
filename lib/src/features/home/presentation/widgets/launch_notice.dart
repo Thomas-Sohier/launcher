@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
+import 'package:switch_launcher/src/features/energy/application/energy_log.dart';
+import 'package:switch_launcher/src/features/energy/models/energy_forecast.dart';
 import 'package:switch_launcher/src/features/home/application/launch_profile_latch.dart';
 import 'package:switch_launcher/src/features/perf_profiles/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
@@ -14,6 +16,7 @@ import 'package:switch_launcher/src/features/quick_menu/presentation/quick_label
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_snapshot.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
+import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/shared/assets/asset_path.dart';
@@ -78,12 +81,41 @@ class LaunchNotice extends ConsumerWidget {
           );
     final latched =
         !closing && id != null && ref.watch(launchProfileLatchProvider) == id;
+    final battery = closing || id == null
+        ? null
+        : ref.watch(
+            batteryStatusProvider.select(
+              (b) => b == null || b.pluggedIn
+                  ? null
+                  : (percent: b.percent, fullWattHours: b.fullWattHours),
+            ),
+          );
+    final estimate = battery == null || id == null
+        ? null
+        : ref.watch(
+            energyLogProvider.select((games) {
+              final log = games.value;
+              if (log == null) return null;
+              final mode = profile?.performanceProfile;
+              final tdp = mode == null || mode == customProfile
+                  ? profile?.tdpWatts
+                  : null;
+              return estimateRemainingBattery(
+                log,
+                game: id,
+                percent: battery.percent,
+                fullWattHours: battery.fullWattHours,
+                tdpWatts: tdp,
+              );
+            }),
+          );
     return ModalScope(
       builder: (context) => _notice(
         context,
         title,
         artwork,
         profile,
+        estimate,
         latched,
         handedOver,
         closing: closing,
@@ -113,6 +145,7 @@ class LaunchNotice extends ConsumerWidget {
     String? snapshot,
     Uri? artwork,
     GamePerfProfile? profile,
+    Duration? batteryEstimate,
     bool latched,
     bool handedOver, {
     bool closing = false,
@@ -160,6 +193,9 @@ class LaunchNotice extends ConsumerWidget {
                     profile: closing || summary.isEmpty
                         ? null
                         : strings.labelled('Profile', summary),
+                    batteryEstimate: closing || batteryEstimate == null
+                        ? null
+                        : strings.batteryEstimate(batteryEstimate),
                     message: !closing && latched
                         ? strings.text('The game profile will open when ready')
                         : null,

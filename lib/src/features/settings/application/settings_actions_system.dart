@@ -149,6 +149,10 @@ mixin _SettingsActionsSystem on _SettingsActionsBase {
           }
         case MachineSetting.virtualController:
           await _saveVirtualController(position);
+        case MachineSetting.sleepTimer:
+          final minutes = sleepTimerMinutesChoices.elementAtOrNull(position);
+          if (minutes == null) return;
+          ref.read(sleepTimerProvider.notifier).setMinutes(minutes);
         case MachineSetting.refreshRate:
           final machine = ref.read(settingsViewProvider).machine;
           final rate = machine.screenRates.elementAtOrNull(position);
@@ -271,6 +275,26 @@ mixin _SettingsActionsSystem on _SettingsActionsBase {
     await _save(
       settings.copyWith(user: settings.user.copyWith(name: next)),
       _strings.labelled('Name', next),
+    );
+  }
+
+  /// Saves the calibrated overscan safe-area fraction (`overscan_safe_area_fraction`).
+  Future<void> setOverscan(double fraction) {
+    final clamped =
+        ((fraction.clamp(
+                  OverscanCalibrationState.minFraction,
+                  OverscanCalibrationState.maxFraction,
+                ) *
+                1000)
+            .round()) /
+        1000;
+    final settings = ref.read(settingsProvider);
+    final label = '${(clamped * 100).toStringAsFixed(1)} %';
+    return _save(
+      settings.copyWith(
+        home: settings.home.copyWith(overscanSafeAreaFraction: clamped),
+      ),
+      _strings.labelled('Overscan margin', label),
     );
   }
 

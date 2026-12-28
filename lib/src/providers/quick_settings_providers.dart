@@ -5,11 +5,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_audio/launcher_audio.dart';
 import 'package:launcher_system_core/launcher_system_core.dart';
+import 'package:switch_launcher/src/features/audio/application/audio_route_volume_store.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/dbus_quick_settings_sources.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/linux_quick_settings.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_levels_store.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
+import 'package:switch_launcher/src/providers/audio_route_providers.dart';
 import 'package:switch_launcher/src/providers/dbus_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/system/store_exception.dart';
@@ -49,6 +52,12 @@ final quickLevelsKeeperProvider = Provider<QuickLevelsKeeper>((ref) {
   final keeper = QuickLevelsKeeper(
     port: ref.watch(quickSettingsPortProvider),
     store: ref.watch(quickLevelsStoreProvider),
+    routeVolumeStore: ref.watch(audioRouteVolumeStoreProvider),
+    activeRouteKind: () => ref
+        .read(audioRoutesProvider)
+        .where((r) => r.isDefault)
+        .firstOrNull
+        ?.kind,
     delay: ref.watch(quickDelayProvider),
   );
   ref.onDispose(keeper.dispose);
@@ -62,6 +71,8 @@ class QuickLevelsKeeper {
   QuickLevelsKeeper({
     required QuickSettingsPort port,
     required QuickLevelsStore store,
+    AudioRouteVolumeStore? routeVolumeStore,
+    AudioRouteKind? Function()? activeRouteKind,
     Delay delay = Future<void>.delayed,
     this.retryDelays = const [
       Duration(seconds: 1),
@@ -70,12 +81,16 @@ class QuickLevelsKeeper {
     ],
   }) : _port = port,
        _store = store,
+       _routeVolumeStore = routeVolumeStore,
+       _activeRouteKind = activeRouteKind,
        _delay = delay {
     unawaited(apply());
   }
 
   final QuickSettingsPort _port;
   final QuickLevelsStore _store;
+  final AudioRouteVolumeStore? _routeVolumeStore;
+  final AudioRouteKind? Function()? _activeRouteKind;
   final Delay _delay;
   final List<Duration> retryDelays;
 
@@ -94,18 +109,40 @@ class QuickLevelsKeeper {
     return _remember((current) => current.copyWith(brightness: brightness));
   }
 
-  /// Persists [volume] (`0..1`) to [QuickLevelsStore].
+  /// Persists [volume] (`0..1`) to [QuickLevelsStore], and to
+  /// [AudioRouteVolumeStore] for the currently active route kind when known.
   Future<void> rememberVolume(double volume) {
     _volumeTouched = true;
-    return _remember((current) => current.copyWith(volume: volume));
+    final kind = _activeRouteKind?.call();
+    return _remember(
+      (current) => current.copyWith(volume: volume),
+      routeKind: kind,
+      routeVolume: volume,
+    );
   }
 
-  Future<void> _remember(QuickLevels Function(QuickLevels) update) {
+  Future<void> _remember(
+    QuickLevels Function(QuickLevels) update, {
+    AudioRouteKind? routeKind,
+    double? routeVolume,
+  }) {
     final write = _writes.then((_) async {
       try {
         await _store.write(update(await _store.read()));
       } on StoreException catch (e) {
         Log.quickMenu.warning('quick levels not saved', e);
+      }
+      final routeStore = _routeVolumeStore;
+      if (routeStore != null && routeKind != null && routeVolume != null) {
+        try {
+          final current = await routeStore.read();
+          await routeStore.write({
+            ...current,
+            routeKind.name: routeVolume.clamp(0.0, 1.0),
+          });
+        } on StoreException catch (e) {
+          Log.audio.warning('audio route volume not saved', e);
+        }
       }
     });
     _writes = write.then((_) {}, onError: (_) {});

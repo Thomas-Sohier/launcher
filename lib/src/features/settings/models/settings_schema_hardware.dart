@@ -342,6 +342,21 @@ final List<CatDef> _hardwareCategories = [
         description:
             'Manual TDP settings, GPU clock, OptiScaler, MAKO and per-game profiles',
       ),
+      const RowDef('Sleep timer', isSectionHeading: true),
+      const RowDef(
+        'Sleep timer',
+        title: 'Sleep timer',
+        machine: MachineSetting.sleepTimer,
+        machineEditor: SleepTimerEditor(_machineOf),
+        description: 'Puts the console to sleep after a countdown',
+      ),
+      const RowDef(
+        'Overscan calibration',
+        title: 'Overscan calibration',
+        icon: LucideIcons.maximize,
+        action: SettingsRowAction.calibrateOverscan,
+        description: 'Align corner markers to the visible edges of the screen',
+      ),
     ],
   ),
 ];

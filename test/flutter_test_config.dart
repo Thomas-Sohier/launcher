@@ -7,6 +7,7 @@ import 'package:launcher_bluetooth/launcher_bluetooth.dart';
 import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:launcher_network/launcher_network.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
+import 'package:switch_launcher/src/features/audio/application/audio_route_volume_store.dart';
 import 'package:switch_launcher/src/features/big_picture/application/big_picture_port.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
@@ -97,6 +98,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // ...nor lists the Steam games, Flatpaks and .desktop entries installed
   // on the developer's machine.
   createAppSourcePorts = unsupportedAppSources;
+  createAutomaticIconEnvironment = () => null;
   // The quick menu never opens a D-Bus connection from a test.
   createQuickSettingsPort = () => const UnsupportedQuickSettings();
   QuickLevelsStore.createDefault = MemoryQuickLevelsStore.new;
@@ -141,6 +143,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   createFanControlPort = () => const UnsupportedFanControl();
   // ...nor invokes wpctl to list/switch audio outputs.
   createAudioRoutePort = () => const UnsupportedAudioRoute();
+  AudioRouteVolumeStore.createDefault = MemoryAudioRouteVolumeStore.new;
   // ...nor mutes the microphone or writes gamescope's colour atoms.
   createSystemTogglesPort = (_) => const UnsupportedSystemToggles();
   // ...nor captures screenshots with grim.
@@ -152,10 +155,12 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   createLogReaderPort = () => const UnsupportedLogReader();
   createSystemHealthPort = ({required inputPlumberAvailable}) =>
       const UnsupportedSystemHealth();
+  createModuleProbe = ({required dbus}) => null;
   createRescuePort = ({required onResetController, required configDir}) =>
       const UnsupportedRescue();
-  // ...nor watches host mount directories.
+  // ...nor watches host mount directories or enumerates block devices.
   createMountWatcherPort = () => const UnsupportedMountWatcher();
   LinuxMountWatcher.watchDirectory = (_) => const Stream.empty();
+  createStoragePort = () => const UnsupportedStorage();
   await testMain();
 }

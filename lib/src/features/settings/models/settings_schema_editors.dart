@@ -498,6 +498,8 @@ NumberEditor<SettingsView> _levelEditor(
   apply: (v, percent) => v,
 );
 
+MachineValues _machineOf(SettingsView v) => v.machine;
+
 String _unavailable(SettingsView v, Settings s, AppStrings strings) =>
     strings.text('Unavailable');
 
@@ -514,6 +516,7 @@ bool _rumble(MachineCapabilities m) => m.rumbleControl;
 bool _leds(MachineCapabilities m) => m.ledControl;
 bool _controllerProfile(MachineCapabilities m) => m.hasControllerProfile;
 bool _desktopMode(MachineCapabilities m) => m.hasDesktopMode;
+bool _storageVolumes(MachineCapabilities m) => m.hasStorageVolumes;
 
 /// A machine detail the backend could not read still has a row: an empty value
 /// would read as a broken page rather than as a missing capability.

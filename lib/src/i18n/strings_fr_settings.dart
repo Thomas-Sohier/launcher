@@ -212,6 +212,10 @@ const _frSettings = <String, String>{
   'Recently launched': 'Récemment lancés',
   'External storage': 'Stockage externe',
   'Internal': 'Interne',
+  'Modules & capabilities': 'Modules et capacités',
+  'Storage volumes': 'Volumes de stockage',
+  'SD card': 'Carte SD',
+  'USB drive': 'Clé USB',
   // Bazzite UI iso-mockup quick menu headings & statuses.
   'Screen & audio': 'Écran et audio',
   'Cut': 'Coupé',
@@ -416,4 +420,12 @@ const _frSettings = <String, String>{
   'Strong': 'Fort',
   'Joystick LEDs (RGB rings)': 'LEDs des joysticks (anneaux RGB)',
   'Accent color': 'Couleur d’accent',
+  // Overscan calibration.
+  'Overscan calibration': 'Calibrage de l’overscan',
+  'Align corner markers to the visible edges of the screen':
+      'Alignez les repères aux coins sur les bords visibles de l’écran',
+  'Adjust the margin until the corner brackets touch the visible edges of your screen.':
+      'Ajustez la marge jusqu’à ce que les repères aux coins touchent les bords visibles de votre écran.',
+  'Overscan margin': 'Marge d’overscan',
+  'Save': 'Enregistrer',
 };

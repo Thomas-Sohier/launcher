@@ -11,6 +11,8 @@ class HomeLayout {
     this.tileAspectRatio = 1.0,
     this.uiScale = 1.0,
     this.gridColumns = HomeSettings.defaultGridColumns,
+    this.wallpaperDim = 0.0,
+    this.wallpaperBlur = 0.0,
   });
 
   factory HomeLayout.fromSettings(Settings s) => HomeLayout(
@@ -20,6 +22,8 @@ class HomeLayout {
     tileAspectRatio: s.home.tileAspectRatio,
     uiScale: s.uiScale,
     gridColumns: s.home.gridColumns,
+    wallpaperDim: s.home.wallpaperDim,
+    wallpaperBlur: s.home.wallpaperBlur,
   );
 
   final String? background;
@@ -28,6 +32,8 @@ class HomeLayout {
   final double tileAspectRatio;
   final double uiScale;
   final int gridColumns;
+  final double wallpaperDim;
+  final double wallpaperBlur;
 
   @override
   bool operator ==(Object other) =>
@@ -37,7 +43,9 @@ class HomeLayout {
       other.overscanSafeAreaFraction == overscanSafeAreaFraction &&
       other.tileAspectRatio == tileAspectRatio &&
       other.uiScale == uiScale &&
-      other.gridColumns == gridColumns;
+      other.gridColumns == gridColumns &&
+      other.wallpaperDim == wallpaperDim &&
+      other.wallpaperBlur == wallpaperBlur;
 
   @override
   int get hashCode => Object.hash(
@@ -47,5 +55,7 @@ class HomeLayout {
     tileAspectRatio,
     uiScale,
     gridColumns,
+    wallpaperDim,
+    wallpaperBlur,
   );
 }

@@ -9,6 +9,7 @@ import 'package:switch_launcher/src/domain/gamepad_target.dart';
 import 'package:switch_launcher/src/features/audio/models/audio_route_label.dart';
 import 'package:switch_launcher/src/features/controllers/models/detected_controllers.dart';
 import 'package:switch_launcher/src/features/pad_sensors/application/pad_sensors_port.dart';
+import 'package:switch_launcher/src/features/power/models/sleep_timer_state.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_provider.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/editing/row_editor.dart';
@@ -27,6 +28,8 @@ class MachineValues {
     this.screenRates = const [],
     this.controllers = DetectedControllers.none,
     this.targetGamepad = GamepadTarget.xb360,
+    this.sleepTimerMinutes = 0,
+    this.sleepTimerRemainingMinutes,
   });
 
   /// Whether the machine has answered once: before, nothing is unavailable.
@@ -54,6 +57,12 @@ class MachineValues {
   /// The virtual controller of the default profile.
   final GamepadTarget targetGamepad;
 
+  /// Active sleep timer preset in minutes (`0` when off).
+  final int sleepTimerMinutes;
+
+  /// Remaining whole minutes (rounded up) while the sleep timer is active.
+  final int? sleepTimerRemainingMinutes;
+
   @override
   bool operator ==(Object other) =>
       other is MachineValues &&
@@ -67,7 +76,9 @@ class MachineValues {
       other.refreshRate == refreshRate &&
       listEquals(other.screenRates, screenRates) &&
       other.controllers == controllers &&
-      other.targetGamepad == targetGamepad;
+      other.targetGamepad == targetGamepad &&
+      other.sleepTimerMinutes == sleepTimerMinutes &&
+      other.sleepTimerRemainingMinutes == sleepTimerRemainingMinutes;
 
   @override
   int get hashCode => Object.hash(
@@ -82,6 +93,8 @@ class MachineValues {
     Object.hashAll(screenRates),
     controllers,
     targetGamepad,
+    sleepTimerMinutes,
+    sleepTimerRemainingMinutes,
   );
 }
 
@@ -93,6 +106,51 @@ enum MachineSetting {
   refreshRate,
   tunnel,
   virtualController,
+  sleepTimer,
+}
+
+/// Preset countdown selector for the sleep timer.
+class SleepTimerEditor<S> extends RowEditor<S> {
+  const SleepTimerEditor(this.machine);
+
+  final MachineValues Function(S source) machine;
+
+  @override
+  int position(S source) {
+    final index = sleepTimerMinutesChoices.indexOf(
+      machine(source).sleepTimerMinutes,
+    );
+    return index < 0 ? 0 : index;
+  }
+
+  @override
+  int min(S source) => 0;
+
+  @override
+  int max(S source) => sleepTimerMinutesChoices.length - 1;
+
+  @override
+  S write(S source, int position) => source;
+
+  @override
+  String label(S source, int position, AppStrings strings) {
+    final minutes = sleepTimerMinutesChoices.elementAtOrNull(position) ?? 0;
+    if (minutes <= 0) return strings.text('Turned off');
+    final values = machine(source);
+    final remaining = values.sleepTimerRemainingMinutes;
+    if (remaining != null &&
+        remaining > 0 &&
+        values.sleepTimerMinutes == minutes) {
+      return strings.sleepTimerRemaining(remaining);
+    }
+    return '$minutes min';
+  }
+
+  @override
+  List<String> labels(S source, AppStrings strings) => [
+    for (final minutes in sleepTimerMinutesChoices)
+      if (minutes <= 0) strings.text('Turned off') else '$minutes min',
+  ];
 }
 
 /// Position among the audio outputs. Read only: the machine is written by

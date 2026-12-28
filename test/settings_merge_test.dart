@@ -86,6 +86,14 @@ final _fields =
         set: (s) => s.copyWith(home: s.home.copyWith(gridColumns: 7)),
         get: (s) => s.home.gridColumns,
       ),
+      'home.wallpaperDim': (
+        set: (s) => s.copyWith(home: s.home.copyWith(wallpaperDim: .4)),
+        get: (s) => s.home.wallpaperDim,
+      ),
+      'home.wallpaperBlur': (
+        set: (s) => s.copyWith(home: s.home.copyWith(wallpaperBlur: 8)),
+        get: (s) => s.home.wallpaperBlur,
+      ),
       'statusBar.showClock': (
         set: (s) =>
             s.copyWith(statusBar: s.statusBar.copyWith(showClock: false)),

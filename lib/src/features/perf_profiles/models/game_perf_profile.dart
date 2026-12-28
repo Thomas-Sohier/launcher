@@ -27,6 +27,89 @@ enum PerfField {
   perfOverlayLevel,
 }
 
+final _envKeyPattern = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$');
+
+/// Whether [key] is a valid POSIX environment variable name.
+bool isValidEnvKey(String key) => _envKeyPattern.hasMatch(key);
+
+String? _normalizeRunner(String? value) {
+  final trimmed = value?.trim();
+  return trimmed == null || trimmed.isEmpty ? null : trimmed;
+}
+
+Map<String, String> _sanitizeEnv(Map<String, String> env) => Map.unmodifiable({
+  for (final MapEntry(:key, :value) in env.entries)
+    if (isValidEnvKey(key)) key: value,
+});
+
+/// Parses `KEY=VALUE` assignments separated by newlines or whitespace.
+///
+/// Supports single- and double-quoted values (with `\"` / `\\` escapes inside
+/// double quotes), ignores `#` comments, tokens without `=`, and invalid POSIX
+/// variable names.
+Map<String, String> parseEnvAssignments(String raw) {
+  final result = <String, String>{};
+  var i = 0;
+  final n = raw.length;
+  bool isSpace(int code) =>
+      code == 0x20 || code == 0x09 || code == 0x0A || code == 0x0D;
+  while (i < n) {
+    while (i < n && isSpace(raw.codeUnitAt(i))) {
+      i++;
+    }
+    if (i >= n) break;
+    if (raw.codeUnitAt(i) == 0x23 /* # */ ) {
+      while (i < n && raw.codeUnitAt(i) != 0x0A) {
+        i++;
+      }
+      continue;
+    }
+    final keyStart = i;
+    var eq = -1;
+    while (i < n && !isSpace(raw.codeUnitAt(i))) {
+      if (raw.codeUnitAt(i) == 0x3D /* = */ && eq < 0) {
+        eq = i;
+        break;
+      }
+      i++;
+    }
+    if (eq < 0) {
+      continue;
+    }
+    final key = raw.substring(keyStart, eq);
+    i = eq + 1;
+    final value = StringBuffer();
+    if (i < n &&
+        (raw.codeUnitAt(i) == 0x22 /* " */ ||
+            raw.codeUnitAt(i) == 0x27 /* ' */ )) {
+      final quote = raw.codeUnitAt(i++);
+      while (i < n) {
+        final code = raw.codeUnitAt(i++);
+        if (code == quote) break;
+        if (quote == 0x22 && code == 0x5C /* \ */ && i < n) {
+          final next = raw.codeUnitAt(i);
+          if (next == 0x22 || next == 0x5C) {
+            value.writeCharCode(next);
+            i++;
+            continue;
+          }
+        }
+        value.writeCharCode(code);
+      }
+    } else {
+      final valStart = i;
+      while (i < n && !isSpace(raw.codeUnitAt(i))) {
+        i++;
+      }
+      value.write(raw.substring(valStart, i));
+    }
+    if (isValidEnvKey(key)) {
+      result[key] = value.toString();
+    }
+  }
+  return Map.unmodifiable(result);
+}
+
 @immutable
 class GamePerfProfile {
   const GamePerfProfile({
@@ -50,6 +133,8 @@ class GamePerfProfile {
     this.epp,
     this.perfOverlayLevel,
     this.enhancements = const {},
+    this.customRunner,
+    this.customEnv = const {},
   });
 
   static const empty = GamePerfProfile();
@@ -93,6 +178,17 @@ class GamePerfProfile {
   /// migration). Lus au lancement par `EnhancementSession`, pas par
   /// `PerfProfileApplier`.
   final Map<String, String> enhancements;
+
+  /// Exécuteur personnalisé appliqué au lancement (ex. `umu-run` ou chemin
+  /// absolu). `null` ou vide hérite / laisse la commande inchangée.
+  final String? customRunner;
+
+  /// Variables d'environnement supplémentaires fusionnées au lancement (clés
+  /// POSIX valides uniquement).
+  final Map<String, String> customEnv;
+
+  bool get hasLaunchOverrides =>
+      _normalizeRunner(customRunner) != null || customEnv.isNotEmpty;
 
   Object? valueOf(PerfField field) => switch (field) {
     PerfField.fpsLimit => fpsLimit,
@@ -144,6 +240,9 @@ class GamePerfProfile {
     epp: epp ?? base.epp,
     perfOverlayLevel: perfOverlayLevel ?? base.perfOverlayLevel,
     enhancements: {...base.enhancements, ...enhancements},
+    customRunner:
+        _normalizeRunner(customRunner) ?? _normalizeRunner(base.customRunner),
+    customEnv: _sanitizeEnv({...base.customEnv, ...customEnv}),
   );
 
   /// Copie avec un champ remplacé ; [value] nul remet le champ à « hériter ».
@@ -184,6 +283,8 @@ class GamePerfProfile {
         ? value as PerfOverlayLevel?
         : perfOverlayLevel,
     enhancements: enhancements,
+    customRunner: customRunner,
+    customEnv: customEnv,
   );
 
   /// Copie avec [field] remis à `null` (« hériter »).
@@ -210,6 +311,8 @@ class GamePerfProfile {
     epp: epp,
     perfOverlayLevel: perfOverlayLevel,
     enhancements: enhancements,
+    customRunner: customRunner,
+    customEnv: customEnv,
   );
 
   GamePerfProfile withEnhancement(String key, String value) => GamePerfProfile(
@@ -238,6 +341,61 @@ class GamePerfProfile {
     epp: epp,
     perfOverlayLevel: perfOverlayLevel,
     enhancements: Map.unmodifiable({...enhancements}..remove(key)),
+    customRunner: customRunner,
+    customEnv: customEnv,
+  );
+
+  /// Copie avec l'exécuteur personnalisé remplacé (trim, vide → `null`).
+  GamePerfProfile withCustomRunner(String? runner) => GamePerfProfile(
+    enabled: enabled,
+    fpsLimit: fpsLimit,
+    refreshRate: refreshRate,
+    scalingMode: scalingMode,
+    scalingFilter: scalingFilter,
+    sharpness: sharpness,
+    displayScalePercent: displayScalePercent,
+    renderScalePercent: renderScalePercent,
+    allowTearing: allowTearing,
+    vrs: vrs,
+    performanceProfile: performanceProfile,
+    tdpWatts: tdpWatts,
+    gpuClockMhz: gpuClockMhz,
+    cpuBoost: cpuBoost,
+    smtEnabled: smtEnabled,
+    cpuCores: cpuCores,
+    cpuAffinityCores: cpuAffinityCores,
+    epp: epp,
+    perfOverlayLevel: perfOverlayLevel,
+    enhancements: enhancements,
+    customRunner: _normalizeRunner(runner),
+    customEnv: customEnv,
+  );
+
+  /// Copie avec les variables d'environnement personnalisées (clés valides
+  /// uniquement, map figée).
+  GamePerfProfile withCustomEnv(Map<String, String> env) => GamePerfProfile(
+    enabled: enabled,
+    fpsLimit: fpsLimit,
+    refreshRate: refreshRate,
+    scalingMode: scalingMode,
+    scalingFilter: scalingFilter,
+    sharpness: sharpness,
+    displayScalePercent: displayScalePercent,
+    renderScalePercent: renderScalePercent,
+    allowTearing: allowTearing,
+    vrs: vrs,
+    performanceProfile: performanceProfile,
+    tdpWatts: tdpWatts,
+    gpuClockMhz: gpuClockMhz,
+    cpuBoost: cpuBoost,
+    smtEnabled: smtEnabled,
+    cpuCores: cpuCores,
+    cpuAffinityCores: cpuAffinityCores,
+    epp: epp,
+    perfOverlayLevel: perfOverlayLevel,
+    enhancements: enhancements,
+    customRunner: customRunner,
+    customEnv: _sanitizeEnv(env),
   );
 
   Map<String, Object?> _fieldsJson() => {
@@ -246,10 +404,16 @@ class GamePerfProfile {
       if (valueOf(f) case final v?) f.name: v is Enum ? v.name : v,
   };
 
-  Map<String, Object?> toJson() => {
-    ..._fieldsJson(),
-    if (enhancements.isNotEmpty) 'enhancements': enhancements,
-  };
+  Map<String, Object?> toJson() {
+    final runner = _normalizeRunner(customRunner);
+    final env = _sanitizeEnv(customEnv);
+    return {
+      ..._fieldsJson(),
+      if (enhancements.isNotEmpty) 'enhancements': enhancements,
+      if (runner != null) 'customRunner': runner,
+      if (env.isNotEmpty) 'customEnv': env,
+    };
+  }
 
   /// Tolérant : un champ illisible redevient « hériter ».
   factory GamePerfProfile.fromJson(Map<Object?, Object?> json) {
@@ -293,6 +457,15 @@ class GamePerfProfile {
           for (final MapEntry(:key, :value) in stored.entries)
             if (key is String && value is String) key: value,
       },
+      customRunner: json['customRunner'] is String
+          ? _normalizeRunner(json['customRunner']! as String)
+          : null,
+      customEnv: Map.unmodifiable({
+        if (json['customEnv'] case final Map<Object?, Object?> stored)
+          for (final MapEntry(:key, :value) in stored.entries)
+            if (key is String && value is String && isValidEnvKey(key))
+              key: value,
+      }),
     );
   }
 
@@ -300,13 +473,19 @@ class GamePerfProfile {
   bool operator ==(Object other) =>
       other is GamePerfProfile &&
       mapEquals(other._fieldsJson(), _fieldsJson()) &&
-      mapEquals(other.enhancements, enhancements);
+      mapEquals(other.enhancements, enhancements) &&
+      _normalizeRunner(other.customRunner) == _normalizeRunner(customRunner) &&
+      mapEquals(_sanitizeEnv(other.customEnv), _sanitizeEnv(customEnv));
 
   @override
   int get hashCode => Object.hash(
     Object.hashAll(_fieldsJson().values),
     Object.hashAllUnordered(
       enhancements.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
+    _normalizeRunner(customRunner),
+    Object.hashAllUnordered(
+      _sanitizeEnv(customEnv).entries.map((e) => Object.hash(e.key, e.value)),
     ),
   );
 }

@@ -14,6 +14,7 @@ class MachineCapabilities {
     this.rumbleControl = false,
     this.hasControllerProfile = false,
     this.hasDesktopMode = false,
+    this.hasStorageVolumes = false,
     this.missingEnhancements = const {},
   });
 
@@ -44,6 +45,9 @@ class MachineCapabilities {
   /// A desktop session can be entered from the launcher on this machine.
   final bool hasDesktopMode;
 
+  /// At least one real storage volume was reported by the storage backend.
+  final bool hasStorageVolumes;
+
   /// What this machine lacks of the graphics enhancements.
   final EnhancementGaps missingEnhancements;
 
@@ -59,6 +63,7 @@ class MachineCapabilities {
       rumbleControl == other.rumbleControl &&
       hasControllerProfile == other.hasControllerProfile &&
       hasDesktopMode == other.hasDesktopMode &&
+      hasStorageVolumes == other.hasStorageVolumes &&
       mapEquals(missingEnhancements, other.missingEnhancements);
 
   @override
@@ -72,6 +77,7 @@ class MachineCapabilities {
     rumbleControl,
     hasControllerProfile,
     hasDesktopMode,
+    hasStorageVolumes,
     Object.hashAllUnordered(missingEnhancements.keys),
   );
 }

@@ -5,8 +5,11 @@
 // Pure presentation — all input handling and lifecycle live in the shell
 // (main.dart) and AppController.
 
+import 'dart:ui' show ImageFilter;
+
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/home/models/home_layout.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
@@ -120,16 +123,38 @@ class HomeScreen extends StatelessWidget {
   Widget _background(BuildContext context) {
     final colors = context.style.colors;
     final bg = layout.background;
-    final base = bg != null && bg.isNotEmpty
+    final hasBg = bg != null && bg.isNotEmpty;
+    Widget base = hasBg
         ? AppArtwork.path(
             path: bg,
             fallback: ColoredBox(color: colors.background),
           )
         : ColoredBox(color: colors.background);
+    if (hasBg && layout.wallpaperBlur > 0) {
+      base = ClipRect(
+        child: ImageFiltered(
+          imageFilter: ImageFilter.blur(
+            sigmaX: layout.wallpaperBlur,
+            sigmaY: layout.wallpaperBlur,
+          ),
+          child: base,
+        ),
+      );
+    }
     return Stack(
       fit: StackFit.expand,
       children: [
         base,
+        if (layout.wallpaperDim > 0)
+          IgnorePointer(
+            child: Opacity(
+              opacity: layout.wallpaperDim.clamp(
+                HomeSettings.minWallpaperDim,
+                HomeSettings.maxWallpaperDim,
+              ),
+              child: ColoredBox(color: colors.shadow),
+            ),
+          ),
         IgnorePointer(
           child: DecoratedBox(decoration: context.style.home.ambientWash),
         ),

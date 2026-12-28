@@ -13,6 +13,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_gamescope/launcher_gamescope.dart';
 import 'package:launcher_hardware/launcher_hardware.dart';
+import 'package:launcher_system_core/launcher_system_core.dart';
+import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/app/guide_window.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
@@ -184,7 +186,8 @@ final processPortProvider = Provider<ProcessPort>((ref) {
   );
 });
 
-/// Prepares [application] with enhancements, display scale env vars, and CPU
+/// Prepares [application] with enhancements, per-game launch overrides (custom
+/// environment variables and custom runner), display scale env vars, and CPU
 /// affinity. CPU affinity strategy is chosen from the **original**
 /// `application.launchSpec` before enhancement wrappers (such as `mako-launch`)
 /// replace the executable.
@@ -202,6 +205,43 @@ Future<CatalogApplication> applyLaunchConfig(
   // starts.
   if (application.launchSpec.steamClient) return application;
   var prepared = await prepareEnhancements(application);
+  final validCustomEnv = {
+    for (final MapEntry(:key, :value) in config.customEnv.entries)
+      if (isValidEnvKey(key)) key: value,
+  };
+  if (validCustomEnv.isNotEmpty) {
+    final spec = prepared.launchSpec;
+    prepared = prepared.withLaunchSpec(
+      spec.copyWith(environment: {...spec.environment, ...validCustomEnv}),
+    );
+    Log.process.info(
+      'custom env for "${application.id}": '
+      '${validCustomEnv.keys.join(', ')}',
+    );
+  }
+  final runner = config.customRunner?.trim();
+  if (runner != null && runner.isNotEmpty) {
+    final exists = commandExists != null
+        ? commandExists(runner)
+        : p.isAbsolute(runner)
+        ? await io.File(runner).exists()
+        : await ProgramProbe().has(runner);
+    if (exists) {
+      final spec = prepared.launchSpec;
+      prepared = prepared.withLaunchSpec(
+        spec.copyWith(
+          executable: runner,
+          arguments: [spec.executable, ...spec.arguments],
+        ),
+      );
+      Log.process.info('custom runner for "${application.id}": $runner');
+    } else {
+      Log.process.warning(
+        'custom runner "$runner" for "${application.id}" not found; '
+        'falling back to default command',
+      );
+    }
+  }
   if (config.displayScalePercent case final percent?
       when percent >= 100 && percent <= 250) {
     final factor = percent / 100.0;

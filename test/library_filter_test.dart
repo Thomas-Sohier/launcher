@@ -263,7 +263,8 @@ void main() {
       expect(LibrarySort.reverseAlphabetical.apply(list), [a, b, c]);
       expect(LibrarySort.defaultOrder.next(), LibrarySort.alphabetical);
       expect(LibrarySort.alphabetical.next(), LibrarySort.reverseAlphabetical);
-      expect(LibrarySort.reverseAlphabetical.next(), LibrarySort.defaultOrder);
+      expect(LibrarySort.reverseAlphabetical.next(), LibrarySort.playTime);
+      expect(LibrarySort.playTime.next(), LibrarySort.defaultOrder);
     });
 
     test('+ cycles sort order and resets tileIndex inside the grid', () async {
@@ -288,6 +289,9 @@ void main() {
         container.read(focusProvider).librarySort,
         LibrarySort.reverseAlphabetical,
       );
+
+      shell.navigate(NavKey.plus);
+      expect(container.read(focusProvider).librarySort, LibrarySort.playTime);
 
       shell.navigate(NavKey.plus);
       expect(

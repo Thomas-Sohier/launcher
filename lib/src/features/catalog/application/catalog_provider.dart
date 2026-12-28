@@ -12,6 +12,7 @@ import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
+import 'package:switch_launcher/src/providers/app_source_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
 
@@ -39,11 +40,17 @@ final _catalogPartsProvider = Provider<_CatalogParts>((ref) {
         (section) => CatalogApplicationSection(
           name: section.name,
           entries: section.entries
-              .map(
-                (entry) => entry.toCatalogApplication(
+              .map((entry) {
+                final autoIcon = entry.icon == null
+                    ? ref.watch(automaticAppIconProvider(entry.exec)).value
+                    : null;
+                final effective = autoIcon == null
+                    ? entry
+                    : entry.copyWith(icon: autoIcon);
+                return effective.toCatalogApplication(
                   launchSpec: manualLaunchSpec(entry, library),
-                ),
-              )
+                );
+              })
               .where((application) => !hidden.contains(application.id))
               .toList(growable: false),
         ),

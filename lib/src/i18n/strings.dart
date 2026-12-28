@@ -378,6 +378,15 @@ class AppStrings {
       ? '${d.inHours} h ${(d.inMinutes % 60).toString().padLeft(2, '0')}'
       : '${d.inMinutes} min';
 
+  /// Estimated remaining battery duration: "~2 h 15 est." / "~2 h 15 estimées".
+  String batteryEstimate(Duration d) =>
+      isFrench ? '~${batteryTime(d)} estimées' : '~${batteryTime(d)} est.';
+
+  /// Remaining sleep timer minutes: "14 min left" / "14 min restantes".
+  String sleepTimerRemaining(int minutes) => isFrench
+      ? '$minutes min restante${minutes > 1 ? 's' : ''}'
+      : '$minutes min left';
+
   /// Measured power draw: "19 W · environ 2 h 35 · GPU 97 %". [fullCharge] is
   /// what a full battery would last at that rate.
   /// [brightnessPercent]: how bright the screen was meanwhile.
@@ -542,6 +551,15 @@ class AppStrings {
   String freeSpace(int free, int percent) => isFrench
       ? '${_gigabytes(free)} Go libres ($percent %)'
       : '${_gigabytes(free)} GB free ($percent%)';
+
+  /// Availability detail for a missing executable.
+  String missingProgram(String binary) =>
+      isFrench ? 'Programme manquant : $binary' : 'Missing program: $binary';
+
+  /// Availability detail for an unavailable D-Bus service.
+  String serviceUnavailable(String service) => isFrench
+      ? 'Service indisponible : $service'
+      : 'Service unavailable: $service';
 
   /// Display size in physical pixels: "1920 × 1080".
   String resolution(Size size) =>

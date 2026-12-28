@@ -154,7 +154,9 @@ class PerfTarget {
     final own = (await _ref.read(perfProfilesProvider.future)).apps[id];
     if (own == null) return;
     if (before == null) {
-      if (own.isEmpty && own.enhancements.isEmpty) await _notifier.resetApp(id);
+      if (own.isEmpty && own.enhancements.isEmpty && !own.hasLaunchOverrides) {
+        await _notifier.resetApp(id);
+      }
     } else if (!before.enabled) {
       await _notifier.setApp(id, own.withEnabled(enabled: false));
     }

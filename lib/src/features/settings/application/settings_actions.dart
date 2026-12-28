@@ -22,6 +22,7 @@ import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/pad_sensors/application/pad_sensors_port.dart';
 import 'package:switch_launcher/src/features/pad_sensors/application/pad_sensors_provider.dart';
 import 'package:switch_launcher/src/features/perf_profiles/models/game_perf_profile.dart';
+import 'package:switch_launcher/src/features/power/models/sleep_timer_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
@@ -30,6 +31,7 @@ import 'package:switch_launcher/src/features/settings/application/connection_act
 import 'package:switch_launcher/src/features/settings/application/library_summary_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_saver.dart';
+import 'package:switch_launcher/src/features/settings/models/overscan_calibration_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_port.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_provider.dart';
@@ -45,6 +47,7 @@ import 'package:switch_launcher/src/providers/controller_profile_providers.dart'
 import 'package:switch_launcher/src/providers/diagnostics_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/power_providers.dart';
 import 'package:switch_launcher/src/providers/update_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
@@ -180,6 +183,19 @@ class SettingsActions extends _SettingsActionsBase
                 RemoveTarget.interfaceSettings,
                 '',
                 name: '',
+              ),
+            );
+      case SettingsRowAction.calibrateOverscan:
+        final current = ref
+            .read(settingsProvider)
+            .home
+            .overscanSafeAreaFraction;
+        ref
+            .read(modalProvider.notifier)
+            .show(
+              OverscanCalibrationState(
+                initialFraction: current,
+                fraction: current,
               ),
             );
     }

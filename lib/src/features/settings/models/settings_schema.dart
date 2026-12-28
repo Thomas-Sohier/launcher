@@ -81,6 +81,7 @@ enum SettingsRowId {
   refreshCatalogue,
   softwareUpdate,
   systemInformation,
+  storage,
   systemHealth,
   resetSettings,
   wireless,

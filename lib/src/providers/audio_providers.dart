@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:launcher_audio/launcher_audio.dart';
 import 'package:switch_launcher/src/features/audio/application/sound_player.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
 
 /// The sound backend of the running platform. Unknown platforms stay silent
 /// and log why.
@@ -33,4 +34,14 @@ final soundEffectsProvider = Provider<SoundEffects>((ref) {
   final sounds = SoundEffects(output: ref.watch(soundOutputPortProvider));
   ref.onDispose(() => unawaited(sounds.dispose()));
   return sounds;
+});
+
+/// Plays the startup chime once after bootstrap completes, respecting the
+/// user's sound effects enabled and volume settings.
+final startupSoundProvider = Provider<void>((ref) {
+  final sound = ref.read(settingsProvider.select((s) => s.sound));
+  ref.read(soundEffectsProvider)
+    ..enabled = sound.effects
+    ..volume = sound.volume
+    ..play(SoundEffect.startup);
 });

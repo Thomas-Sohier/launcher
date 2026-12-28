@@ -91,7 +91,7 @@ their respective publishers; no game is provided with this project.</sub>
 - **All software**: beyond the row limit (**12** by default, adjustable from 6
   to 100), the *All software* tile (or the *Library* button of the dock) opens
   the whole catalog, filterable with **L/R**, sortable with **+** (recent,
-  A–Z, Z–A) and searchable with **−** (virtual keyboard; **B** clears the
+  A–Z, Z–A, most played) and searchable with **−** (virtual keyboard; **B** clears the
   search before leaving). The tile shows up to three covers (games missing from
   the row first) and, in its last quarter, the number of applications.
   Folders and *All software* are shown as an edge-to-edge grid of at least **5**
@@ -106,11 +106,12 @@ their respective publishers; no game is provided with this project.</sub>
   center over its blurred copy (or the colors of the generated cover), title,
   progress bar (it stops 12 s after the application has taken the screen; clocks
   and animated pictures stop too, nothing is drawn behind the game), performance
-  profile summary, **B** / **Y** hints (touchable). **B** cancels the launch,
+  profile summary with estimated battery life when available, **B** / **Y** hints (touchable). **B** cancels the launch,
   even while waiting for the Steam client; clear notifications at the bottom of
   the screen (success / error, 4 s; failures are told in one translated
-  sentence, the details go to the log) and synthesized sound effects (can be
-  turned off and adjusted via *Effect volume* in *Settings › Audio*).
+  sentence, the details go to the log) and synthesized sound effects including a
+  gentle startup chime (can be turned off and adjusted via *Effect volume* in
+  *Settings › Audio*).
 
 ### Launch, pause and resume
 - **Guide menu**: pauses a `pausable` local application and opens a panel on the
@@ -145,7 +146,8 @@ their respective publishers; no game is provided with this project.</sub>
   menu shows an *Audio output* row to switch with **Left/Right**. Each output
   is named after what it is (*Speakers*, *Headphones*, *HDMI / DisplayPort*,
   *Bluetooth*, *USB audio*) with its icon, and the name of the screen or device
-  underneath when it has one (read with `pw-dump`).
+  underneath when it has one (read with `pw-dump`). The last volume chosen for
+  each output is remembered and restored when switching back.
 - **Screenshots**: pressing the screenshot action (`ui_screenshot`) saves a PNG
   to `~/Pictures/switch-launcher/` via `grim` and shows a confirmation toast.
 - **Charge limit**: *Settings › Power & display › Charge limit* stops charging before
@@ -417,12 +419,14 @@ their respective publishers; no game is provided with this project.</sub>
   back: §*Updates*. *Settings › System › Diagnostics & rescue* provides an
   in-app *Logs* viewer (`launcher.log`, filterable by level and domain),
   *System health* checks (InputPlumber, compositor, NetworkManager, UPower,
-  `umu-run`, MAKO, memory cgroup, storage; a running service shows *Active*),
+  `umu-run`, MAKO, memory cgroup, storage, plus a *Modules & capabilities*
+  summary of detected features and backends; a running service shows *Active*),
   and controller-driven rescue actions (*Reset controller*, *Restart the Wi-Fi*,
-  *Force stop Steam*, *Export config backup*).
-  *Screen off*, *Auto sleep*, *Smart dock mode*, *Charge limit*,
-  *Low battery warning*, *Auto eco mode* (which also switches EPP to `power`
-  when available) and *AC / Battery profile* live in
+  *Force stop Steam*, *Export config backup* / restore via `ConfigBackupService`).
+  *Screen off*, *Auto sleep*, *Sleep timer* (countdown to sleep), *Overscan
+  calibration* (interactive corner-bracket modal), *Smart dock mode*, *Charge
+  limit*, *Low battery warning*, *Auto eco mode* (which also switches EPP to
+  `power` when available) and *AC / Battery profile* live in
   *Settings › Power & display* (hidden automatically when none of those
   capabilities exist on the machine). The AC / Battery profile sets the TDP and
   refresh rate on mains power (25 W, 144 Hz); on battery they are **ceilings**
@@ -441,7 +445,9 @@ their respective publishers; no game is provided with this project.</sub>
   `controller_profiles.json` and applied/restored automatically per session.
   *Game configuration › Performance › Advanced* also exposes *CPU cores*
   (logical cores kept online); *CPU affinity* is automatically disabled on
-  Steam games. Hardware performance reads/writes are serialized through a single
+  Steam games. Per-game profiles also support custom runner (`customRunner`) and
+  environment variable (`customEnv`) overrides. Hardware performance
+  reads/writes are serialized through a single
   re-entrant queue (`PerfProfileApplier`) so live edits, eco caps and restores
   do not race or flicker.
   Joystick ring LEDs show low-battery (red), Eco Max, and charging feedback
@@ -711,6 +717,8 @@ ssh <target> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log
 
 | Key | Default | Effect |
 |---|---|---|
+| `background` / `wallpaper_dim` / `wallpaper_blur` | — / `0.0` / `0.0` | Custom wallpaper path, scrim opacity (`0.0`–`0.8`) and Gaussian blur sigma (`0.0`–`24.0`); dim and blur are omitted when `0.0` |
+| `overscan_safe_area_fraction` | `0.05` | Screen safe-area inset (`0.0`–`0.10`), adjustable via *Settings › Power & display › Overscan calibration* |
 | `accent` | `"#38BDF8"` | Accent / focus color (presets in *Settings › Appearance*: Cyan Bazzite, Steam Blue, Emerald, Amber, Coral, Violet) |
 | `ui_scale` | `1.0` | Global scale (`0.75` to `1.5`) |
 | `animations` | `true` | Interface micro-animations (*Settings › Appearance › Interface animations*); `false`: everything is instant |

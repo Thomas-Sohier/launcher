@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_source_port.dart';
+import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/desktop_entries.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/desktop_entry.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/emulator_library.dart';
@@ -54,6 +55,25 @@ final iconResolverProvider = Provider<IconResolver>(
         ? SourceEnvironment.fromMap(Platform.environment).iconDataDirs
         : const [],
   ),
+);
+
+/// Environment used for automatic freedesktop `.desktop` icon lookup on manual
+/// applications. Replaced in tests by `test/flutter_test_config.dart` so no
+/// test reads the developer's `/usr/share/applications`.
+SourceEnvironment? Function() createAutomaticIconEnvironment = () =>
+    Platform.isLinux ? SourceEnvironment.fromMap(Platform.environment) : null;
+
+/// Cached automatic `.desktop` icon resolver for manual applications.
+final automaticAppIconResolverProvider = Provider<AutomaticAppIconResolver>(
+  (_) =>
+      AutomaticAppIconResolver(environment: createAutomaticIconEnvironment()),
+);
+
+/// Resolves a freedesktop `.desktop` icon path asynchronously for [executable],
+/// cached inside [automaticAppIconResolverProvider].
+final automaticAppIconProvider = FutureProvider.family<String?, String>(
+  (ref, executable) =>
+      ref.watch(automaticAppIconResolverProvider).resolve(executable),
 );
 
 /// Every source kind, each one empty.

@@ -181,7 +181,8 @@ class _ShellHost extends ConsumerWidget {
       ..listen(controllerProfileSyncProvider, (_, _) {})
       ..listen(bootHealthMonitorProvider, (_, _) {})
       ..listen(passiveUpdateCheckProvider, (_, _) {})
-      ..listen(mountRescanProvider, (_, _) {});
+      ..listen(mountRescanProvider, (_, _) {})
+      ..listen(startupSoundProvider, (_, _) {});
 
     final shell = ref.read(shellControllerProvider.notifier);
     return MotionGate(

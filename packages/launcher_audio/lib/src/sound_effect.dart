@@ -27,4 +27,7 @@ enum SoundEffect {
 
   /// Section or settings category switched with L/R.
   section,
+
+  /// The launcher has finished starting up.
+  startup,
 }

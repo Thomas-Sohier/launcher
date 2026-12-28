@@ -103,6 +103,8 @@ final machineCapabilitiesProvider = Provider.autoDispose<MachineCapabilities>((
     rumbleControl: ref.watch(rumbleAvailableProvider).value ?? false,
     hasControllerProfile: ref.watch(controllerProfilePortProvider).isSupported,
     hasDesktopMode: ref.watch(desktopModeAvailableProvider).value ?? false,
+    hasStorageVolumes:
+        ref.watch(storageVolumesProvider).value?.isNotEmpty ?? false,
   );
 });
 
@@ -122,6 +124,17 @@ final _machineValuesProvider = Provider.autoDispose<MachineValues>((ref) {
   final (brightness, volume) = ref.watch(
     quickSettingsProvider.select((q) => (q.brightness, q.volume)),
   );
+  final sleepTimer = ref.watch(
+    sleepTimerProvider.select(
+      (state) => switch (state) {
+        SleepTimerOff() => (0, null),
+        SleepTimerActive(:final total, :final remaining) => (
+          total.inMinutes,
+          (remaining.inSeconds / 60).ceil(),
+        ),
+      },
+    ),
+  );
   return MachineValues(
     loaded: ref.watch(quickValuesReadProvider),
     brightness: brightness,
@@ -136,6 +149,8 @@ final _machineValuesProvider = Provider.autoDispose<MachineValues>((ref) {
     screenRates: ref.watch(_screenRatesProvider),
     controllers: ref.watch(detectedControllersProvider),
     targetGamepad: ref.watch(globalTargetGamepadProvider),
+    sleepTimerMinutes: sleepTimer.$1,
+    sleepTimerRemainingMinutes: sleepTimer.$2,
   );
 });
 

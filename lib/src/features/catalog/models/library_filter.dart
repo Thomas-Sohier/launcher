@@ -63,7 +63,8 @@ enum LibraryFilter {
 enum LibrarySort {
   defaultOrder('Recent'),
   alphabetical('A–Z'),
-  reverseAlphabetical('Z–A');
+  reverseAlphabetical('Z–A'),
+  playTime('Most played');
 
   const LibrarySort(this.label);
 
@@ -74,10 +75,26 @@ enum LibrarySort {
   LibrarySort next() => values[(index + 1) % values.length];
 
   /// [applications] ordered by this sort.
-  List<CatalogApplication> apply(List<CatalogApplication> applications) {
+  ///
+  /// [playTime] uses [playTimes] (total duration per application id) in
+  /// descending order, breaking ties by case-insensitive title then id.
+  List<CatalogApplication> apply(
+    List<CatalogApplication> applications, {
+    Map<String, Duration> playTimes = const {},
+  }) {
     if (this == defaultOrder) return applications;
     final copy = [...applications]
       ..sort((a, b) {
+        if (this == playTime) {
+          final byTime = (playTimes[b.id] ?? Duration.zero).compareTo(
+            playTimes[a.id] ?? Duration.zero,
+          );
+          if (byTime != 0) return byTime;
+          final byTitle = a.title.toLowerCase().compareTo(
+            b.title.toLowerCase(),
+          );
+          return byTitle != 0 ? byTitle : a.id.compareTo(b.id);
+        }
         final cmp = a.title.toLowerCase().compareTo(b.title.toLowerCase());
         final result = cmp != 0 ? cmp : a.id.compareTo(b.id);
         return this == alphabetical ? result : -result;

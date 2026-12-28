@@ -35,11 +35,13 @@ class FocusState {
     this.libraryFilter = LibraryFilter.all,
     this.librarySort = LibrarySort.defaultOrder,
     this.libraryQuery = '',
+    Map<String, Duration> playTimes = const {},
     this.library,
   }) : sections = List.unmodifiable(sections),
        dock = List.unmodifiable(dock),
        folderPath = List.unmodifiable(folderPath),
        rememberedSelectionByPath = Map.unmodifiable(rememberedSelectionByPath),
+       playTimes = Map.unmodifiable(playTimes),
        currentEntries = _entriesOf(
          sections,
          sectionIndex,
@@ -48,6 +50,7 @@ class FocusState {
          libraryFilter,
          librarySort,
          libraryQuery,
+         playTimes,
          library,
        );
 
@@ -67,6 +70,7 @@ class FocusState {
     required this.libraryFilter,
     required this.librarySort,
     required this.libraryQuery,
+    required this.playTimes,
     required this.library,
     required this.currentEntries,
   });
@@ -101,6 +105,10 @@ class FocusState {
   /// open; ephemeral, cleared each time a folder opens or closes.
   final String libraryQuery;
 
+  /// Total play time per application id, used when [librarySort] is
+  /// [LibrarySort.playTime].
+  final Map<String, Duration> playTimes;
+
   /// Tiles of the current view: the section row, or the open folder's
   /// children. Computed once per state and carried over while the view is the
   /// same, so selectors on it only fire when the tiles really change.
@@ -124,6 +132,7 @@ class FocusState {
     LibraryFilter filter,
     LibrarySort sort,
     String query,
+    Map<String, Duration> playTimes,
     AllSoftwareFolder? library,
   ) {
     if (sections.isEmpty) return const [];
@@ -144,7 +153,7 @@ class FocusState {
             : filtered
                   .where((app) => app.title.toLowerCase().contains(needle))
                   .toList(growable: false);
-        nodes = sort.apply(matched);
+        nodes = sort.apply(matched, playTimes: playTimes);
       } else {
         nodes = folder.children;
       }
@@ -230,6 +239,7 @@ class FocusState {
     LibraryFilter? libraryFilter,
     LibrarySort? librarySort,
     String? libraryQuery,
+    Map<String, Duration>? playTimes,
     AllSoftwareFolder? library,
   }) {
     final nextSections = sections == null
@@ -243,11 +253,18 @@ class FocusState {
     final nextFilter = libraryFilter ?? this.libraryFilter;
     final nextSort = librarySort ?? this.librarySort;
     final nextQuery = libraryQuery ?? this.libraryQuery;
+    final nextPlayTimes = playTimes == null
+        ? this.playTimes
+        : Map<String, Duration>.unmodifiable(playTimes);
     final nextLibrary = library ?? this.library;
+    final samePlayTimes =
+        nextSort != LibrarySort.playTime ||
+        _mapEquals(nextPlayTimes, this.playTimes);
     final sameView =
         nextFilter == this.libraryFilter &&
         nextSort == this.librarySort &&
         nextQuery == this.libraryQuery &&
+        samePlayTimes &&
         identical(nextLibrary, this.library) &&
         identical(nextSections, this.sections) &&
         nextSectionIndex == this.sectionIndex &&
@@ -269,6 +286,7 @@ class FocusState {
       libraryFilter: nextFilter,
       librarySort: nextSort,
       libraryQuery: nextQuery,
+      playTimes: nextPlayTimes,
       library: nextLibrary,
       currentEntries: sameView
           ? currentEntries
@@ -280,6 +298,7 @@ class FocusState {
               nextFilter,
               nextSort,
               nextQuery,
+              nextPlayTimes,
               nextLibrary,
             ),
     );
@@ -308,7 +327,8 @@ class FocusState {
           _mapEquals(
             rememberedSelectionByPath,
             other.rememberedSelectionByPath,
-          );
+          ) &&
+          _mapEquals(playTimes, other.playTimes);
 
   @override
   int get hashCode => Object.hash(
@@ -325,6 +345,7 @@ class FocusState {
     identityHashCode(session),
     Object.hashAll(folderPath),
     _mapHash(rememberedSelectionByPath),
+    _mapHash(playTimes),
   );
 }
 

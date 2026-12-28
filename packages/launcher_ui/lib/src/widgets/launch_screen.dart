@@ -26,6 +26,7 @@ class LaunchScreen extends StatefulWidget {
     required this.fallback,
     required this.hints,
     this.profile,
+    this.batteryEstimate,
     this.message,
     this.handedOver = false,
   });
@@ -44,6 +45,9 @@ class LaunchScreen extends StatefulWidget {
 
   /// Summary of the performance profile; null or empty hides it.
   final String? profile;
+
+  /// Estimated remaining battery time while discharging; null or empty hides it.
+  final String? batteryEstimate;
 
   /// Confirmation of a request made during the start; it stands in the hint
   /// bar, before [hints], so nothing else moves.
@@ -252,6 +256,11 @@ class _LaunchScreenState extends State<LaunchScreen> {
                                 ),
                               ),
                       ),
+                      if (widget.batteryEstimate case final estimate?
+                          when estimate.isNotEmpty) ...[
+                        SizedBox(height: launch.statusGap),
+                        Text(estimate, style: style.text.bodyMuted),
+                      ],
                     ],
                   ),
                 ),

@@ -92,7 +92,7 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
 - **Tous les logiciels** : au-delà de la limite de rangée (**12** par défaut,
   réglable de 6 à 100), la tuile *Tous les logiciels* (ou la pastille
   *Bibliothèque* du dock) ouvre tout le catalogue filtrable avec **L/R**,
-  triable avec **+** (récent, A–Z, Z–A) et cherchable avec **−** (clavier
+  triable avec **+** (récent, A–Z, Z–A, plus joués) et cherchable avec **−** (clavier
   virtuel ; **B** efface d'abord la recherche avant de quitter).
   La tuile montre jusqu'à trois jaquettes (d'abord des jeux absents de la
   rangée) et, dans son dernier quart, le nombre de logiciels.
@@ -110,12 +110,13 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   barre de progression (elle s'arrête 12 s après que l'application a pris
   l'écran ; horloges et images animées s'arrêtent aussi, rien n'est dessiné
   derrière le jeu), résumé du profil de
-  performance, rappels **B** / **Y**
+  performance avec l'autonomie estimée quand elle est disponible, rappels **B** / **Y**
   (tactiles). **B** abandonne le lancement, y compris pendant l'attente du
   client Steam ;
   notifications claires en bas d'écran (succès / erreur, 4 s ; les échecs sont
   dits en une phrase traduite, le détail va dans le journal) et effets sonores
-  synthétisés (désactivables et réglables via *Volume des effets* dans *Paramètres › Audio*).
+  synthétisés dont un carillon de démarrage (désactivables et réglables via
+  *Volume des effets* dans *Paramètres › Audio*).
 
 ### Lancer, mettre en pause et reprendre
 - **Menu Guide** : met en pause une application locale `pausable` et ouvre un
@@ -154,7 +155,8 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   la ligne *Sortie audio* pour basculer avec **Gauche/Droite**. Chaque sortie
   porte le nom de ce qu'elle est (*Haut-parleurs*, *Casque*, *HDMI /
   DisplayPort*, *Bluetooth*, *Audio USB*) avec son icône, et dessous le nom de
-  l'écran ou de l'appareil quand il en a un (lu avec `pw-dump`).
+  l'écran ou de l'appareil quand il en a un (lu avec `pw-dump`). Le dernier
+  volume choisi par sortie est mémorisé et rétabli au retour sur celle-ci.
 - **Capture d'écran** : le bouton capture d'écran (`ui_screenshot`) enregistre
   un PNG dans `~/Pictures/switch-launcher/` via `grim` et affiche un toast de
   confirmation.
@@ -440,15 +442,19 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   retour arrière : §*Mises à jour*. *Paramètres › Système › Diagnostic et
   secours* propose un lecteur de *Journal* (`launcher.log`, filtrable par
   niveau et domaine), un bilan *État du système* (InputPlumber, compositeur,
-  NetworkManager, UPower, `umu-run`, MAKO, cgroup mémoire, stockage ; un
-  service en marche est indiqué *Actif*) et des actions de secours à la manette
-  (*Réinitialiser la manette*, *Relancer le Wi-Fi*, *Forcer l'arrêt de Steam*,
-  *Sauvegarder la configuration*). *Extinction de l’écran*, *Veille
-  automatique*, *Mode dock intelligent*, *Limite de charge*, *Alerte batterie
-  faible*, *Mode éco automatique* (qui passe aussi l'EPP en `power` si
-  disponible) et *Profil secteur / batterie* sont dans *Paramètres › Énergie &
-  écran* (catégorie masquée automatiquement si la machine n'expose aucune de
-  ces capacités). Le profil secteur / batterie fixe le TDP et la fréquence sur
+  NetworkManager, UPower, `umu-run`, MAKO, cgroup mémoire, stockage, plus une
+  section *Modules et capacités* résumant les fonctionnalités et backends
+  détectés ; un service en marche est indiqué *Actif*) et des actions de
+  secours à la manette (*Réinitialiser la manette*, *Relancer le Wi-Fi*,
+  *Forcer l'arrêt de Steam*, *Sauvegarder la configuration* / restauration via
+  `ConfigBackupService`). *Extinction de l’écran*, *Veille automatique*,
+  *Minuterie de veille* (compte à rebours avant mise en veille), *Calibrage de
+  l’overscan* (repères aux coins interactifs), *Mode dock intelligent*, *Limite
+  de charge*, *Alerte batterie faible*, *Mode éco automatique* (qui passe aussi
+  l'EPP en `power` si disponible) et *Profil secteur / batterie* sont dans
+  *Paramètres › Énergie & écran* (catégorie masquée automatiquement si la
+  machine n'expose aucune de ces capacités). Le profil secteur / batterie fixe
+  le TDP et la fréquence sur
   secteur (25 W, 144 Hz) ; sur batterie, ce sont des **plafonds** (10 W, 60 Hz
   par défaut) : un jeu réglé plus bas (ou
   en mode *Éco*) garde sa valeur. *Paramètres › Manettes* permet aussi de
@@ -465,6 +471,8 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   appliqués/restaurés automatiquement par session. *Configuration de jeu ›
   Performances › Avancé* expose aussi *Cœurs CPU* (nombre de cœurs logiques
   actifs) ; l'affinité CPU est automatiquement désactivée sur les jeux Steam.
+  Les profils par jeu prennent aussi en charge un lanceur personnalisé
+  (`customRunner`) et des variables d'environnement (`customEnv`).
   Les lectures/écritures matérielles de performance passent par une file
   séquentielle ré-entrante unique (`PerfProfileApplier`) pour éviter les
   courses et le scintillement. Les LEDs des joysticks signalent batterie faible
@@ -744,6 +752,8 @@ ssh <cible> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log"
 
 | Clé | Défaut | Effet |
 |---|---|---|
+| `background` / `wallpaper_dim` / `wallpaper_blur` | — / `0.0` / `0.0` | Chemin du fond d'écran, assombrissement (`0.0`–`0.8`) et flou gaussien (`0.0`–`24.0`) ; assombrissement et flou omis à `0.0` |
+| `overscan_safe_area_fraction` | `0.05` | Marge de sécurité écran (`0.0`–`0.10`), réglable via *Paramètres › Énergie et écran › Calibrage de l’overscan* |
 | `accent` | `"#38BDF8"` | Couleur d'accentuation / focus (prédéfinies dans *Paramètres › Apparence* : Cyan Bazzite, Bleu Steam, Émeraude, Ambre, Corail, Violet) |
 | `ui_scale` | `1.0` | Échelle globale (`0.75` à `1.5`) |
 | `animations` | `true` | Micro-animations de l'interface (*Paramètres › Apparence › Animations de l'interface*) ; `false` : tout est instantané |

@@ -17,7 +17,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/power/application/linux_power.dart';
 import 'package:switch_launcher/src/features/power/application/macos_power.dart';
 import 'package:switch_launcher/src/features/power/application/power_port.dart';
+import 'package:switch_launcher/src/features/power/application/sleep_timer.dart';
 import 'package:switch_launcher/src/features/power/application/windows_power.dart';
+import 'package:switch_launcher/src/features/power/models/sleep_timer_state.dart';
+
+export 'package:switch_launcher/src/features/power/application/sleep_timer.dart'
+    show SleepTimerNotifier, sleepTimerClockProvider, sleepTimerWarningProvider;
 
 final powerPortProvider = Provider<PowerPort>((ref) {
   if (Platform.isLinux) return LinuxPower();
@@ -26,3 +31,8 @@ final powerPortProvider = Provider<PowerPort>((ref) {
   // Unknown platform: the menu still works, confirming reports why it cannot.
   return const UnsupportedPower();
 });
+
+final sleepTimerProvider =
+    NotifierProvider<SleepTimerNotifier, SleepTimerState>(
+      SleepTimerNotifier.new,
+    );

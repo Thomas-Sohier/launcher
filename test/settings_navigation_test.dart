@@ -630,6 +630,8 @@ void main() {
     const everywhere = [
       'Controller low battery warning',
       'Performance profiles',
+      'Sleep timer',
+      'Overscan calibration',
     ];
     const console = MachineCapabilities(
       screenBlanking: true,
@@ -676,6 +678,8 @@ void main() {
       ...sourceDetails,
       ...eco,
       'Performance profiles',
+      'Sleep timer',
+      'Overscan calibration',
     ]);
     // The details of a switch come and go with it.
     expect(
@@ -683,7 +687,15 @@ void main() {
         console,
         const Settings(powerProfile: PowerProfileSettings(enabled: false)),
       ),
-      ['Energy preset', ...screen, ...battery, ...eco, 'Performance profiles'],
+      [
+        'Energy preset',
+        ...screen,
+        ...battery,
+        ...eco,
+        'Performance profiles',
+        'Sleep timer',
+        'Overscan calibration',
+      ],
     );
   });
 

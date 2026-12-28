@@ -93,3 +93,26 @@ class EnergyForecast {
   @override
   int get hashCode => Object.hash(fullWattHours, Object.hashAll(_points));
 }
+
+/// Estimates remaining battery time at [percent] for [game] from the measured
+/// [log], battery capacity [fullWattHours], and optional [tdpWatts] limit.
+/// Returns `null` when capacity, percentage, or measured data are unavailable.
+Duration? estimateRemainingBattery(
+  Map<String, GameEnergy> log, {
+  required String game,
+  required int percent,
+  required double? fullWattHours,
+  int? tdpWatts,
+}) {
+  if (fullWattHours == null || percent <= 0) return null;
+  if (tdpWatts != null) {
+    return EnergyForecast.from(
+      log,
+      game: game,
+      fullWattHours: fullWattHours,
+    ).lifeAt(tdpWatts, percent: percent);
+  }
+  final watts = log[game]?.watts;
+  if (watts == null) return null;
+  return fullChargeAt(watts, fullWattHours * percent / 100);
+}

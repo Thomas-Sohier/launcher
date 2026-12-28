@@ -342,6 +342,8 @@ class Settings extends ConfigValue {
       'smart_dock_enabled': energy.smartDock,
       'quick_menu_complete': quickMenuComplete,
       // Written only when chosen.
+      if (home.wallpaperDim > 0) 'wallpaper_dim': home.wallpaperDim,
+      if (home.wallpaperBlur > 0) 'wallpaper_blur': home.wallpaperBlur,
       if (!trackPlayTime) 'track_play_time': false,
       if (updateChannel != UpdateChannel.stable)
         'update_channel': updateChannel.name,

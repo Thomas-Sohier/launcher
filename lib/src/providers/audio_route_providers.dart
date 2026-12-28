@@ -6,6 +6,8 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_audio/launcher_audio.dart';
+import 'package:switch_launcher/src/features/audio/application/audio_route_volume_store.dart';
+import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 
 AudioRoutePort platformAudioRoute() {
@@ -20,21 +22,53 @@ final audioRoutePortProvider = Provider<AudioRoutePort>(
   (_) => createAudioRoutePort(),
 );
 
+final audioRouteVolumeStoreProvider = Provider<AudioRouteVolumeStore>(
+  (_) => AudioRouteVolumeStore.createDefault(),
+);
+
 final audioRoutesProvider =
     NotifierProvider<AudioRoutesNotifier, List<AudioRoute>>(
       AudioRoutesNotifier.new,
     );
 
 class AudioRoutesNotifier extends Notifier<List<AudioRoute>> {
+  AudioRouteKind? _lastDefaultKind;
+
   @override
   List<AudioRoute> build() => const [];
 
   AudioRoutePort get _port => ref.read(audioRoutePortProvider);
 
+  static AudioRouteKind? _defaultKind(List<AudioRoute> routes) =>
+      routes.where((r) => r.isDefault).firstOrNull?.kind;
+
   Future<void> refresh() async {
     final routes = await _port.listRoutes();
     if (!ref.mounted) return;
+    final previousKind = _lastDefaultKind;
+    final nextKind = _defaultKind(routes);
+    _lastDefaultKind = nextKind;
     state = routes;
+    if (previousKind != null && nextKind != null && nextKind != previousKind) {
+      await _restoreVolumeFor(nextKind);
+    }
+  }
+
+  Future<void> _restoreVolumeFor(AudioRouteKind kind) async {
+    final volumes = await ref.read(audioRouteVolumeStoreProvider).read();
+    final saved = volumes[kind.name];
+    if (!ref.mounted || saved == null) return;
+    try {
+      if (ref.exists(quickLevelsKeeperProvider)) {
+        ref.read(quickLevelsKeeperProvider).markVolumeTouched();
+      }
+      await ref.read(quickSettingsPortProvider).setVolume(saved);
+      Log.audio.info(
+        'restored volume ${(saved * 100).round()}% for ${kind.name}',
+      );
+    } on Object catch (e) {
+      Log.audio.warning('volume not restored for ${kind.name}', e);
+    }
   }
 
   /// Directly selects the audio output route with [id].

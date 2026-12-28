@@ -27,6 +27,7 @@ Float32List renderSoundEffect(SoundEffect effect) {
     SoundEffect.menuOpen => synth.chime(const [1567.98, 2093.0]),
     SoundEffect.menuClose => synth.chime(const [2093.0, 1567.98], gain: .8),
     SoundEffect.section => synth.swish(),
+    SoundEffect.startup => synth.startup(),
   };
   return Float32List.fromList(samples);
 }
@@ -196,6 +197,24 @@ class _Synth {
     }
     _click(out, tau: .0008, gain: .25, highPass: 3500);
     return _finish(out, peak: .46 * gain, reverb: .14);
+  }
+
+  /// Startup: a gentle, warm two-note chime (fifth interval).
+  Float64List startup() {
+    final out = _buffer(.75);
+    const notes = [783.99, 1174.66]; // G5 -> D6
+    for (var i = 0; i < notes.length; i++) {
+      _tone(
+        out,
+        start: i * .11,
+        from: notes[i],
+        attack: .004,
+        tau: .22 + i * .1,
+        gain: i == 0 ? .85 : 1.0,
+        partials: const [(1, 1), (2.0, .14), (3.0, .04)],
+      );
+    }
+    return _finish(out, peak: .44, reverb: .2);
   }
 
   /// L/R: a short band-passed air swish with a soft tick on top.

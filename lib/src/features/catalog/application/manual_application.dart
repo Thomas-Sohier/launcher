@@ -7,7 +7,9 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
+import 'package:switch_launcher/src/features/catalog/application/sources/desktop_entries.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/desktop_entry.dart';
+import 'package:switch_launcher/src/features/catalog/application/sources/source_environment.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/models/game_executable.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
@@ -108,4 +110,99 @@ ApplicationLaunchSpec manualLaunchSpec(
     environment: game.environment,
     processTree: game.processTree,
   );
+}
+
+/// Generic wrapper/interpreter executables whose `.desktop` entry (if any)
+/// must never be matched to a manual application.
+const _genericLaunchers = {
+  'sh',
+  'bash',
+  'zsh',
+  'dash',
+  'env',
+  'flatpak',
+  'steam',
+  'steam-runtime',
+  'wine',
+  'wine64',
+  'proton',
+  'umu-run',
+  'python',
+  'python3',
+  'java',
+  'mono',
+};
+
+String? _executableBasename(String executable) {
+  final trimmed = executable.trim();
+  if (trimmed.isEmpty) return null;
+  final name = p.basename(trimmed).toLowerCase();
+  if (name.isEmpty || name == '.' || name == '..') return null;
+  if (_genericLaunchers.contains(name)) return null;
+  return name;
+}
+
+/// Looks up a freedesktop `.desktop` entry matching [executable]'s basename
+/// and resolves its `Icon=` image path asynchronously.
+///
+/// Reuses [listDesktopFiles], [DesktopEntry.parse] and [IconResolver]. Returns
+/// `null` cleanly when no match is found, on non-Linux without an explicit
+/// [environment], or when directories/files are unreadable. Never throws.
+Future<String?> resolveAutomaticAppIcon(
+  String executable, {
+  SourceEnvironment? environment,
+  IconResolver? icons,
+  bool? isLinux,
+}) async {
+  final target = _executableBasename(executable);
+  if (target == null) return null;
+  final linux = isLinux ?? Platform.isLinux;
+  final env =
+      environment ??
+      (linux ? SourceEnvironment.fromMap(Platform.environment) : null);
+  if (env == null) return null;
+  final resolver = icons ?? IconResolver(env.iconDataDirs);
+  final seen = <String>{};
+  for (final directory in env.desktopApplicationDirs) {
+    await for (final (fileId, file) in listDesktopFiles(Directory(directory))) {
+      if (!seen.add(fileId)) continue;
+      final String text;
+      try {
+        text = await file.readAsString();
+      } on FileSystemException {
+        continue;
+      } on FormatException {
+        continue;
+      }
+      final entry = DesktopEntry.parse(text, desktops: env.currentDesktops);
+      if (entry == null || entry.icon == null || entry.icon!.isEmpty) continue;
+      if (p.basename(entry.argv.first).toLowerCase() != target) continue;
+      final resolved = await resolver.find(entry.icon);
+      if (resolved != null) return resolved;
+    }
+  }
+  return null;
+}
+
+/// Cached, non-throwing automatic `.desktop` icon lookup for manual
+/// applications without an explicit `icon`.
+class AutomaticAppIconResolver {
+  AutomaticAppIconResolver({this.environment, this.icons});
+
+  final SourceEnvironment? environment;
+  final IconResolver? icons;
+  final Map<String, Future<String?>> _cache = {};
+
+  Future<String?> resolve(String executable) {
+    final key = _executableBasename(executable);
+    if (key == null) return Future.value();
+    return _cache.putIfAbsent(
+      key,
+      () => resolveAutomaticAppIcon(
+        executable,
+        environment: environment,
+        icons: icons,
+      ),
+    );
+  }
 }

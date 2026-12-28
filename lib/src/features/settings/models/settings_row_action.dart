@@ -31,4 +31,5 @@ enum SettingsRowAction {
   forceStopSteam,
   exportConfigBackup,
   resetInterface,
+  calibrateOverscan,
 }

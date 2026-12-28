@@ -10,15 +10,19 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_input_inputplumber/launcher_input_inputplumber.dart';
+import 'package:launcher_system_core/launcher_system_core.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/diagnostics/application/file_log_reader.dart';
 import 'package:switch_launcher/src/features/diagnostics/application/linux_rescue.dart';
 import 'package:switch_launcher/src/features/diagnostics/application/linux_system_health.dart';
 import 'package:switch_launcher/src/features/diagnostics/application/log_reader_port.dart';
+import 'package:switch_launcher/src/features/diagnostics/application/module_probe_service.dart';
 import 'package:switch_launcher/src/features/diagnostics/application/rescue_port.dart';
 import 'package:switch_launcher/src/features/diagnostics/application/system_health_port.dart';
 import 'package:switch_launcher/src/features/diagnostics/models/health_check.dart';
+import 'package:switch_launcher/src/features/diagnostics/models/module_status.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/dbus_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log_sink.dart';
 import 'package:switch_launcher/src/shared/system/state_root.dart';
@@ -115,3 +119,25 @@ class SystemHealthNotifier extends AsyncNotifier<List<HealthCheckItem>> {
     state = result;
   }
 }
+
+ModuleProbeService? platformModuleProbe({required DBusHub dbus}) {
+  if (Platform.isLinux) {
+    return ModuleProbeService(programs: ProgramProbe(), dbus: dbus);
+  }
+  return null;
+}
+
+/// Default module probe factory; swapped in `test/flutter_test_config.dart` so
+/// tests never inspect host PATH or D-Bus.
+ModuleProbeService? Function({required DBusHub dbus}) createModuleProbe =
+    platformModuleProbe;
+
+/// Availability of optional host binaries and D-Bus services shown beneath
+/// the main checks in Settings › System › System health.
+final moduleStatusesProvider = FutureProvider.autoDispose<List<ModuleStatus>>((
+  ref,
+) async {
+  final probe = createModuleProbe(dbus: ref.watch(dbusHubProvider));
+  if (probe == null) return const [];
+  return probe.probeAll();
+});

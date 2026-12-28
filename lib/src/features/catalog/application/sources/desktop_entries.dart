@@ -80,21 +80,26 @@ abstract class DesktopFileSource implements AppSourcePort {
 
   /// `.desktop` files below [root] with their desktop file id: the relative
   /// path with `/` turned into `-`, as the spec asks.
-  Stream<(String, File)> _desktopFiles(Directory root) async* {
-    final List<FileSystemEntity> entities;
-    try {
-      entities = await root.list(recursive: true, followLinks: false).toList();
-    } on FileSystemException {
-      return;
-    }
-    entities.sort((a, b) => a.path.compareTo(b.path));
-    for (final entity in entities) {
-      if (entity is File && entity.path.endsWith('.desktop')) {
-        final relative = p.posix.joinAll(
-          p.split(p.relative(entity.path, from: root.path)),
-        );
-        yield (relative.replaceAll('/', '-'), entity);
-      }
+  Stream<(String, File)> _desktopFiles(Directory root) =>
+      listDesktopFiles(root);
+}
+
+/// `.desktop` files below [root] with their desktop file id: the relative path
+/// with `/` turned into `-`, as the freedesktop spec specifies.
+Stream<(String, File)> listDesktopFiles(Directory root) async* {
+  final List<FileSystemEntity> entities;
+  try {
+    entities = await root.list(recursive: true, followLinks: false).toList();
+  } on FileSystemException {
+    return;
+  }
+  entities.sort((a, b) => a.path.compareTo(b.path));
+  for (final entity in entities) {
+    if (entity is File && entity.path.endsWith('.desktop')) {
+      final relative = p.posix.joinAll(
+        p.split(p.relative(entity.path, from: root.path)),
+      );
+      yield (relative.replaceAll('/', '-'), entity);
     }
   }
 }

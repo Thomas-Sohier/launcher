@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +12,9 @@ import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/display_perf/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/energy/application/energy_log.dart';
+import 'package:switch_launcher/src/features/energy/models/energy_forecast.dart';
+import 'package:switch_launcher/src/features/energy/models/game_energy.dart';
 import 'package:switch_launcher/src/features/home/application/launch_profile_latch.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/launch_notice.dart';
 import 'package:switch_launcher/src/features/perf_profiles/application/perf_profile_store.dart';
@@ -18,6 +22,7 @@ import 'package:switch_launcher/src/features/perf_profiles/models/game_perf_prof
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
+import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
@@ -47,6 +52,8 @@ void main() {
       /// Artwork of the application in the catalogue; without one it is not
       /// in the catalogue at all.
       String? artwork,
+      BatteryStatus? battery,
+      Map<String, GameEnergy> energy = const {},
       bool animations = true,
       ValueChanged<TouchTarget>? onTouch,
       double uiScale = 1,
@@ -62,6 +69,11 @@ void main() {
           overrides: [
             lifecycleSnapshotProvider.overrideWith((ref) => events.stream),
             perfProfileStoreProvider.overrideWithValue(store),
+            if (battery != null)
+              batteryPortProvider.overrideWithValue(_FixedBattery(battery)),
+            energyLogStoreProvider.overrideWithValue(
+              MemoryEnergyLogStore(energy),
+            ),
             catalogApplicationsProvider.overrideWithValue([
               if (artwork != null)
                 CatalogApplicationAdapter(
@@ -402,5 +414,140 @@ void main() {
         await tester.pumpWidget(const SizedBox());
       }
     });
+
+    test(
+      'estimateRemainingBattery uses TDP forecast or measured game average',
+      () {
+        final log = {
+          'retroarch': GameEnergy({
+            const EnergyKey(tdpWatts: 10): const PowerAverage(
+              minutes: 20,
+              watts: 15,
+            ),
+          }),
+        };
+        // 50% of 60 Wh = 30 Wh; at 15 W => 2 h 00.
+        expect(
+          estimateRemainingBattery(
+            log,
+            game: 'retroarch',
+            percent: 50,
+            fullWattHours: 60,
+          ),
+          const Duration(hours: 2),
+        );
+        // With custom TDP 10 W => same 15 W => 2 h 00.
+        expect(
+          estimateRemainingBattery(
+            log,
+            game: 'other',
+            percent: 50,
+            fullWattHours: 60,
+            tdpWatts: 10,
+          ),
+          const Duration(hours: 2),
+        );
+        // Unknown game without TDP or missing capacity returns null.
+        expect(
+          estimateRemainingBattery(
+            log,
+            game: 'other',
+            percent: 50,
+            fullWattHours: 60,
+          ),
+          isNull,
+        );
+        expect(
+          estimateRemainingBattery(
+            log,
+            game: 'retroarch',
+            percent: 50,
+            fullWattHours: null,
+          ),
+          isNull,
+        );
+      },
+    );
+
+    testWidgets('shows battery estimate on battery in EN and FR', (
+      tester,
+    ) async {
+      final energy = {
+        'retroarch': GameEnergy({
+          const EnergyKey(tdpWatts: 10): const PowerAverage(
+            minutes: 20,
+            watts: 15,
+          ),
+        }),
+      };
+      // 50% of 60 Wh = 30 Wh at 15 W => 2 h 00.
+      await pump(
+        tester,
+        initial: snapshot(LifecycleState.starting),
+        language: 'en',
+        battery: const BatteryStatus(percent: 50, fullWattHours: 60),
+        energy: energy,
+      );
+      await tester.pump();
+      expect(find.text('~2 h 00 est.'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+
+      await pump(
+        tester,
+        initial: snapshot(LifecycleState.starting),
+        battery: const BatteryStatus(percent: 50, fullWattHours: 60),
+        energy: energy,
+      );
+      await tester.pump();
+      expect(find.text('~2 h 00 estimées'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('hides battery estimate while charging or without forecast', (
+      tester,
+    ) async {
+      final energy = {
+        'retroarch': GameEnergy({
+          const EnergyKey(tdpWatts: 10): const PowerAverage(
+            minutes: 20,
+            watts: 15,
+          ),
+        }),
+      };
+      await pump(
+        tester,
+        initial: snapshot(LifecycleState.starting),
+        language: 'en',
+        battery: const BatteryStatus(
+          percent: 50,
+          charge: BatteryCharge.charging,
+          fullWattHours: 60,
+        ),
+        energy: energy,
+      );
+      expect(find.textContaining('est.'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+
+      await pump(
+        tester,
+        initial: snapshot(LifecycleState.starting),
+        language: 'en',
+        battery: const BatteryStatus(percent: 50, fullWattHours: 60),
+      );
+      expect(find.textContaining('est.'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
   });
+}
+
+class _FixedBattery implements BatteryPort {
+  const _FixedBattery(this.status);
+
+  final BatteryStatus status;
+
+  @override
+  Stream<BatteryStatus?> watch() => Stream.value(status);
+
+  @override
+  Future<void> dispose() async {}
 }

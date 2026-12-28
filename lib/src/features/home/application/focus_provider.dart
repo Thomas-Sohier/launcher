@@ -11,6 +11,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
+import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
@@ -36,12 +37,17 @@ class FocusNotifier extends Notifier<FocusState> {
     });
     ref.listen(retainedSessionProvider, (_, session) => _setSession(session));
     ref.listen(dockProvider, (_, dock) => _setDock(dock));
+    ref.listen(
+      playTimeProvider,
+      (_, next) => state = state.copyWith(playTimes: next.value ?? const {}),
+    );
 
     return FocusState(
       sections: ref.read(sectionsProvider),
       library: ref.read(allSoftwareProvider),
       session: ref.read(retainedSessionProvider),
       dock: ref.read(dockProvider),
+      playTimes: ref.read(playTimeProvider).value ?? const {},
     );
   }
 

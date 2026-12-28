@@ -216,6 +216,12 @@ final List<CatDef> _systemCategories = [
           RowDef('Launcher version', value: (v, s, strings) => kAppVersion),
         ],
       ),
+      const RowDef('Storage', isSectionHeading: true),
+      const RowDef(
+        'Storage volumes',
+        id: SettingsRowId.storage,
+        needs: _storageVolumes,
+      ),
       const RowDef('Services', isSectionHeading: true),
       const RowDef(
         'System health',

@@ -2,12 +2,15 @@
 // walked line by line.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_system_core/launcher_system_core.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/diagnostics/models/health_check.dart';
+import 'package:switch_launcher/src/features/diagnostics/models/module_status.dart';
 import 'package:switch_launcher/src/features/diagnostics/presentation/health_service_line.dart';
 import 'package:switch_launcher/src/features/settings/presentation/grouped_list.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_frame.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/diagnostics_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
@@ -17,6 +20,7 @@ class HealthPage extends ConsumerStatefulWidget {
     this.parentTitle,
     this.selectedIndex,
     this.fixedItems,
+    this.fixedModules,
   });
 
   /// Parent category title shown in the breadcrumb (defaults to `System`).
@@ -27,6 +31,9 @@ class HealthPage extends ConsumerStatefulWidget {
 
   /// Frozen health items for previews and tests.
   final List<HealthCheckItem>? fixedItems;
+
+  /// Frozen module availability items for previews and tests.
+  final List<ModuleStatus>? fixedModules;
 
   @override
   ConsumerState<HealthPage> createState() => _HealthPageState();
@@ -78,6 +85,11 @@ class _HealthPageState extends ConsumerState<HealthPage> {
         widget.fixedItems != null
         ? AsyncData(widget.fixedItems!)
         : ref.watch(systemHealthProvider);
+    final List<ModuleStatus> modules =
+        widget.fixedModules ??
+        (widget.fixedItems != null
+            ? const []
+            : ref.watch(moduleStatusesProvider).value ?? const []);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -118,49 +130,130 @@ class _HealthPageState extends ConsumerState<HealthPage> {
                 ),
               ),
             ),
-            AsyncData(:final value) => _buildList(value),
+            AsyncData(:final value) => _buildList(value, modules),
           },
         ),
       ],
     );
   }
 
-  Widget _buildList(List<HealthCheckItem> items) {
+  Widget _buildList(List<HealthCheckItem> items, List<ModuleStatus> modules) {
     if (_rowKeys.length != items.length) {
       _rowKeys = List<GlobalKey>.generate(items.length, (_) => GlobalKey());
     }
     final style = context.style;
+    final strings = context.launcher.strings;
     return LauncherScrollbar(
       controller: _scrollController,
       child: SingleChildScrollView(
         controller: _scrollController,
         padding: style.settings.listPadding,
         child: SettingsColumn(
-          child: Container(
-            margin: style.surfaces.consoleSectionInset,
-            decoration: style.connections.tableCard(focused: false),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (index, item) in items.indexed)
-                  KeyedSubtree(
-                    key: _rowKeys[index],
-                    child: Touchable(
-                      target: TouchItem(TouchArea.settingsRow, index),
-                      child: GroupedLine(
-                        padding: style.connections.tableLinePadding,
-                        first: index == 0,
-                        last: index == items.length - 1,
-                        focused: widget.selectedIndex == index,
-                        child: HealthServiceLine(item),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                margin: style.surfaces.consoleSectionInset,
+                decoration: style.connections.tableCard(focused: false),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (index, item) in items.indexed)
+                      KeyedSubtree(
+                        key: _rowKeys[index],
+                        child: Touchable(
+                          target: TouchItem(TouchArea.settingsRow, index),
+                          child: GroupedLine(
+                            padding: style.connections.tableLinePadding,
+                            first: index == 0,
+                            last: index == items.length - 1,
+                            focused: widget.selectedIndex == index,
+                            child: HealthServiceLine(item),
+                          ),
+                        ),
                       ),
-                    ),
+                  ],
+                ),
+              ),
+              if (modules.isNotEmpty) ...[
+                SizedBox(height: style.surfaces.consoleSectionGap),
+                Padding(
+                  padding: style.surfaces.consoleSectionInset,
+                  child: ConsoleSectionLabel(
+                    strings.text('Modules & capabilities'),
                   ),
+                ),
+                SizedBox(height: style.surfaces.consoleRowGap),
+                Container(
+                  margin: style.surfaces.consoleSectionInset,
+                  decoration: style.connections.tableCard(focused: false),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (index, module) in modules.indexed)
+                        GroupedLine(
+                          padding: style.connections.tableLinePadding,
+                          first: index == 0,
+                          last: index == modules.length - 1,
+                          child: _ModuleStatusLine(module, strings),
+                        ),
+                    ],
+                  ),
+                ),
               ],
-            ),
+            ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ModuleStatusLine extends StatelessWidget {
+  const _ModuleStatusLine(this.module, this.strings);
+
+  final ModuleStatus module;
+  final AppStrings strings;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style.connections;
+    final colors = context.style.colors;
+    final (label, tone) = switch (module.availability) {
+      ModuleAvailable() => (strings.text('Available'), style.serviceUp),
+      ModuleUnavailable(:final reason) => (
+        switch (reason) {
+          MissingBinary(:final binary) => strings.missingProgram(binary),
+          MissingDbusService(:final service) => strings.serviceUnavailable(
+            service,
+          ),
+          UnsupportedHardware(:final detail) => detail,
+          UnsupportedPlatform() => strings.text('Unavailable'),
+          PermissionDenied(:final detail) => detail,
+        },
+        colors.muted,
+      ),
+    };
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            module.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style.tableValue,
+          ),
+        ),
+        SizedBox(width: style.tableGap),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style.serviceState.copyWith(color: tone),
+          ),
+        ),
+      ],
     );
   }
 }

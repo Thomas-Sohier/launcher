@@ -16,6 +16,7 @@ import 'package:switch_launcher/src/features/session_switch/models/session_switc
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 import 'package:switch_launcher/src/features/settings/application/connection_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
+import 'package:switch_launcher/src/features/settings/models/overscan_calibration_state.dart';
 import 'package:switch_launcher/src/features/settings/models/phone_import_state.dart';
 import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
 import 'package:switch_launcher/src/features/settings/models/wifi_band_state.dart';
@@ -251,6 +252,35 @@ class WifiBandInput extends ShellInput {
               .read(connectionActionsProvider)
               .setWifiBand(choice.network, choice.selected),
         );
+      case NavKey.b:
+        closeModal(SoundEffect.back);
+      default:
+        sfx(SoundEffect.boundary);
+    }
+  }
+}
+
+/// Interactive overscan calibration: arrows ±0.5%, shoulders ±2%, X resets,
+/// A saves and B cancels.
+class OverscanCalibrationInput extends ShellInput {
+  OverscanCalibrationInput(super.ref);
+
+  void handle(NavKey key, OverscanCalibrationState state) {
+    switch (key) {
+      case NavKey.left:
+        moveModal(state.adjusted(-OverscanCalibrationState.step));
+      case NavKey.right:
+        moveModal(state.adjusted(OverscanCalibrationState.step));
+      case NavKey.l:
+        moveModal(state.adjusted(-OverscanCalibrationState.largeStep));
+      case NavKey.r:
+        moveModal(state.adjusted(OverscanCalibrationState.largeStep));
+      case NavKey.x:
+        moveModal(state.reset());
+      case NavKey.a:
+        modal.hide();
+        sfx(SoundEffect.select);
+        run(ref.read(settingsActionsProvider).setOverscan(state.fraction));
       case NavKey.b:
         closeModal(SoundEffect.back);
       default:

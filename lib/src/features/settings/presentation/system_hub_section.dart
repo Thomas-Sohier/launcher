@@ -3,6 +3,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_hardware/launcher_hardware.dart' as hw;
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/diagnostics/models/health_check.dart';
@@ -13,6 +14,7 @@ import 'package:switch_launcher/src/features/settings/presentation/connection_wi
 import 'package:switch_launcher/src/features/settings/presentation/grouped_list.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_rows.dart';
 import 'package:switch_launcher/src/providers/diagnostics_providers.dart';
+import 'package:switch_launcher/src/providers/system_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 class SystemHubSection extends StatelessWidget {
@@ -33,6 +35,7 @@ class SystemHubSection extends StatelessWidget {
         focused: row.focused,
       ),
       SettingsRowId.systemInformation: (_, row) => _MachineCard(row),
+      SettingsRowId.storage: (_, row) => _StorageCard(focused: row.focused),
       SettingsRowId.systemHealth: (_, row) => _HealthCard(focused: row.focused),
       SettingsRowId.resetSettings: (_, row) => ConsoleActionRow(
         icon: row.def.icon,
@@ -171,6 +174,69 @@ class _HealthCard extends ConsumerWidget {
           ],
         ),
       },
+    );
+  }
+}
+
+class _StorageCard extends ConsumerWidget {
+  const _StorageCard({required this.focused});
+
+  final bool focused;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final style = context.style.connections;
+    final strings = context.launcher.strings;
+    final volumes = ref.watch(storageVolumesProvider).value ?? const [];
+    return DecoratedBox(
+      decoration: style.tableCard(focused: focused),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, volume) in volumes.indexed)
+            GroupedLine(
+              padding: style.tableLinePadding,
+              first: index == 0,
+              last: index == volumes.length - 1,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          volume.label == 'Internal'
+                              ? strings.text('Internal')
+                              : volume.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: style.tableValue,
+                        ),
+                        Text(
+                          strings.text(switch (volume.kind) {
+                            hw.StorageVolumeKind.internal => 'Internal',
+                            hw.StorageVolumeKind.sdCard => 'SD card',
+                            hw.StorageVolumeKind.usb => 'USB drive',
+                            hw.StorageVolumeKind.other => 'Other',
+                          }),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: style.serviceDetail,
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: style.tableGap),
+                  if (volume.totalBytes > 0)
+                    Text(
+                      strings.diskFree(volume.freeBytes, volume.totalBytes),
+                      style: style.serviceState,
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

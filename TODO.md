@@ -39,11 +39,8 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   converties en `GameLibraryException` traduisibles dans `manual_application.dart`.
 - [ ] **Fond vidéo** (M7, *roadmap*).
 - [ ] **Plusieurs utilisateurs** : un seul profil aujourd'hui.
-- [ ] **Icônes automatiques** : sans `icon`, une lettre sur dégradé. Chercher
-  l'icône dans le thème freedesktop / le `Icon=` du `.desktop` correspondant à
-  `exec` (Firefox, Kodi… en ont une).
-- [ ] **Overscan** : `overscan_safe_area_fraction` seulement en config ; écran
-  de calibrage (repères aux coins).
+- [x] **Icônes automatiques** : sans `icon`, recherche dans le thème freedesktop et le `Icon=` du `.desktop` correspondant à `exec` (avant repli sur une lettre sur dégradé).
+- [x] **Overscan** : `overscan_safe_area_fraction` réglable via l'écran interactif *Calibrage de l'overscan* (*Paramètres › Énergie et écran*, repères aux coins).
 - [x] **Catégorie Réseau** : *Paramètres › Connexions* (Wi-Fi, Bluetooth,
   WireGuard). L'adresse IP reste dans *Informations système*.
 - [x] **Gestion des applications (vague 3)** : `CatalogSourceKind.local`
@@ -66,8 +63,7 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   Statistiques d'activité).
 - [ ] **Connexions, limites** : pas de réseau Wi-Fi masqué, WEP ou à identifiant
   (802.1X) ; pas d'implémentation hors Linux ni sans NetworkManager.
-- [ ] **Fond d'écran** : couleur unie ou image en config seulement ; pas de
-  choix dans l'interface, pas d'assombrissement ni de flou.
+- [ ] **Fond d'écran** : couleur unie ou image en config seulement (assombrissement `wallpaper_dim` et flou `wallpaper_blur` gérés dans `config.toml`) ; pas encore de choix dans l'interface.
 - [ ] **Navigation revue, à valider sur la console** : avec la vraie manette
   (croix et stick), à 130 %, l'aller-retour entre lignes inégales, le son de
   butée des touches sans effet, **B** depuis *Manettes* ouverte par les
@@ -116,7 +112,7 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   (fréquences, durées), jamais écoutés. Ajuster dans
   `lib/src/features/audio/application/sound_synth.dart` ; audition via
   `dart run tool/play_sounds.dart`.
-- [ ] **Son de démarrage** : absent.
+- [x] **Son de démarrage** : carillon synthétisé (`SoundEffect.startup`), joué une fois après le démarrage quand les effets sonores sont actifs.
 - [ ] **HDMI** : la coupure du premier son n'est qu'atténuée (2,5 s de
   silence entretenu après chaque son). Le premier son après un long repos peut
   être tronqué sur certaines TV ; à mesurer sur la cible.
