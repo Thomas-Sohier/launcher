@@ -231,13 +231,15 @@ class LinuxEpp implements EppPort {
       if (await _isCpuOffline(target)) continue;
       String? current;
       try {
-        current = (await _read(target)).trim();
+        final raw = (await _read(target)).trim();
+        // [SysfsFs] reports a failed read as null, hence empty here.
+        if (raw.isNotEmpty) current = raw;
       } on Object catch (e) {
         if (_isOfflineError(e)) continue;
         // Unreadable before write: still attempt the write so real permission
         // errors are reported cleanly.
       }
-      if (current != null && current.isNotEmpty) {
+      if (current != null) {
         originals[target] = current;
         if (current == pref) {
           matchedAny = true;
@@ -259,8 +261,13 @@ class LinuxEpp implements EppPort {
       if (current != null) {
         try {
           final actual = (await _read(target)).trim();
+          if (actual.isEmpty) {
+            // Went offline right after the write.
+            changed.remove(target);
+            continue;
+          }
           final ok = pref == 'default'
-              ? actual.isNotEmpty && allowed.contains(actual)
+              ? allowed.contains(actual)
               : actual == pref;
           if (!ok) {
             failure = EppException(
@@ -295,10 +302,10 @@ class LinuxEpp implements EppPort {
     }
   }
 
+  /// An offline policy cannot be read: an error, or nothing through [SysfsFs].
   Future<bool> _isTargetOffline(String target) async {
     try {
-      await _read(target);
-      return false;
+      return (await _read(target)).trim().isEmpty;
     } on Object catch (e) {
       return _isOfflineError(e);
     }

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_hardware/launcher_hardware.dart';
+import 'package:launcher_system_core/launcher_system_core.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
 
 void main() {
@@ -172,6 +173,51 @@ void main() {
       expect(writes, {cpu0Pref: 'balance_performance'});
     });
 
+    // An offline core keeps its `policyN` directory, but reads and writes fail
+    // with EBUSY, and SysfsFs reports the failed read as null.
+    test('skips the cpufreq policy of an offline core', () async {
+      final fs = _OfflinePolicyFs(
+        offline: '$base/cpufreq/policy12/energy_performance_preference',
+        files: {
+          cpu0Pref: 'performance\n',
+          cpu0Avail: 'power balance_performance performance\n',
+          '$base/cpufreq/policy0/energy_performance_preference':
+              'performance\n',
+        },
+      );
+      final epp = LinuxEpp(
+        fs: fs,
+        listPolicyDirs: (_) async => const [
+          '$base/cpufreq/policy0',
+          '$base/cpufreq/policy12',
+        ],
+      );
+      await epp.setPreference('balance_performance');
+      expect(
+        fs.files['$base/cpufreq/policy0/energy_performance_preference'],
+        'balance_performance',
+      );
+    });
+
+    test('reports EBUSY from a policy that can still be read', () async {
+      final epp = LinuxEpp(
+        exists: (_) async => true,
+        readFile: (path) async => path == cpu0Avail
+            ? 'power balance_performance performance\n'
+            : 'performance\n',
+        writeFile: (path, _) async => throw FileSystemException(
+          'writeFrom failed',
+          path,
+          const OSError('Device or resource busy', 16),
+        ),
+        listPolicyDirs: (_) async => const ['$base/cpufreq/policy0'],
+      );
+      await expectLater(
+        epp.setPreference('power'),
+        throwsA(isA<EppException>()),
+      );
+    });
+
     test('wraps FileSystemException in EppException', () async {
       final epp = LinuxEpp(
         exists: (_) async => true,
@@ -260,4 +306,27 @@ class _FakeEppPort implements EppPort {
 
   @override
   Future<void> dispose() async {}
+}
+
+/// Sysfs where [offline] exists, but fails every read and write with EBUSY.
+class _OfflinePolicyFs extends MemorySysfsFs {
+  _OfflinePolicyFs({required this.offline, super.files});
+
+  final String offline;
+
+  @override
+  Future<bool> exists(String path) async =>
+      path == offline || await super.exists(path);
+
+  @override
+  Future<void> write(String path, String value) async {
+    if (path == offline) {
+      throw FileSystemException(
+        'writeFrom failed',
+        path,
+        const OSError('Device or resource busy', 16),
+      );
+    }
+    await super.write(path, value);
+  }
 }
