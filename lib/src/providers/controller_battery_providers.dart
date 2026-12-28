@@ -11,7 +11,6 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/domain/gamepad_target.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
-import 'package:switch_launcher/src/features/controllers/application/legion_go_battery_parser.dart';
 import 'package:switch_launcher/src/features/controllers/application/linux_controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
@@ -116,11 +115,7 @@ List<ControllerBattery> visibleControllerBatteries(
   required GamepadTarget targetGamepad,
 }) {
   if (batteries.isEmpty) return const [];
-  final hasLegion = batteries.any(
-    (b) =>
-        b.name == legionGoLeftControllerName ||
-        b.name == legionGoRightControllerName,
-  );
+  final hasDetachable = batteries.any((b) => b.isDetachable);
   final emulatedName = switch (targetGamepad) {
     GamepadTarget.ds5 =>
       'Sony Interactive Entertainment DualSense Wireless Controller',
@@ -130,7 +125,7 @@ List<ControllerBattery> visibleControllerBatteries(
     for (final b in batteries)
       if (!b.isVirtual &&
           !(b.docked && b.charging) &&
-          !(inputPlumberPresent && hasLegion && b.name == emulatedName))
+          !(inputPlumberPresent && hasDetachable && b.name == emulatedName))
         b,
   ];
 }

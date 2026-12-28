@@ -1,8 +1,9 @@
-// Linux sysfs backend for Legion Go joystick ring LEDs
-// (`/sys/class/leds/go:rgb:joystick_rings/`).
+// Linux sysfs backend for controller joystick ring RGB LEDs
+// (e.g. `/sys/class/leds/go:rgb:joystick_rings/` or
+// `/sys/class/leds/go_s:rgb:joystick_rings/`).
 //
-// All attributes are world-writable (-rw-rw-rw-) on Bazzite / hid-lenovo-go,
-// so no root privileges or udev rules are needed.
+// Discovers the first compatible multicolor LED directory under
+// `/sys/class/leds` unless an explicit [basePath] is provided.
 
 import 'dart:io';
 
@@ -12,37 +13,78 @@ import 'package:switch_launcher/src/features/led/application/led_port.dart';
 typedef LedReadFile = Future<String> Function(String path);
 typedef LedWriteFile = Future<void> Function(String path, String value);
 typedef LedFileExists = bool Function(String path);
+typedef LedListDirs = List<String> Function(String root);
 
 Future<String> _defaultRead(String path) => File(path).readAsString();
 Future<void> _defaultWrite(String path, String value) =>
     File(path).writeAsString(value);
 bool _defaultExists(String path) => File(path).existsSync();
+List<String> _defaultListDirs(String root) {
+  final dir = Directory(root);
+  if (!dir.existsSync()) return const [];
+  try {
+    final entries = <String>[];
+    for (final entity in dir.listSync(followLinks: false)) {
+      entries.add(entity.path);
+    }
+    entries.sort();
+    return entries;
+  } on FileSystemException {
+    return const [];
+  }
+}
 
 class LinuxLed implements LedPort {
   LinuxLed({
-    this.basePath = defaultBasePath,
+    String? basePath,
+    this.ledsRoot = defaultLedsRoot,
     LedReadFile? readFile,
     LedWriteFile? writeFile,
     LedFileExists? exists,
-  }) : _read = readFile ?? _defaultRead,
+    LedListDirs? listDirs,
+  }) : _explicitBasePath =
+           basePath ??
+           (exists != null && listDirs == null ? defaultBasePath : null),
+       _read = readFile ?? _defaultRead,
        _write = writeFile ?? _defaultWrite,
-       _exists = exists ?? _defaultExists;
+       _exists = exists ?? _defaultExists,
+       _listDirs = listDirs ?? _defaultListDirs;
 
+  static const defaultLedsRoot = '/sys/class/leds';
   static const defaultBasePath = '/sys/class/leds/go:rgb:joystick_rings';
 
-  final String basePath;
+  final String? _explicitBasePath;
+  final String ledsRoot;
   final LedReadFile _read;
   final LedWriteFile _write;
   final LedFileExists _exists;
+  final LedListDirs _listDirs;
 
-  String get _enabledPath => p.join(basePath, 'enabled');
-  String get _modePath => p.join(basePath, 'mode');
-  String get _profilePath => p.join(basePath, 'profile');
-  String get _effectPath => p.join(basePath, 'effect');
-  String get _brightnessPath => p.join(basePath, 'brightness');
-  String get _maxBrightnessPath => p.join(basePath, 'max_brightness');
-  String get _multiIntensityPath => p.join(basePath, 'multi_intensity');
-  String get _multiMaxIntensityPath => p.join(basePath, 'multi_max_intensity');
+  String? _cachedBasePath;
+  bool _probed = false;
+
+  String? _resolveBasePath() {
+    if (_explicitBasePath != null) return _explicitBasePath;
+    if (_probed) return _cachedBasePath;
+    _probed = true;
+    final candidates = _listDirs(ledsRoot);
+    String? fallback;
+    for (final dir in candidates) {
+      if (!_hasLedAttributes(dir)) continue;
+      final name = p.basename(dir).toLowerCase();
+      if (name.contains('joystick_rings')) {
+        return _cachedBasePath = dir;
+      }
+      if (fallback == null && name.contains(':rgb:')) {
+        fallback = dir;
+      }
+    }
+    return _cachedBasePath = fallback;
+  }
+
+  bool _hasLedAttributes(String dir) =>
+      _exists(p.join(dir, 'enabled')) &&
+      _exists(p.join(dir, 'multi_intensity'));
 
   /// After startup or a USB disconnect/timeout, `hid-lenovo-go` can keep
   /// `mode=custom`/`effect=monocolor` cached in sysfs while the hardware is
@@ -50,16 +92,23 @@ class LinuxLed implements LedPort {
   bool _needsResync = true;
 
   @override
-  bool get isSupported => _exists(_enabledPath) && _exists(_multiIntensityPath);
+  bool get isSupported {
+    final base = _resolveBasePath();
+    return base != null && _hasLedAttributes(base);
+  }
 
   @override
   Future<void> setOff() async {
-    if (!isSupported) return;
+    final base = _resolveBasePath();
+    if (base == null || !_hasLedAttributes(base)) return;
     try {
-      await _write(_enabledPath, 'false');
+      await _write(p.join(base, 'enabled'), 'false');
     } on Object catch (e) {
       final gone = _isDeviceGone(e);
-      if (gone) _needsResync = true;
+      if (gone) {
+        _needsResync = true;
+        _probed = false;
+      }
       throw LedException(
         'Could not turn LEDs off: $e',
         deviceUnavailable: gone,
@@ -69,10 +118,19 @@ class LinuxLed implements LedPort {
 
   @override
   Future<void> setColor(LedColor color, {int brightnessPercent = 20}) async {
-    if (!isSupported) return;
+    final base = _resolveBasePath();
+    if (base == null || !_hasLedAttributes(base)) return;
+    final enabledPath = p.join(base, 'enabled');
+    final modePath = p.join(base, 'mode');
+    final profilePath = p.join(base, 'profile');
+    final effectPath = p.join(base, 'effect');
+    final brightnessPath = p.join(base, 'brightness');
+    final maxBrightnessPath = p.join(base, 'max_brightness');
+    final multiIntensityPath = p.join(base, 'multi_intensity');
+    final multiMaxIntensityPath = p.join(base, 'multi_max_intensity');
     try {
-      final (maxR, maxG, maxB) = await _readMaxRgb();
-      final maxBrightness = await _readMaxBrightness();
+      final (maxR, maxG, maxB) = await _readMaxRgb(multiMaxIntensityPath);
+      final maxBrightness = await _readMaxBrightness(maxBrightnessPath);
       final r = _scale(color.red, maxR);
       final g = _scale(color.green, maxG);
       final b = _scale(color.blue, maxB);
@@ -80,30 +138,33 @@ class LinuxLed implements LedPort {
           .round()
           .clamp(0, maxBrightness);
       if (_needsResync) {
-        if (_exists(_profilePath)) {
-          await _write(_profilePath, '1');
+        if (_exists(profilePath)) {
+          await _write(profilePath, '1');
         }
-        if (_exists(_modePath)) {
-          await _write(_modePath, 'dynamic');
+        if (_exists(modePath)) {
+          await _write(modePath, 'dynamic');
         }
       }
-      if (_exists(_modePath)) {
-        await _write(_modePath, 'custom');
+      if (_exists(modePath)) {
+        await _write(modePath, 'custom');
       }
-      if (_exists(_effectPath)) {
-        await _write(_effectPath, 'monocolor');
+      if (_exists(effectPath)) {
+        await _write(effectPath, 'monocolor');
       }
-      await _write(_multiIntensityPath, '$r $g $b');
-      if (_exists(_brightnessPath)) {
-        await _write(_brightnessPath, '$brightness');
+      await _write(multiIntensityPath, '$r $g $b');
+      if (_exists(brightnessPath)) {
+        await _write(brightnessPath, '$brightness');
       }
-      await _write(_enabledPath, 'true');
+      await _write(enabledPath, 'true');
       _needsResync = false;
     } on LedException {
       rethrow;
     } on Object catch (e) {
       final gone = _isDeviceGone(e);
-      if (gone) _needsResync = true;
+      if (gone) {
+        _needsResync = true;
+        _probed = false;
+      }
       throw LedException(
         'Could not set LED colour: $e',
         deviceUnavailable: gone,
@@ -122,10 +183,10 @@ class LinuxLed implements LedPort {
   static int _scale(int channel, int max) =>
       (channel.clamp(0, 255) * max / 255).round().clamp(0, max);
 
-  Future<(int, int, int)> _readMaxRgb() async {
-    if (!_exists(_multiMaxIntensityPath)) return (100, 100, 100);
+  Future<(int, int, int)> _readMaxRgb(String multiMaxIntensityPath) async {
+    if (!_exists(multiMaxIntensityPath)) return (100, 100, 100);
     try {
-      final raw = (await _read(_multiMaxIntensityPath)).trim();
+      final raw = (await _read(multiMaxIntensityPath)).trim();
       final parts = raw.split(RegExp(r'\s+'));
       if (parts.length == 3) {
         final r = int.tryParse(parts[0]);
@@ -141,10 +202,10 @@ class LinuxLed implements LedPort {
     return (100, 100, 100);
   }
 
-  Future<int> _readMaxBrightness() async {
-    if (!_exists(_maxBrightnessPath)) return 100;
+  Future<int> _readMaxBrightness(String maxBrightnessPath) async {
+    if (!_exists(maxBrightnessPath)) return 100;
     try {
-      final raw = (await _read(_maxBrightnessPath)).trim();
+      final raw = (await _read(maxBrightnessPath)).trim();
       final parsed = int.tryParse(raw);
       if (parsed != null && parsed > 0) return parsed;
     } on Object {

@@ -75,19 +75,64 @@ void main() {
     });
 
     test('writes preference to all CPU cores', () async {
+      final state = <String, String>{
+        cpu0Avail: 'power balance_power balance_performance performance\n',
+        cpu0Pref: 'balance_performance\n',
+        cpu1Pref: 'balance_performance\n',
+      };
       final writes = <String, String>{};
-      final existing = <String>{cpu0Pref, cpu1Pref, cpu0Avail};
       final epp = LinuxEpp(
-        exists: existing.contains,
-        readFile: (path) async => path == cpu0Avail
-            ? 'power balance_power balance_performance performance\n'
-            : 'balance_performance\n',
-        writeFile: (path, value) async => writes[path] = value,
+        exists: state.containsKey,
+        readFile: (path) async => state[path] ?? '',
+        writeFile: (path, value) async {
+          writes[path] = value;
+          state[path] = '$value\n';
+        },
         listCpuDirs: (_) async => const ['$base/cpu0', '$base/cpu1'],
       );
       await epp.setPreference('power');
       expect(writes, {cpu0Pref: 'power', cpu1Pref: 'power'});
     });
+
+    test(
+      'prefers cpufreq policy directories and rolls back on readback mismatch',
+      () async {
+        const policy0 = '$base/cpufreq/policy0/energy_performance_preference';
+        const policy1 = '$base/cpufreq/policy1/energy_performance_preference';
+        final state = <String, String>{
+          cpu0Pref: 'balance_performance\n',
+          cpu0Avail: 'power balance_performance performance\n',
+          policy0: 'balance_performance\n',
+          policy1: 'balance_performance\n',
+        };
+        final log = <(String, String)>[];
+        final epp = LinuxEpp(
+          exists: state.containsKey,
+          readFile: (path) async => state[path] ?? '',
+          writeFile: (path, value) async {
+            log.add((path, value));
+            // Simulate policy1 silently refusing the new value on readback.
+            if (path == policy1 && value == 'power') return;
+            state[path] = '$value\n';
+          },
+          listPolicyDirs: (_) async => const [
+            '$base/cpufreq/policy0',
+            '$base/cpufreq/policy1',
+          ],
+        );
+        await expectLater(
+          epp.setPreference('power'),
+          throwsA(isA<EppException>()),
+        );
+        // policy0 was written to 'power' then rolled back to 'balance_performance'.
+        expect(state[policy0]?.trim(), 'balance_performance');
+        expect(log, [
+          (policy0, 'power'),
+          (policy1, 'power'),
+          (policy0, 'balance_performance'),
+        ]);
+      },
+    );
 
     test('rejects unknown preferences without writing', () async {
       final writes = <String, String>{};
@@ -114,7 +159,7 @@ void main() {
           if (path == cpu0Avail) return 'power balance_performance\n';
           if (path.endsWith('/cpu12/online')) return '0\n';
           if (path.endsWith('/online')) return '1\n';
-          return 'performance\n';
+          return '${writes[path] ?? 'performance'}\n';
         },
         writeFile: (path, value) async {
           if (path.contains('/cpu12/')) {

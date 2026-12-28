@@ -342,11 +342,13 @@ const _legionControllers = DetectedControllers(
       name: legionGoLeftControllerName,
       percent: 82,
       docked: true,
+      side: ControllerSide.left,
     ),
     ControllerBattery(
       name: legionGoRightControllerName,
       percent: 76,
       docked: true,
+      side: ControllerSide.right,
     ),
   ],
 );

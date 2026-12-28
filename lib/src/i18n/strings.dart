@@ -1396,7 +1396,7 @@ const _fr = <String, String>{
   'Grid density': 'Densité de grille',
   'Automatic sources': 'Sources automatiques',
   'Devices': 'Périphériques',
-  'Feedback & lighting': 'Retour haptique et LEDs Legion Go',
+  'Feedback & lighting': 'Retour haptique et éclairage',
   'Power & display': 'Énergie et écran',
   'Device': 'Appareil',
   'System information': 'Informations système',
@@ -1620,15 +1620,15 @@ const _fr = <String, String>{
   'TrueStrike controllers, InputPlumber, Guide button, vibration and joystick LED rings':
       'Manettes TrueStrike, InputPlumber, bouton Guide, vibrations et anneaux LED joysticks',
   'System accent colour': 'Couleur d’accent du système',
-  'Applies uniformly to active tiles, segments, sliders, icons and Legion Go LED rings.':
-      'S’applique de manière uniforme aux tuiles actives, segments, jauges, icônes et anneaux LED Legion Go.',
+  'Applies uniformly to active tiles, segments, sliders, icons and LED rings.':
+      'S’applique de manière uniforme aux tuiles actives, segments, jauges, icônes et anneaux LED.',
   'Night light': 'Mode nuit',
   'Reduces blue light in the evening': 'Réduit la lumière bleue en soirée',
   'User session': 'Session utilisateur',
   'Local playtime tracking': 'Suivi du temps de jeu local',
   'Records session duration for each application':
       'Enregistre la durée des sessions pour chaque application',
-  'Output and Legion Go speakers': 'Sortie et haut-parleurs Legion Go',
+  'Output and built-in speakers': 'Sortie et haut-parleurs intégrés',
   'Output device': 'Périphérique de sortie',
   'Master volume': 'Volume principal',
   'Input and interface effects': 'Entrée et effets d’interface',
@@ -1789,8 +1789,8 @@ const _fr = <String, String>{
   'Default virtual controller (InputPlumber)':
       'Manette virtuelle par défaut (InputPlumber)',
   'DualSense (Gyro + touchpad)': 'DualSense (Gyro + pavé)',
-  'DualSense mode exposes the Legion Go native gyroscope and right touchpad to supported games.':
-      'Le mode DualSense expose le gyroscope natif et le pavé tactile droit de la Legion Go aux jeux compatibles.',
+  'DualSense mode exposes the native gyroscope and right touchpad to supported games.':
+      'Le mode DualSense expose le gyroscope natif et le pavé tactile droit aux jeux compatibles.',
   'Launcher Guide button': 'Bouton Guide du launcher',
   'Short press to open the in-game overlay':
       'Appui court pour ouvrir l’overlay en jeu',
@@ -1804,7 +1804,7 @@ const _fr = <String, String>{
   'Joystick LEDs (RGB rings)': 'LEDs des joysticks (anneaux RGB)',
   'Accent color': 'Couleur d’accent',
   // Power & display hub.
-  'Legion Go display (8.8″) and dock': 'Écran Legion Go (8,8″) et dock',
+  'Built-in display and dock': 'Écran intégré et dock',
   'Native refresh rate': 'Fréquence d’écran native',
   'Turns off the internal display and routes audio to HDMI when an external display is detected':
       'Éteint l’écran interne et bascule l’audio sur HDMI dès qu’un écran externe est détecté',
@@ -1814,8 +1814,8 @@ const _fr = <String, String>{
   'On battery after the screen turns off':
       'Sur batterie après extinction de l’écran',
   'Limit charge to 80 %': 'Limiter la charge à 80 %',
-  'Preserves battery health while the Legion Go stays plugged in or docked':
-      'Préserve la batterie lorsque la Legion Go reste branchée ou sur dock',
+  'Preserves battery health while the console stays plugged in or docked':
+      'Préserve la batterie lorsque la console reste branchée ou sur dock',
   'Low battery warning (console)': 'Alerte batterie faible (console)',
   'Low battery warning (TrueStrike controllers)':
       'Alerte batterie faible (manettes TrueStrike)',
@@ -1940,8 +1940,7 @@ const _fr = <String, String>{
       'Peut basculer automatiquement vers un autre point d’accès',
   'Hide access point pinning explanation':
       'Masquer l’explication sur le verrouillage de borne',
-  'Why pin the access point on Legion Go / MT7922?':
-      'Pourquoi figer la borne sur Legion Go / MT7922 ?',
+  'Why pin the access point?': 'Pourquoi figer la borne Wi-Fi ?',
   'A network often has several access points (one per band or repeater). While gaming or streaming with Moonlight, searching for a better access point causes stutters — and can even hang some Wi-Fi chips (MT7922) until a reboot.':
       'Un réseau possède souvent plusieurs bornes (une par bande ou par répéteur). En jeu ou en streaming Moonlight, la recherche d’une meilleure borne provoque des saccades — et peut même bloquer certaines puces Wi-Fi (MT7922) jusqu’au redémarrage.',
   'Turn this option off if you move to another room or change routers.':

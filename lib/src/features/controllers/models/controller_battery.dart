@@ -4,6 +4,9 @@ import 'package:flutter/foundation.dart';
 
 enum BatteryLevel { critical, low, normal, high, full, unknown }
 
+/// Side of a detachable split controller half (e.g. left / right handle).
+enum ControllerSide { left, right }
+
 @immutable
 class ControllerBattery {
   const ControllerBattery({
@@ -14,6 +17,7 @@ class ControllerBattery {
     this.docked = false,
     this.isVirtual = false,
     this.inputNode,
+    this.side,
   }) : _level = level;
 
   /// Controller name, e.g. "Xbox Wireless Controller".
@@ -36,6 +40,13 @@ class ControllerBattery {
   /// Whether this battery belongs to an emulated virtual controller (e.g.
   /// InputPlumber's DualSense `uhid` node).
   final bool isVirtual;
+
+  /// Non-null when this battery belongs to one half of a detachable split
+  /// controller.
+  final ControllerSide? side;
+
+  /// Whether this battery belongs to a detachable split controller half.
+  bool get isDetachable => side != null;
 
   /// Coarse level: given by the driver, else derived from [percent].
   BatteryLevel get level =>
@@ -83,9 +94,18 @@ class ControllerBattery {
       other.charging == charging &&
       other.docked == docked &&
       other.isVirtual == isVirtual &&
-      other.inputNode == inputNode;
+      other.inputNode == inputNode &&
+      other.side == side;
 
   @override
-  int get hashCode =>
-      Object.hash(name, percent, level, charging, docked, isVirtual, inputNode);
+  int get hashCode => Object.hash(
+    name,
+    percent,
+    level,
+    charging,
+    docked,
+    isVirtual,
+    inputNode,
+    side,
+  );
 }

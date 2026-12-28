@@ -483,7 +483,7 @@ class _Help extends StatelessWidget {
                   strings.text(
                     open
                         ? 'Hide access point pinning explanation'
-                        : 'Why pin the access point on Legion Go / MT7922?',
+                        : 'Why pin the access point?',
                   ),
                   style: style.helpLabel,
                 ),

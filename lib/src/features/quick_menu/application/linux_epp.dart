@@ -1,8 +1,9 @@
 // Linux sysfs backend for `amd_pstate_epp` / cpufreq
 // `energy_performance_preference`.
 //
-// Writes the chosen preference to every
-// `/sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference`.
+// Discovers cpufreq policies under `/sys/devices/system/cpu/cpufreq/policy*`
+// (falling back to `cpu*/cpufreq`), skips offline CPUs, verifies writes by
+// readback, and rolls back previously written policies if a later write fails.
 // Write access is granted to the `wheel` group via
 // `deploy/udev/99-switch-launcher-legion-go.rules`.
 
@@ -31,20 +32,48 @@ bool _defaultIsWritable(String path) {
   }
 }
 
-final _cpuDirPattern = RegExp(r'^cpu\d+$');
+final _cpuDirPattern = RegExp(r'^cpu(\d+)$');
+final _policyDirPattern = RegExp(r'^policy(\d+)$');
 
-Future<List<String>> _defaultListCpuDirs(String basePath) async {
-  final dir = Directory(basePath);
-  if (!dir.existsSync()) return const [];
+int _trailingIndex(String path, RegExp pattern) {
+  final match = pattern.firstMatch(p.basename(path));
+  return match == null ? 0 : (int.tryParse(match.group(1)!) ?? 0);
+}
+
+Future<List<String>> _defaultListMatchingDirs(
+  String parentPath,
+  RegExp pattern,
+) async {
+  final dir = Directory(parentPath);
+  if (!await dir.exists()) return const [];
   final dirs = <String>[];
   await for (final entity in dir.list(followLinks: false)) {
-    if (entity is Directory &&
-        _cpuDirPattern.hasMatch(p.basename(entity.path))) {
+    if (entity is Directory && pattern.hasMatch(p.basename(entity.path))) {
       dirs.add(entity.path);
     }
   }
-  dirs.sort();
+  dirs.sort((a, b) {
+    final cmp = _trailingIndex(
+      a,
+      pattern,
+    ).compareTo(_trailingIndex(b, pattern));
+    return cmp != 0 ? cmp : a.compareTo(b);
+  });
   return dirs;
+}
+
+Future<List<String>> _defaultListCpuDirs(String basePath) =>
+    _defaultListMatchingDirs(basePath, _cpuDirPattern);
+
+Future<List<String>> _defaultListPolicyDirs(String cpufreqPath) =>
+    _defaultListMatchingDirs(cpufreqPath, _policyDirPattern);
+
+/// Linux `ENOENT` (2), `EBUSY` (16), `ENODEV` (19): a CPU policy that went
+/// offline between discovery and read/write.
+bool _isOfflineError(Object error) {
+  if (error is! FileSystemException) return false;
+  final code = error.osError?.errorCode;
+  return code == 2 || code == 16 || code == 19;
 }
 
 class LinuxEpp implements EppPort {
@@ -55,12 +84,18 @@ class LinuxEpp implements EppPort {
     EppFileExists? exists,
     EppFileWritable? isWritable,
     EppListCpuDirs? listCpuDirs,
+    EppListCpuDirs? listPolicyDirs,
   }) : _read = readFile ?? _defaultRead,
        _write = writeFile ?? _defaultWrite,
        _exists = exists ?? _defaultExists,
        _isWritable =
            isWritable ?? (exists != null ? (_) => true : _defaultIsWritable),
-       _listCpuDirs = listCpuDirs ?? _defaultListCpuDirs;
+       _listCpuDirs = listCpuDirs ?? _defaultListCpuDirs,
+       _listPolicyDirs =
+           listPolicyDirs ??
+           (listCpuDirs != null
+               ? (_) async => const []
+               : _defaultListPolicyDirs);
 
   static const defaultBasePath = '/sys/devices/system/cpu';
 
@@ -79,6 +114,7 @@ class LinuxEpp implements EppPort {
   final EppFileExists _exists;
   final EppFileWritable _isWritable;
   final EppListCpuDirs _listCpuDirs;
+  final EppListCpuDirs _listPolicyDirs;
 
   String get _cpu0PrefPath =>
       p.join(basePath, 'cpu0', 'cpufreq', 'energy_performance_preference');
@@ -123,6 +159,37 @@ class LinuxEpp implements EppPort {
     }
   }
 
+  Future<List<String>> _resolveTargets() async {
+    final policyDirs = await _listPolicyDirs(p.join(basePath, 'cpufreq'));
+    final policyTargets = <String>[
+      for (final dir in policyDirs)
+        if (_exists(p.join(dir, 'energy_performance_preference')))
+          p.join(dir, 'energy_performance_preference'),
+    ];
+    if (policyTargets.isNotEmpty) return policyTargets;
+
+    final cpuDirs = await _listCpuDirs(basePath);
+    final cpuTargets = <String>[
+      for (final dir in cpuDirs)
+        if (_exists(p.join(dir, 'cpufreq', 'energy_performance_preference')))
+          p.join(dir, 'cpufreq', 'energy_performance_preference'),
+    ];
+    if (cpuTargets.isNotEmpty) return cpuTargets;
+    return [_cpu0PrefPath];
+  }
+
+  Future<bool> _isCpuOffline(String targetPath) async {
+    final parent = p.dirname(targetPath);
+    if (p.basename(parent) != 'cpufreq') return false;
+    final onlinePath = p.join(p.dirname(parent), 'online');
+    if (!_exists(onlinePath)) return false;
+    try {
+      return (await _read(onlinePath)).trim() == '0';
+    } on Object {
+      return false;
+    }
+  }
+
   @override
   Future<String?> read() async {
     if (!isAvailable()) return null;
@@ -143,51 +210,108 @@ class LinuxEpp implements EppPort {
     if (!allowed.contains(pref)) {
       throw EppException('Unsupported EPP preference: $pref');
     }
-    try {
-      final cpuDirs = await _listCpuDirs(basePath);
-      final targets = <String>[
-        for (final dir in cpuDirs)
-          if (_exists(p.join(dir, 'cpufreq', 'energy_performance_preference')))
-            p.join(dir, 'cpufreq', 'energy_performance_preference'),
-      ];
-      if (targets.isEmpty) {
-        await _write(_cpu0PrefPath, pref);
-        return;
+
+    final targets = await _resolveTargets();
+    final originals = <String, String>{};
+    final changed = <String>[];
+    var matchedAny = false;
+    Object? failure;
+
+    for (final target in targets) {
+      if (await _isCpuOffline(target)) continue;
+      String? current;
+      try {
+        current = (await _read(target)).trim();
+      } on Object catch (e) {
+        if (_isOfflineError(e)) continue;
+        // Unreadable before write: still attempt the write so real permission
+        // errors are reported cleanly.
       }
-      var wroteAny = false;
-      Object? lastError;
-      for (final target in targets) {
-        // Offline CPUs (e.g. SMT/core cap) keep their cpufreq sysfs entry but
-        // reject writes with ENODEV/EINVAL: skip them cleanly.
-        final onlinePath = p.join(p.dirname(p.dirname(target)), 'online');
-        if (_exists(onlinePath)) {
-          try {
-            if ((await _read(onlinePath)).trim() == '0') continue;
-          } on Object {
-            // Unreadable `online` file: try writing anyway.
-          }
+      if (current != null && current.isNotEmpty) {
+        originals[target] = current;
+        if (current == pref) {
+          matchedAny = true;
+          continue;
         }
+      }
+      try {
+        await _write(target, pref);
+        changed.add(target);
+        matchedAny = true;
+      } on Object catch (e) {
+        if (_isOfflineError(e) && await _isTargetOffline(target)) {
+          continue;
+        }
+        failure = e;
+        break;
+      }
+      // Verify readback when the target was readable before writing.
+      if (current != null) {
         try {
-          await _write(target, pref);
-          wroteAny = true;
+          final actual = (await _read(target)).trim();
+          final ok = pref == 'default'
+              ? actual.isNotEmpty && allowed.contains(actual)
+              : actual == pref;
+          if (!ok) {
+            failure = EppException(
+              'EPP readback mismatch on $target: expected $pref, got $actual',
+            );
+            break;
+          }
         } on Object catch (e) {
-          lastError = e;
+          if (_isOfflineError(e)) {
+            changed.remove(target);
+            continue;
+          }
+          failure = e;
+          break;
         }
       }
-      if (!wroteAny && lastError != null) {
-        if (lastError is FileSystemException) {
-          throw EppException(
-            'Could not set EPP preference: ${lastError.message}',
-          );
-        }
-        throw EppException('Could not set EPP preference: $lastError');
+    }
+
+    if (failure != null) {
+      await _rollback(changed, originals);
+      if (failure is EppException) throw failure;
+      if (failure is FileSystemException) {
+        throw EppException('Could not set EPP preference: ${failure.message}');
       }
-    } on EppException {
-      rethrow;
-    } on FileSystemException catch (e) {
-      throw EppException('Could not set EPP preference: ${e.message}');
+      throw EppException('Could not set EPP preference: $failure');
+    }
+
+    if (!matchedAny) {
+      throw const EppException(
+        'Could not set EPP preference: no online CPU policies',
+      );
+    }
+  }
+
+  Future<bool> _isTargetOffline(String target) async {
+    try {
+      await _read(target);
+      return false;
     } on Object catch (e) {
-      throw EppException('Could not set EPP preference: $e');
+      return _isOfflineError(e);
+    }
+  }
+
+  Future<void> _rollback(
+    List<String> changed,
+    Map<String, String> originals,
+  ) async {
+    for (final target in changed.reversed) {
+      final original = originals[target];
+      if (original == null) continue;
+      try {
+        final current = (await _read(target)).trim();
+        if (current == original) continue;
+      } on Object {
+        // Proceed with rollback write if unreadable.
+      }
+      try {
+        await _write(target, original);
+      } on Object {
+        // Best-effort rollback: keep restoring remaining policies.
+      }
     }
   }
 

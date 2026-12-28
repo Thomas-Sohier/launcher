@@ -46,6 +46,7 @@ List<ControllerBattery> parseLegionGoBatteryReport(List<int> report) {
   final batteries = <ControllerBattery>[];
   final left = _parseSide(
     name: legionGoLeftControllerName,
+    side: ControllerSide.left,
     percent: report[5],
     status: report[6],
     link: report[12],
@@ -54,6 +55,7 @@ List<ControllerBattery> parseLegionGoBatteryReport(List<int> report) {
 
   final right = _parseSide(
     name: legionGoRightControllerName,
+    side: ControllerSide.right,
     percent: report[7],
     status: report[8],
     link: report[13],
@@ -95,6 +97,7 @@ List<ControllerBattery> parseLegionGoBatteryFile(String content) {
   if (leftPercent != null && leftStatus != null) {
     final left = _parseSide(
       name: legionGoLeftControllerName,
+      side: ControllerSide.left,
       percent: leftPercent,
       status: leftStatus,
       link: values['left_link'],
@@ -107,6 +110,7 @@ List<ControllerBattery> parseLegionGoBatteryFile(String content) {
   if (rightPercent != null && rightStatus != null) {
     final right = _parseSide(
       name: legionGoRightControllerName,
+      side: ControllerSide.right,
       percent: rightPercent,
       status: rightStatus,
       link: values['right_link'],
@@ -119,6 +123,7 @@ List<ControllerBattery> parseLegionGoBatteryFile(String content) {
 
 ControllerBattery? _parseSide({
   required String name,
+  required ControllerSide side,
   required int percent,
   required int status,
   int? link,
@@ -132,5 +137,6 @@ ControllerBattery? _parseSide({
     percent: percent,
     charging: charging,
     docked: link == null ? charging : link == legionGoBatteryLinkDocked,
+    side: side,
   );
 }

@@ -277,8 +277,16 @@ void main() {
         ),
       ],
       batteries: const [
-        ControllerBattery(name: legionGoLeftControllerName, percent: 41),
-        ControllerBattery(name: legionGoRightControllerName, percent: 39),
+        ControllerBattery(
+          name: legionGoLeftControllerName,
+          percent: 41,
+          side: ControllerSide.left,
+        ),
+        ControllerBattery(
+          name: legionGoRightControllerName,
+          percent: 39,
+          side: ControllerSide.right,
+        ),
       ],
     );
     world.select('Controllers');

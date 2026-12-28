@@ -264,6 +264,7 @@ class LinuxSystemMonitor implements SystemMonitorPort {
     int? gpuTempC;
     double? powerWatts;
     int? fanRpm;
+    final amdgpuDirs = <String>[];
 
     final dirs = await _listDirs(p.join(sysClassRoot, 'hwmon'));
     for (final dir in dirs) {
@@ -278,18 +279,7 @@ class LinuxSystemMonitor implements SystemMonitorPort {
       }
 
       if (name == 'amdgpu') {
-        if (gpuTempC == null) {
-          final raw = await _readFile(p.join(dir, 'temp1_input'));
-          final milli = raw == null ? null : int.tryParse(raw.trim());
-          if (milli != null && milli > 0) gpuTempC = (milli / 1000).round();
-        }
-        if (powerWatts == null) {
-          final raw =
-              await _readFile(p.join(dir, 'power1_average')) ??
-              await _readFile(p.join(dir, 'power1_input'));
-          final micro = raw == null ? null : int.tryParse(raw.trim());
-          if (micro != null && micro >= 0) powerWatts = micro / 1000000.0;
-        }
+        amdgpuDirs.add(dir);
       }
 
       if (fanRpm == null) {
@@ -297,6 +287,36 @@ class LinuxSystemMonitor implements SystemMonitorPort {
         final rpm = raw == null ? null : int.tryParse(raw.trim());
         if (rpm != null && rpm >= 0) fanRpm = rpm;
       }
+    }
+
+    // When an external AMD GPU is attached alongside an APU, prefer the
+    // integrated GPU whose hwmon exposes the APU-only `vddnb` rail.
+    String? selectedAmdgpu;
+    if (amdgpuDirs.length == 1) {
+      selectedAmdgpu = amdgpuDirs.first;
+    } else if (amdgpuDirs.length > 1) {
+      for (final dir in amdgpuDirs) {
+        final label = (await _readFile(
+          p.join(dir, 'in1_label'),
+        ))?.trim().toLowerCase();
+        if (label == 'vddnb') {
+          selectedAmdgpu = dir;
+          break;
+        }
+      }
+      selectedAmdgpu ??= amdgpuDirs.first;
+    }
+
+    if (selectedAmdgpu != null) {
+      final rawTemp = await _readFile(p.join(selectedAmdgpu, 'temp1_input'));
+      final milli = rawTemp == null ? null : int.tryParse(rawTemp.trim());
+      if (milli != null && milli > 0) gpuTempC = (milli / 1000).round();
+
+      final rawPower =
+          await _readFile(p.join(selectedAmdgpu, 'power1_average')) ??
+          await _readFile(p.join(selectedAmdgpu, 'power1_input'));
+      final micro = rawPower == null ? null : int.tryParse(rawPower.trim());
+      if (micro != null && micro >= 0) powerWatts = micro / 1000000.0;
     }
 
     return (

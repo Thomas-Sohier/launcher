@@ -77,6 +77,25 @@ void main() {
         throwsA(isA<RumbleException>()),
       );
     });
+
+    test('discovers rumble_intensity under /sys/bus/hid/devices', () async {
+      const discovered =
+          '/sys/bus/hid/devices/0003:17EF:61EB.0001/rumble_intensity';
+      final writes = <String, String>{};
+      final rumble = LinuxRumble(
+        listHidDirs: (_) => const [
+          '/sys/bus/hid/devices/0003:046D:C52B.0001',
+          '/sys/bus/hid/devices/0003:17EF:61EB.0001',
+        ],
+        exists: (path) => path == discovered,
+        readFile: (_) async => 'low\n',
+        writeFile: (path, value) async => writes[path] = value,
+      );
+      expect(rumble.isAvailable(), isTrue);
+      expect(await rumble.read(), RumbleIntensity.low);
+      await rumble.setIntensity(RumbleIntensity.high);
+      expect(writes, {discovered: 'high'});
+    });
   });
 
   group('UnsupportedRumble', () {

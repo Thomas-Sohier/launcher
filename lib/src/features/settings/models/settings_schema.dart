@@ -966,7 +966,7 @@ final List<CatDef> kSettingsSchema = [
         isSectionHeading: true,
         description:
             'Applies uniformly to active tiles, segments, sliders, icons and '
-            'Legion Go LED rings.',
+            'LED rings.',
       ),
       RowDef('Accent colour', editor: _accentEditor, look: RowLook.swatches),
       const RowDef('Readability and behaviour', isSectionHeading: true),
@@ -1122,7 +1122,7 @@ final List<CatDef> kSettingsSchema = [
     LucideIcons.volume2,
     zone: 'Interface',
     [
-      const RowDef('Output and Legion Go speakers', isSectionHeading: true),
+      const RowDef('Output and built-in speakers', isSectionHeading: true),
       RowDef(
         'Output device',
         look: RowLook.segments,
@@ -1341,7 +1341,7 @@ final List<CatDef> kSettingsSchema = [
         machineEditor: _virtualControllerEditor,
         needs: _controllerProfile,
         description:
-            'DualSense mode exposes the Legion Go native gyroscope and right touchpad to supported games.',
+            'DualSense mode exposes the native gyroscope and right touchpad to supported games.',
       ),
       RowDef(
         'Guide button',
@@ -1408,7 +1408,7 @@ final List<CatDef> kSettingsSchema = [
       ),
       // Screen, dock and sleep belong to the console session: elsewhere another
       // session drives the display.
-      const RowDef('Legion Go display (8.8″) and dock', isSectionHeading: true),
+      const RowDef('Built-in display and dock', isSectionHeading: true),
       RowDef(
         'Native refresh rate',
         look: RowLook.segments,
@@ -1468,7 +1468,7 @@ final List<CatDef> kSettingsSchema = [
         needs: _chargeLimit,
         help: chargeLimitHelp,
         description:
-            'Preserves battery health while the Legion Go stays plugged in or docked',
+            'Preserves battery health while the console stays plugged in or docked',
       ),
       RowDef(
         'Low battery warning',

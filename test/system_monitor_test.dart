@@ -136,6 +136,31 @@ MemAvailable:    8192000 kB
     },
   );
 
+  test(
+    'LinuxSystemMonitor picks APU amdgpu (vddnb) when an external AMD GPU is present',
+    () async {
+      final files = <String, String>{
+        '/sys/class/hwmon/hwmon1/name': 'amdgpu\n',
+        '/sys/class/hwmon/hwmon1/temp1_input': '42000\n',
+        '/sys/class/hwmon/hwmon1/power1_average': '85000000\n',
+        '/sys/class/hwmon/hwmon2/name': 'amdgpu\n',
+        '/sys/class/hwmon/hwmon2/in1_label': 'vddnb\n',
+        '/sys/class/hwmon/hwmon2/temp1_input': '67000\n',
+        '/sys/class/hwmon/hwmon2/power1_average': '14500000\n',
+      };
+      final monitor = LinuxSystemMonitor(
+        readFile: (path) async => files[path],
+        listDirs: (path) async => path == '/sys/class/hwmon'
+            ? const ['/sys/class/hwmon/hwmon1', '/sys/class/hwmon/hwmon2']
+            : const [],
+      );
+      final reading = await monitor.read();
+      expect(reading, isNotNull);
+      expect(reading!.gpuTempC, 67);
+      expect(reading.apuPowerWatts, closeTo(14.5, 0.01));
+    },
+  );
+
   test('UnsupportedSystemMonitor returns null', () async {
     const port = UnsupportedSystemMonitor();
     expect(await port.read(), isNull);

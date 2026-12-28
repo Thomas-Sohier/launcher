@@ -5,7 +5,6 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
-import 'package:switch_launcher/src/features/controllers/application/legion_go_battery_parser.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 
@@ -65,7 +64,7 @@ ControllerBattery? controllerBattery(
     };
 
 bool isLeftHalf(ControllerBattery battery) =>
-    battery.name == legionGoLeftControllerName;
+    battery.side == ControllerSide.left;
 
 /// Facts one after the other, parted by a faint dot.
 class FactsLine extends StatelessWidget {

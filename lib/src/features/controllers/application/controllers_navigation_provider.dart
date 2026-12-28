@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_device.dart';
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
-import 'package:switch_launcher/src/features/controllers/application/legion_go_battery_parser.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/models/detected_controllers.dart';
 import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
@@ -165,9 +164,7 @@ final class BluetoothDeviceItem extends ControllersItem {
   int get hashCode => Object.hash(BluetoothDeviceItem, device);
 }
 
-bool _isDetachableBattery(ControllerBattery battery) =>
-    battery.name == legionGoLeftControllerName ||
-    battery.name == legionGoRightControllerName;
+bool _isDetachableBattery(ControllerBattery battery) => battery.isDetachable;
 
 /// Builds the flat, predictable focus list for the Controllers & Bluetooth page.
 /// A connected Bluetooth controller is in both columns: as a controller, then

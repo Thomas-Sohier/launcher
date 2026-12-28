@@ -93,8 +93,16 @@ void main() {
       ];
       final batteries = parseLegionGoBatteryReport(report);
       expect(batteries, const [
-        ControllerBattery(name: legionGoLeftControllerName, percent: 97),
-        ControllerBattery(name: legionGoRightControllerName, percent: 98),
+        ControllerBattery(
+          name: legionGoLeftControllerName,
+          percent: 97,
+          side: ControllerSide.left,
+        ),
+        ControllerBattery(
+          name: legionGoRightControllerName,
+          percent: 98,
+          side: ControllerSide.right,
+        ),
       ]);
     });
 
@@ -110,8 +118,13 @@ void main() {
           percent: 98,
           charging: true,
           docked: true,
+          side: ControllerSide.left,
         ),
-        ControllerBattery(name: legionGoRightControllerName, percent: 96),
+        ControllerBattery(
+          name: legionGoRightControllerName,
+          percent: 96,
+          side: ControllerSide.right,
+        ),
       ]);
     });
 
@@ -130,7 +143,11 @@ void main() {
           0x01, 0x01, 0x01, 0x01, 0x00, 0x03,
         ]),
         const [
-          ControllerBattery(name: legionGoRightControllerName, percent: 96),
+          ControllerBattery(
+            name: legionGoRightControllerName,
+            percent: 96,
+            side: ControllerSide.right,
+          ),
         ],
       );
     });
@@ -151,8 +168,13 @@ right_link=3
           percent: 98,
           charging: true,
           docked: true,
+          side: ControllerSide.left,
         ),
-        ControllerBattery(name: legionGoRightControllerName, percent: 96),
+        ControllerBattery(
+          name: legionGoRightControllerName,
+          percent: 96,
+          side: ControllerSide.right,
+        ),
       ]);
       expect(parseLegionGoBatteryFile('bad=data\n'), isEmpty);
     });
@@ -165,16 +187,19 @@ right_link=3
           percent: 100,
           charging: true,
           docked: true,
+          side: ControllerSide.left,
         );
         const rightDocked = ControllerBattery(
           name: legionGoRightControllerName,
           percent: 100,
           charging: true,
           docked: true,
+          side: ControllerSide.right,
         );
         const rightWireless = ControllerBattery(
           name: legionGoRightControllerName,
           percent: 72,
+          side: ControllerSide.right,
         );
         const emulatedDs5 = ControllerBattery(
           name: 'Sony Interactive Entertainment DualSense Wireless Controller',
@@ -241,6 +266,7 @@ right_link=3
         const rightWireless = ControllerBattery(
           name: legionGoRightControllerName,
           percent: 72,
+          side: ControllerSide.right,
         );
         const emulatedDs5 = ControllerBattery(
           name: 'Sony Interactive Entertainment DualSense Wireless Controller',
@@ -311,8 +337,13 @@ right_link=3
           percent: 98,
           charging: true,
           docked: true,
+          side: ControllerSide.left,
         ),
-        ControllerBattery(name: legionGoRightControllerName, percent: 96),
+        ControllerBattery(
+          name: legionGoRightControllerName,
+          percent: 96,
+          side: ControllerSide.right,
+        ),
       ]);
 
       final stale = LinuxControllerBattery(
@@ -353,8 +384,13 @@ right_link=3
           percent: 98,
           charging: true,
           docked: true,
+          side: ControllerSide.left,
         ),
-        ControllerBattery(name: legionGoRightControllerName, percent: 96),
+        ControllerBattery(
+          name: legionGoRightControllerName,
+          percent: 96,
+          side: ControllerSide.right,
+        ),
       ]);
     });
   });

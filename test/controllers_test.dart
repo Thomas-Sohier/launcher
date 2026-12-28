@@ -419,10 +419,12 @@ void main() {
         percent: 98,
         charging: true,
         docked: true,
+        side: ControllerSide.left,
       );
       const rightJoyCon = ControllerBattery(
         name: legionGoRightControllerName,
         percent: 72,
+        side: ControllerSide.right,
       );
 
       final items = buildControllersItems(
@@ -456,10 +458,12 @@ void main() {
         percent: 98,
         charging: true,
         docked: true,
+        side: ControllerSide.left,
       );
       const rightJoyCon = ControllerBattery(
         name: legionGoRightControllerName,
         percent: 72,
+        side: ControllerSide.right,
       );
 
       await tester.pumpWidget(

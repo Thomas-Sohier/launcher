@@ -150,6 +150,29 @@ void main() {
         );
       }
     });
+
+    test(
+      'discovers joystick_rings LED dynamically under /sys/class/leds',
+      () async {
+        const goS = '/sys/class/leds/go_s:rgb:joystick_rings';
+        final writes = <String, String>{};
+        final existing = <String>{
+          '/sys/class/leds/kbd:rgb:backlight/enabled',
+          '/sys/class/leds/kbd:rgb:backlight/multi_intensity',
+          '$goS/enabled',
+          '$goS/multi_intensity',
+        };
+        final led = LinuxLed(
+          listDirs: (_) => const ['/sys/class/leds/kbd:rgb:backlight', goS],
+          exists: existing.contains,
+          readFile: (_) async => '100',
+          writeFile: (path, value) async => writes[path] = value,
+        );
+        expect(led.isSupported, isTrue);
+        await led.setOff();
+        expect(writes, {'$goS/enabled': 'false'});
+      },
+    );
   });
 
   group('UnsupportedLed', () {

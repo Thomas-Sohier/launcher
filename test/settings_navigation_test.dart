@@ -130,7 +130,7 @@ void main() {
       (cat) => cat.title == 'Power & display',
     );
     final screenHeading = power.rows.indexWhere(
-      (r) => r.label == 'Legion Go display (8.8″) and dock',
+      (r) => r.label == 'Built-in display and dock',
     );
     final batteryHeading = power.rows.indexWhere((r) => r.label == 'Battery');
     expect(
