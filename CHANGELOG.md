@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.3.0 — 2026-12-28
+
+Nouveautés :
+
+- console : stockage SSD/SD/USB, modules système, sauvegarde config, minuterie de veille, calibrage overscan, volume par sortie et overrides par jeu
+- autonomie : Autonomie max en un choix, assistant Optimiser ce jeu, résolution de rendu et limites de batterie tenues
+- navigation : oubli Bluetooth confirmé, sous-pages quittées par B seul, catégories qui retiennent leur ligne
+- navigation : manettes et Bluetooth côte à côte, couleurs choisies dans un bloc
+- ui : barre haute épurée, bouton Steam Big Picture, grille d'un bord à l'autre
+- ui : boutons de l'accueil agrandis et centrés, grille pleine hauteur, sorties audio identifiées
+- ui : thème éclairci, accueil épuré, luminosité grisée sur écran externe
+- ui,theme : refonte 1:1 des maquettes, nettoyage thème et suite verte
+- ui : Bazzite UI migration, ISO Google Studio layout, i18n and store wiring
+- applications : liste des applications installées pour l'ajout manuel
+- réseau : option pour rester sur la borne Wi-Fi en service
+- réseau : page d'un réseau Wi-Fi, choix de la bande et relance du pilote
+- … et 1 autres changements
+
+Corrections :
+
+- énergie : régler l'EPP même quand des cœurs CPU sont coupés
+- navigation : aller-retour exact, B ramène d'où l'on vient, plus de touche muette
+- inputplumber : ignore CEC Remote, filter ForceFeedback loss and verify targets
+- santé : état du système entièrement en français, avertissements du Journal en jaune
+- led : resynchroniser le profil après déconnexion et mettre à jour quick-menu.jpg
+- led,audio,perf : gérer la sourdine, les erreurs LED transitoires et éviter le rebond 144 Hz
+- énergie : ne plus relever le TDP d'un jeu sur batterie
+
+Améliorations :
+
+- architecture : packages modulaires matériel/réseau/audio/bluetooth, socle anti-crash et découpage des gros fichiers
+- matériel : découverte sysfs dynamique LED/vibrations, EPP transactionnel et libellés agnostiques
+- ui : réglages branchés sur un point d'entrée unique, thème commun et code mort retiré
+- game-config : unify GameConfigView, remove legacy GameConfigPage, wire panel refresh
+
 ## 0.2.0 — 2026-12-25
 
 Nouveautés :
