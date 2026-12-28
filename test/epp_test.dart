@@ -2,8 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/epp_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/linux_epp.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
 
 void main() {
@@ -16,12 +15,12 @@ void main() {
 
     test('reports unavailable when cpu0 EPP attribute is missing', () async {
       final epp = LinuxEpp(
-        exists: (_) => false,
+        exists: (_) async => false,
         readFile: (_) async => '',
         writeFile: (_, _) async {},
         listCpuDirs: (_) async => const [],
       );
-      expect(epp.isAvailable(), isFalse);
+      expect(await epp.isAvailable(), isFalse);
       expect(await epp.read(), isNull);
     });
 
@@ -29,13 +28,13 @@ void main() {
       'reports unavailable when cpu0 EPP attribute is not writable',
       () async {
         final epp = LinuxEpp(
-          exists: (_) => true,
-          isWritable: (_) => false,
+          exists: (_) async => true,
+          isWritable: (_) async => false,
           readFile: (_) async => 'balance_performance\n',
           writeFile: (_, _) async {},
           listCpuDirs: (_) async => const ['$base/cpu0'],
         );
-        expect(epp.isAvailable(), isFalse);
+        expect(await epp.isAvailable(), isFalse);
         expect(await epp.read(), isNull);
       },
     );
@@ -47,12 +46,12 @@ void main() {
         cpu0Pref: 'balance_performance\n',
       };
       final epp = LinuxEpp(
-        exists: files.containsKey,
+        exists: (path) async => files.containsKey(path),
         readFile: (path) async => files[path] ?? '',
         writeFile: (_, _) async {},
         listCpuDirs: (_) async => const ['$base/cpu0'],
       );
-      expect(epp.isAvailable(), isTrue);
+      expect(await epp.isAvailable(), isTrue);
       expect(await epp.availablePreferences(), const [
         'default',
         'performance',
@@ -66,7 +65,7 @@ void main() {
 
     test('falls back to safe list when available file is missing', () async {
       final epp = LinuxEpp(
-        exists: (path) => path == cpu0Pref,
+        exists: (path) async => path == cpu0Pref,
         readFile: (_) async => 'power\n',
         writeFile: (_, _) async {},
         listCpuDirs: (_) async => const ['$base/cpu0'],
@@ -82,7 +81,7 @@ void main() {
       };
       final writes = <String, String>{};
       final epp = LinuxEpp(
-        exists: state.containsKey,
+        exists: (path) async => state.containsKey(path),
         readFile: (path) async => state[path] ?? '',
         writeFile: (path, value) async {
           writes[path] = value;
@@ -107,7 +106,7 @@ void main() {
         };
         final log = <(String, String)>[];
         final epp = LinuxEpp(
-          exists: state.containsKey,
+          exists: (path) async => state.containsKey(path),
           readFile: (path) async => state[path] ?? '',
           writeFile: (path, value) async {
             log.add((path, value));
@@ -138,7 +137,7 @@ void main() {
       final writes = <String, String>{};
       final existing = <String>{cpu0Pref, cpu0Avail};
       final epp = LinuxEpp(
-        exists: existing.contains,
+        exists: (path) async => existing.contains(path),
         readFile: (path) async =>
             path == cpu0Avail ? 'power balance_performance\n' : 'power\n',
         writeFile: (path, value) async => writes[path] = value,
@@ -154,7 +153,7 @@ void main() {
     test('skips offline CPUs whose online file is 0', () async {
       final writes = <String, String>{};
       final epp = LinuxEpp(
-        exists: (_) => true,
+        exists: (_) async => true,
         readFile: (path) async {
           if (path == cpu0Avail) return 'power balance_performance\n';
           if (path.endsWith('/cpu12/online')) return '0\n';
@@ -175,7 +174,7 @@ void main() {
 
     test('wraps FileSystemException in EppException', () async {
       final epp = LinuxEpp(
-        exists: (_) => true,
+        exists: (_) async => true,
         readFile: (path) async => path == cpu0Avail
             ? 'power balance_performance\n'
             : throw const FileSystemException('Permission denied', cpu0Pref),
@@ -225,7 +224,7 @@ void main() {
   group('UnsupportedEpp', () {
     test('is inert', () async {
       const epp = UnsupportedEpp();
-      expect(epp.isAvailable(), isFalse);
+      expect(await epp.isAvailable(), isFalse);
       expect(await epp.availablePreferences(), isEmpty);
       expect(await epp.read(), isNull);
       await epp.setPreference('power');
@@ -242,7 +241,7 @@ class _FakeEppPort implements EppPort {
   bool failNextWrite = false;
 
   @override
-  bool isAvailable() => true;
+  Future<bool> isAvailable() async => true;
 
   @override
   Future<List<String>> availablePreferences() async => options;

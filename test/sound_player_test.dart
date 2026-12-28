@@ -3,9 +3,8 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:switch_launcher/src/features/audio/application/sound_output_port.dart';
+import 'package:launcher_audio/launcher_audio.dart';
 import 'package:switch_launcher/src/features/audio/application/sound_player.dart';
-import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 
 void main() {
   group('SoundEffects', () {

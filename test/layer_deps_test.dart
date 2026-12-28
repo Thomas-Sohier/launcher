@@ -40,6 +40,30 @@ void main() {
     expect(imports(gameConfig, settings), isFalse);
   });
 
+  test('aucun backend linux_*.dart n’importe celui d’une autre '
+      'fonctionnalité', () {
+    final backendPattern = RegExp(
+      r'^lib/src/features/([^/]+)/application/linux_[^/]+\.dart$',
+    );
+    final violations = <String>[];
+    for (final file in Directory(
+      'lib/src/features',
+    ).listSync(recursive: true)) {
+      if (file is! File || !file.path.endsWith('.dart')) continue;
+      final path = file.path.replaceAll(r'\', '/');
+      final sourceMatch = backendPattern.firstMatch(path);
+      if (sourceMatch == null) continue;
+      final sourceFeature = sourceMatch.group(1)!;
+      for (final target in _imports(path, file.readAsStringSync())) {
+        final targetMatch = backendPattern.firstMatch(target);
+        if (targetMatch != null && targetMatch.group(1) != sourceFeature) {
+          violations.add('$path → $target');
+        }
+      }
+    }
+    expect(violations, isEmpty, reason: violations.join('\n'));
+  });
+
   test('les formes relative, conditionnelle et package sont résolues', () {
     expect(
       _imports('lib/src/shared/a/b.dart', '''
@@ -56,6 +80,33 @@ import 'package:flutter/widgets.dart';
         'lib/src/providers/z.dart',
       ],
     );
+  });
+
+  test('aucun appel *Sync( dans les paquets système', () {
+    const packages = [
+      'launcher_system_core',
+      'launcher_audio',
+      'launcher_bluetooth',
+      'launcher_network',
+      'launcher_hardware',
+    ];
+    final syncCall = RegExp(r'\b\w+Sync\(');
+    final violations = <String>[];
+    for (final pkg in packages) {
+      final dir = Directory('packages/$pkg/lib');
+      if (!dir.existsSync()) continue;
+      for (final file in dir.listSync(recursive: true)) {
+        if (file is! File || !file.path.endsWith('.dart')) continue;
+        final path = file.path.replaceAll(r'\', '/');
+        final lines = file.readAsLinesSync();
+        for (var i = 0; i < lines.length; i++) {
+          if (syncCall.hasMatch(lines[i])) {
+            violations.add('$path:${i + 1}: ${lines[i].trim()}');
+          }
+        }
+      }
+    }
+    expect(violations, isEmpty, reason: violations.join('\n'));
   });
 }
 

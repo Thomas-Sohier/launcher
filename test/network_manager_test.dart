@@ -7,20 +7,10 @@ import 'dart:io';
 import 'package:dbus/dbus.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_network/launcher_network.dart';
+import 'package:launcher_system_core/launcher_system_core.dart';
 import 'package:path/path.dart' as p;
-import 'package:switch_launcher/src/domain/connection_link.dart';
-import 'package:switch_launcher/src/features/network/application/linux_wifi.dart';
-import 'package:switch_launcher/src/features/network/application/linux_wifi_recovery.dart';
-import 'package:switch_launcher/src/features/network/application/linux_wireguard.dart';
-import 'package:switch_launcher/src/features/network/application/network_exception.dart';
-import 'package:switch_launcher/src/features/network/application/network_manager.dart';
-import 'package:switch_launcher/src/features/network/application/wifi_recovery_port.dart';
-import 'package:switch_launcher/src/features/network/application/wireguard_config.dart';
-import 'package:switch_launcher/src/features/network/models/wifi_details.dart';
-import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
-import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
-import 'package:switch_launcher/src/shared/system/dbus_values.dart';
 
 import 'support/wireguard_samples.dart';
 
@@ -844,6 +834,38 @@ void main() {
         _says('Could not import this configuration'),
       );
     });
+
+    test('fails cleanly without spawning when nmcli is missing', () async {
+      final missing = LinuxWireGuard(
+        source,
+        probe: ProgramProbe(
+          environment: const {'PATH': '/usr/bin'},
+          exists: (_) async => false,
+        ),
+        runner: (exe, args) async {
+          commands.add([exe, ...args]);
+          return ProcessResult(0, 0, '', '');
+        },
+      );
+      await expectLater(
+        missing.importConfig('/x/wg-home.conf'),
+        _says('Could not import this configuration'),
+      );
+      expect(commands, isEmpty);
+    });
+
+    test('DBusNetworkManagerSource opens no bus until first use', () async {
+      var opened = 0;
+      final lazy = DBusNetworkManagerSource(
+        busFactory: () {
+          opened++;
+          throw StateError('no dbus');
+        },
+      );
+      expect(opened, 0);
+      await lazy.close();
+      expect(opened, 0);
+    });
   });
 
   group('Wi-Fi recovery', () {
@@ -927,7 +949,7 @@ void main() {
       'http_phone_import',
     ]) {
       final code = File(
-        'lib/src/features/network/application/$name.dart',
+        'packages/launcher_network/lib/src/$name.dart',
       ).readAsStringSync();
       for (final match in messages.allMatches(code)) {
         found.addAll([?match.group(1), ?match.group(2)]);

@@ -2,7 +2,7 @@
 // the tunnel received, added only once the player agrees.
 
 import 'package:flutter/foundation.dart';
-import 'package:switch_launcher/src/features/network/application/wireguard_config.dart';
+import 'package:launcher_network/launcher_network.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 /// The code is on screen. The page behind it lives as long as this dialog

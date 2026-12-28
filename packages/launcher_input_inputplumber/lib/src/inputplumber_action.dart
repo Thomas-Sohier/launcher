@@ -16,8 +16,8 @@ class GuideTranslation extends InputPlumberTranslation {
 }
 
 /// Action `ui_*` d'InputPlumber → touche de navigation. Table vérifiée dans
-/// `src/input/event/dbus.rs` d'InputPlumber (disposition Xbox : North = Y,
-/// West = X). Action inconnue ou `none` : null.
+/// `src/input/event/dbus.rs` d'InputPlumber (`North` / `BTN_X` → `ui_context`,
+/// `West` / `BTN_Y` → `ui_action`). Action inconnue ou `none` : null.
 InputPlumberTranslation? translateInputPlumberAction(String action) {
   switch (action) {
     case 'ui_up':
@@ -32,9 +32,9 @@ InputPlumberTranslation? translateInputPlumberAction(String action) {
       return const NavTranslation(NavKey.a);
     case 'ui_back':
       return const NavTranslation(NavKey.b);
-    case 'ui_action':
-      return const NavTranslation(NavKey.x);
     case 'ui_context':
+      return const NavTranslation(NavKey.x);
+    case 'ui_action':
       return const NavTranslation(NavKey.y);
     case 'ui_l1':
       return const NavTranslation(NavKey.l);

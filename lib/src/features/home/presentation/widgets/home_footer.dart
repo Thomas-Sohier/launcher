@@ -1,10 +1,10 @@
 // Layer 5 — home footer: thin divider, controller/section info on the left and
 // the contextual button hints on the right, as on the console HOME menu.
 
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controller_battery_glyph.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';

@@ -4,10 +4,10 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_network/launcher_network.dart';
+import 'package:launcher_system_core/launcher_system_core.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/linux_connectivity.dart';
+import 'package:switch_launcher/src/features/connectivity/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
@@ -127,6 +127,26 @@ void main() {
           ),
         ),
       );
+    });
+
+    test('fails cleanly without spawning when probe reports missing', () async {
+      final runner = _Runner();
+      final port = LinuxConnectivity(
+        runner: runner.call,
+        probe: ProgramProbe(
+          environment: const {'PATH': '/usr/bin'},
+          exists: (_) async => false,
+        ),
+      );
+      await expectLater(
+        port.setWifi(on: true),
+        throwsA(isA<ConnectivityException>()),
+      );
+      await expectLater(
+        port.setBluetooth(on: false),
+        throwsA(isA<ConnectivityException>()),
+      );
+      expect(runner.calls, isEmpty);
     });
 
     test('translated messages exist in French', () {

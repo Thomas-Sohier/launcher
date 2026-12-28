@@ -2,10 +2,7 @@ import 'dart:async';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:switch_launcher/src/features/audio/application/sound_mixer.dart';
-import 'package:switch_launcher/src/features/audio/application/sound_output_port.dart';
-import 'package:switch_launcher/src/features/audio/application/sound_synth.dart';
-import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
+import 'package:launcher_audio/launcher_audio.dart';
 import 'package:switch_launcher/src/shared/logging/launcher_logging.dart';
 
 // Worker protocol, kept to plain values:

@@ -5,9 +5,9 @@
 // unknown remaining time) is simply not drawn.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
 import 'package:switch_launcher/src/features/battery/presentation/battery_indicators.dart';
 import 'package:switch_launcher/src/features/network/presentation/network_indicators.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';

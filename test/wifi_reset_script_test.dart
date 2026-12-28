@@ -3,8 +3,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_network/launcher_network.dart';
 import 'package:path/path.dart' as p;
-import 'package:switch_launcher/src/features/network/application/linux_wifi_recovery.dart';
 
 import 'support/fake_bundle.dart';
 

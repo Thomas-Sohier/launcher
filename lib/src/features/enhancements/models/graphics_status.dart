@@ -1,10 +1,10 @@
 // What the graphics engines do under given choices, and what works against
 // itself: one calculation for the quick menu and the game configuration.
 
+import 'package:switch_launcher/src/features/display_perf/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/mako.dart';
 import 'package:switch_launcher/src/features/enhancements/models/optiscaler.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 
 /// MAKO acts when loaded with an output; OptiScaler when something is really
 /// set. A system the machine lacks ([missing]) does nothing.

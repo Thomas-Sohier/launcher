@@ -7,20 +7,19 @@
 // EPP…) only exist where they work.
 
 import 'package:flutter/foundation.dart';
-import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
+import 'package:launcher_audio/launcher_audio.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
+import 'package:launcher_network/launcher_network.dart';
+import 'package:switch_launcher/src/features/display_perf/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/mako.dart'
     as mako_mod;
 import 'package:switch_launcher/src/features/enhancements/models/optiscaler.dart'
     as opti_mod;
 import 'package:switch_launcher/src/features/help/help_bubble_state.dart';
-import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/epp_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
+import 'package:switch_launcher/src/features/pad_sensors/application/pad_sensors_port.dart';
+import 'package:switch_launcher/src/features/perf_profiles/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_presentation.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_port.dart';

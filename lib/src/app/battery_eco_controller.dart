@@ -9,9 +9,9 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:switch_launcher/src/app/in_game_notice.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_eco_state.dart';
-import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';

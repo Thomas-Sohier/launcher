@@ -8,9 +8,9 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_audio/launcher_audio.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
-import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_controller_port.dart';

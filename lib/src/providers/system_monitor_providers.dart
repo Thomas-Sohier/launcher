@@ -4,9 +4,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/features/monitor/application/linux_system_monitor.dart';
-import 'package:switch_launcher/src/features/monitor/application/system_monitor_port.dart';
-import 'package:switch_launcher/src/features/monitor/models/system_telemetry.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
 
 SystemMonitorPort platformSystemMonitor() =>
     Platform.isLinux ? LinuxSystemMonitor() : const UnsupportedSystemMonitor();

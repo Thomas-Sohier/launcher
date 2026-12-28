@@ -1,3 +1,1 @@
-/// User-facing rumble intensity persisted in `config.toml`
-/// (`rumble_intensity`).
-enum RumbleIntensity { off, low, medium, high }
+export 'package:launcher_hardware/launcher_hardware.dart' show RumbleIntensity;

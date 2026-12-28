@@ -8,13 +8,15 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_port.dart';
-import 'package:switch_launcher/src/features/bluetooth/application/linux_bluetooth.dart';
-import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
+import 'package:launcher_bluetooth/launcher_bluetooth.dart';
+import 'package:launcher_system_core/launcher_system_core.dart';
+import 'package:switch_launcher/src/providers/dbus_providers.dart';
 import 'package:switch_launcher/src/providers/stream_notifier.dart';
 
-BluetoothPort platformBluetooth() {
-  if (Platform.isLinux) return LinuxBluetooth(source: DBusBluezSource());
+BluetoothPort platformBluetooth({DBusHub? hub}) {
+  if (Platform.isLinux) {
+    return LinuxBluetooth(source: DBusBluezSource(hub: hub));
+  }
   return const UnsupportedBluetooth();
 }
 
@@ -22,7 +24,9 @@ BluetoothPort platformBluetooth() {
 BluetoothPort Function() createBluetoothPort = platformBluetooth;
 
 final bluetoothPortProvider = Provider<BluetoothPort>((ref) {
-  final port = createBluetoothPort();
+  final port = identical(createBluetoothPort, platformBluetooth)
+      ? platformBluetooth(hub: ref.watch(dbusHubProvider))
+      : createBluetoothPort();
   ref.onDispose(() {
     unawaited(port.dispose());
   });

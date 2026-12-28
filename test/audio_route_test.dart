@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
-import 'package:switch_launcher/src/features/audio/application/linux_audio_route.dart';
+import 'package:launcher_audio/launcher_audio.dart';
+import 'package:launcher_system_core/launcher_system_core.dart';
 import 'package:switch_launcher/src/features/audio/models/audio_route_label.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/audio_route_providers.dart';
@@ -202,6 +202,26 @@ void main() {
         failing.setDefault('999'),
         throwsA(isA<AudioRouteException>()),
       );
+    });
+
+    test('degrades cleanly without spawning when wpctl is missing', () async {
+      var ran = false;
+      final route = LinuxAudioRoute(
+        probe: ProgramProbe(
+          environment: const {'PATH': '/usr/bin'},
+          exists: (_) async => false,
+        ),
+        runner: (_, _) async {
+          ran = true;
+          return ProcessResult(0, 0, '', '');
+        },
+      );
+      expect(await route.listRoutes(), isEmpty);
+      await expectLater(
+        route.setDefault('36'),
+        throwsA(isA<AudioRouteException>()),
+      );
+      expect(ran, isFalse);
     });
   });
 

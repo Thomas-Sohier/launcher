@@ -7,8 +7,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dbus/dbus.dart';
+import 'package:launcher_system_core/launcher_system_core.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
-import 'package:switch_launcher/src/shared/system/command_runner.dart';
 
 /// One event each time the machine comes back from sleep.
 abstract interface class ResumeSource {
@@ -18,9 +18,9 @@ abstract interface class ResumeSource {
 }
 
 class LinuxScreenPower implements ScreenPowerPort {
-  LinuxScreenPower({CommandRunner? runner, ResumeSource? resume})
+  LinuxScreenPower({CommandRunner? runner, ResumeSource? resume, DBusHub? hub})
     : _run = runner ?? Process.run,
-      _resume = resume ?? DBusResumeSource();
+      _resume = resume ?? DBusResumeSource(hub: hub);
 
   final CommandRunner _run;
   final ResumeSource _resume;
@@ -53,16 +53,24 @@ class LinuxScreenPower implements ScreenPowerPort {
 
 /// System bus `org.freedesktop.login1.Manager.PrepareForSleep(false)`.
 class DBusResumeSource implements ResumeSource {
+  DBusResumeSource({DBusHub? hub}) : _hub = hub;
+
+  final DBusHub? _hub;
   DBusClient? _client;
 
   @override
-  Stream<void> get resumed => DBusSignalStream(
-    _client ??= DBusClient.system(),
-    sender: 'org.freedesktop.login1',
-    interface: 'org.freedesktop.login1.Manager',
-    name: 'PrepareForSleep',
-    path: DBusObjectPath('/org/freedesktop/login1'),
-  ).where((signal) => signal.values.firstOrNull == const DBusBoolean(false));
+  Stream<void> get resumed {
+    final hub = _hub;
+    final client = hub != null ? hub.system : (_client ??= DBusClient.system());
+    if (client == null) return const Stream.empty();
+    return DBusSignalStream(
+      client,
+      sender: 'org.freedesktop.login1',
+      interface: 'org.freedesktop.login1.Manager',
+      name: 'PrepareForSleep',
+      path: DBusObjectPath('/org/freedesktop/login1'),
+    ).where((signal) => signal.values.firstOrNull == const DBusBoolean(false));
+  }
 
   @override
   Future<void> close() async => _client?.close();

@@ -4,10 +4,10 @@
 // The top bar draws them `quiet`: one colour, and nothing for what is off.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_network/launcher_network.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:switch_launcher/src/features/network/models/network_status.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
+import 'package:switch_launcher/src/features/connectivity/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 

@@ -314,8 +314,10 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   - *Économie de rétroéclairage* : règle udev installée et droits vérifiés, mais
     écriture refusée (`EBUSY`) après un passage par le Bureau : KWin y met la
     propriété DRM `adaptive backlight modulation` à `off`, et seul le
-    compositeur en place peut la remettre à `sysfs`. À refaire juste après un
-    redémarrage : l'écriture passe-t-elle, et combien de watts gagnés ?
+    compositeur en place peut la remettre à `sysfs`. Après un
+    redémarrage, niveaux 0, 2 et 3 acceptés, sans différence visible à 10 % de
+    luminosité. Gain en watts à mesurer, console au repos et plus lumineuse
+    (`actual_brightness` lu à 0 en jeu, même au niveau 0 : à expliquer).
   - Mode Éco sous le seuil de batterie, veille automatique, débranchement et
     rebranchement : à faire console en main.
   - Gain en watts de la résolution de rendu sur un jeu 3D.

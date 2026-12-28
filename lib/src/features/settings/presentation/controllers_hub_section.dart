@@ -2,11 +2,11 @@
 // schema, and the way to the full screen page in the accent.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_bluetooth/launcher_bluetooth.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
-import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/models/detected_controllers.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controller_summary.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';

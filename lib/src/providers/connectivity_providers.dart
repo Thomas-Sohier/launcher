@@ -7,8 +7,7 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/linux_connectivity.dart';
+import 'package:launcher_network/launcher_network.dart';
 
 ConnectivityPort platformConnectivity() {
   if (Platform.isLinux) return LinuxConnectivity();

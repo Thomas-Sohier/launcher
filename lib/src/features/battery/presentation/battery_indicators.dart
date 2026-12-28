@@ -4,11 +4,10 @@
 // figure of a low battery turns red, and no bolt between the controllers'
 // figures.
 
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
 import 'package:switch_launcher/src/features/battery/presentation/battery_icon.dart';
-import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controller_battery_glyph.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 

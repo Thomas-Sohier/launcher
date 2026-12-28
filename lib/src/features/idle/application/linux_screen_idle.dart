@@ -8,6 +8,7 @@
 import 'dart:async';
 
 import 'package:dbus/dbus.dart';
+import 'package:launcher_system_core/launcher_system_core.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_idle_port.dart';
 
 /// The D-Bus side, injectable so tests never open a bus.
@@ -25,9 +26,10 @@ typedef IdleTimerFactory = Timer Function(Duration, void Function());
 class LinuxScreenIdle implements ScreenIdlePort {
   LinuxScreenIdle({
     ScreenSaverInhibitor? inhibitor,
+    DBusHub? hub,
     this.hold = const Duration(seconds: 60),
     IdleTimerFactory? timer,
-  }) : _inhibitor = inhibitor ?? DBusScreenSaverInhibitor(),
+  }) : _inhibitor = inhibitor ?? DBusScreenSaverInhibitor(hub: hub),
        _timer = timer ?? Timer.new;
 
   /// How long the screen stays awake after the last input.
@@ -90,13 +92,22 @@ class LinuxScreenIdle implements ScreenIdlePort {
 /// connection: one client lives as long as the backend, so a crash releases
 /// it too.
 class DBusScreenSaverInhibitor implements ScreenSaverInhibitor {
+  DBusScreenSaverInhibitor({DBusHub? hub}) : _hub = hub;
+
+  final DBusHub? _hub;
   DBusClient? _client;
 
-  DBusRemoteObject get _object => DBusRemoteObject(
-    _client ??= DBusClient.session(),
-    name: 'org.freedesktop.ScreenSaver',
-    path: DBusObjectPath('/org/freedesktop/ScreenSaver'),
-  );
+  DBusRemoteObject get _object {
+    final hub = _hub;
+    final client = hub != null
+        ? (hub.session ?? (throw StateError('Session D-Bus unavailable')))
+        : (_client ??= DBusClient.session());
+    return DBusRemoteObject(
+      client,
+      name: 'org.freedesktop.ScreenSaver',
+      path: DBusObjectPath('/org/freedesktop/ScreenSaver'),
+    );
+  }
 
   @override
   Future<int?> inhibit() async {

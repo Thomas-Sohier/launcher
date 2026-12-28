@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/backlight.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/cpu_control_source.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/linux_quick_settings.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';

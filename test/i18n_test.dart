@@ -40,8 +40,12 @@ void main() {
           continue;
         }
         var source = file.readAsStringSync();
+        final name = p.basename(file.path);
         // The translation table itself does not count, the methods above it do.
-        if (p.basename(file.path) == 'strings.dart') {
+        if (name.startsWith('strings_fr_')) {
+          continue;
+        }
+        if (name == 'strings.dart') {
           source = source.substring(0, source.indexOf('const _fr = '));
         }
         written.addAll(dartLiterals(source));

@@ -1,17 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_audio/launcher_audio.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/input/page_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/audio/application/sound_player.dart';
-import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
-import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
-import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
 import 'package:switch_launcher/src/features/desktop_mode/application/desktop_mode_port.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
-import 'package:switch_launcher/src/features/rumble/application/rumble_port.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_hints.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
@@ -354,6 +352,9 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
+      final rumbleSub = container.listen(rumbleAvailableProvider, (_, _) {});
+      addTearDown(rumbleSub.close);
+      await container.read(rumbleAvailableProvider.future);
       final navigation = container.read(settingsNavProvider.notifier);
       SettingsNavState nav() => container.read(settingsNavProvider);
       expect(navigation.selectCategory(category('Controllers')), isTrue);
@@ -365,6 +366,7 @@ void main() {
 
       rumble.available = false;
       container.read(_padsProvider.notifier).unplug();
+      await container.read(rumbleAvailableProvider.future);
       await Future<void>.delayed(Duration.zero);
 
       expect(nav().editValue, isNull);
@@ -1016,7 +1018,7 @@ class _FakeRumble extends UnsupportedRumble {
   bool available = true;
 
   @override
-  bool isAvailable() => available;
+  Future<bool> isAvailable() async => available;
 }
 
 final _padsProvider = NotifierProvider<_Pads, List<InputDeviceInfo>>(_Pads.new);

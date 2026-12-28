@@ -643,6 +643,18 @@ demande. Un service root est installé, qui ne sait que recharger le pilote de l
 carte Wi-Fi PCI, avec une règle polkit qui autorise votre utilisateur à démarrer
 ce seul service.
 
+**Vitesse du ventilateur sur Legion Go (`83E1`)** (facultatif, sudo) : le
+module noyau `lenovo_wmi_other` masque le ventilateur par défaut en l'absence
+de la table WMI `capdata_fan`. Activer `expose_all_fans=1` expose `fan1_input`
+dans `hwmon`, lu automatiquement par le launcher dans l'onglet *Performance* :
+
+```bash
+echo 'options lenovo_wmi_other expose_all_fans=1' \
+  | sudo tee /etc/modprobe.d/lenovo-fan.conf
+sudo modprobe -r lenovo_wmi_other
+sudo modprobe lenovo_wmi_other expose_all_fans=1
+```
+
 Depuis un clone : `./deploy/install.sh bazzite` (après `build`), et
 `./deploy/install.sh bazzite-remove` rétablit le mode jeu d'origine.
 

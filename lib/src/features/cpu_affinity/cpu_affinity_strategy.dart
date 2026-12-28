@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:launcher_system_core/launcher_system_core.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
@@ -86,6 +87,37 @@ CpuAffinityStrategy selectCpuAffinityStrategy(
   return NativeCpuAffinityStrategy(commandExists: commandExists);
 }
 
+/// Async variant of [selectCpuAffinityStrategy] that probes `systemd-run` and
+/// `taskset` with [ProgramProbe] without blocking on synchronous filesystem I/O.
+Future<CpuAffinityStrategy> selectCpuAffinityStrategyAsync(
+  ApplicationLaunchSpec spec, {
+  String exeRunner = '',
+  ProgramProbe? probe,
+  bool Function(String command)? commandExists,
+}) async {
+  if (spec.steamAppId != null) {
+    return const NoopCpuAffinityStrategy();
+  }
+  if (_isWineOrProtonLaunch(spec, exeRunner: exeRunner)) {
+    return const WineCpuAffinityStrategy();
+  }
+  if (commandExists != null) {
+    return NativeCpuAffinityStrategy(commandExists: commandExists);
+  }
+  final effectiveProbe = probe ?? ProgramProbe();
+  final (hasSystemdRun, hasTaskset) = await (
+    effectiveProbe.has('systemd-run'),
+    effectiveProbe.has('taskset'),
+  ).wait;
+  return NativeCpuAffinityStrategy(
+    commandExists: (command) => switch (command) {
+      'systemd-run' => hasSystemdRun,
+      'taskset' => hasTaskset,
+      _ => false,
+    },
+  );
+}
+
 bool _isWineOrProtonLaunch(
   ApplicationLaunchSpec spec, {
   required String exeRunner,
@@ -106,6 +138,9 @@ bool _isWineOrProtonLaunch(
       spec.environment.containsKey('PROTONPATH');
 }
 
+/// Legacy synchronous PATH lookup used only when callers omit `commandExists`
+/// and call [selectCpuAffinityStrategy] instead of
+/// [selectCpuAffinityStrategyAsync].
 bool _defaultCommandExists(String command) {
   final pathEnv = Platform.environment['PATH'];
   if (pathEnv == null || pathEnv.isEmpty) return false;

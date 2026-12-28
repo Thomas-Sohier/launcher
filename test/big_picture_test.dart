@@ -15,7 +15,7 @@ import 'package:switch_launcher/src/features/catalog/application/sources/source_
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/dock_action.dart';
-import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
+import 'package:switch_launcher/src/features/perf_profiles/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/providers/big_picture_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';

@@ -6,11 +6,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:launcher_input/launcher_input.dart';
-import 'package:switch_launcher/src/domain/rumble_intensity.dart';
-import 'package:switch_launcher/src/features/rumble/application/linux_evdev_rumble.dart';
-import 'package:switch_launcher/src/features/rumble/application/linux_rumble.dart';
-import 'package:switch_launcher/src/features/rumble/application/rumble_port.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
@@ -35,12 +32,17 @@ final rumblePortProvider = Provider<RumblePort>((ref) {
   return port;
 });
 
+final rumbleAvailableProvider = FutureProvider.autoDispose<bool>((ref) {
+  // Une manette branchée peut apporter ses moteurs : on redemande.
+  ref.watch(gamepadCountProvider);
+  return ref.watch(rumblePortProvider).isAvailable();
+});
+
 /// Keeps the hardware controller rumble intensity in sync with
 /// `rumble_intensity` and re-applies it when new controllers hotplug.
 final rumbleSyncProvider = Provider<void>((ref) {
   final port = ref.watch(rumblePortProvider);
   void apply(RumbleIntensity intensity) {
-    if (!port.isAvailable()) return;
     unawaited(_applyRumble(ref, port, intensity));
   }
 
@@ -65,6 +67,7 @@ Future<void> _applyRumble(
   RumbleIntensity intensity,
 ) async {
   try {
+    if (!await port.isAvailable() || !ref.mounted) return;
     await port.setIntensity(intensity);
   } on Object catch (e) {
     Log.app.warning('rumble: update failed', e);

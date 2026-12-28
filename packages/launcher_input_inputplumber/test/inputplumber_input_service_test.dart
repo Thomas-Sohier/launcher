@@ -234,8 +234,8 @@ void main() {
     expect(nav('ui_right'), NavKey.right);
     expect(nav('ui_accept'), NavKey.a);
     expect(nav('ui_back'), NavKey.b);
-    expect(nav('ui_action'), NavKey.x);
-    expect(nav('ui_context'), NavKey.y);
+    expect(nav('ui_context'), NavKey.x);
+    expect(nav('ui_action'), NavKey.y);
     expect(nav('ui_l1'), NavKey.l);
     expect(nav('ui_r1'), NavKey.r);
     expect(nav('ui_option'), NavKey.plus);

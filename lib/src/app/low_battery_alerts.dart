@@ -6,9 +6,9 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:switch_launcher/src/app/in_game_notice.dart';
 import 'package:switch_launcher/src/features/battery/application/low_battery_tracker.dart';
-import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';

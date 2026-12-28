@@ -4,7 +4,7 @@
 
 import 'package:flutter/foundation.dart';
 
-import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_device.dart';
+import 'package:launcher_bluetooth/launcher_bluetooth.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 /// Rows of the prompt; cancel comes first and is the default.

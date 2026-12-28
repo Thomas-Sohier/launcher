@@ -6,16 +6,17 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_gamescope/launcher_gamescope.dart';
-import 'package:switch_launcher/src/features/cpu_affinity/cpu_topology_port.dart';
-import 'package:switch_launcher/src/features/cpu_affinity/linux_cpu_topology.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/linux_display_perf.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/linux_perf_overlay.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_applier.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
-import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
+import 'package:switch_launcher/src/features/display_perf/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/display_perf/application/linux_display_perf.dart';
+import 'package:switch_launcher/src/features/perf_overlay/application/linux_perf_overlay.dart';
+import 'package:switch_launcher/src/features/perf_overlay/application/perf_overlay_port.dart';
+import 'package:switch_launcher/src/features/perf_profiles/application/perf_profile_applier.dart';
+import 'package:switch_launcher/src/features/perf_profiles/application/perf_profile_store.dart';
+import 'package:switch_launcher/src/features/perf_profiles/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/gamescope/gamescope_session.dart';
+import 'package:switch_launcher/src/gamescope/shared_x11_session.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
@@ -28,7 +29,14 @@ String? _env(String name) {
   return v == null || v.isEmpty ? null : v;
 }
 
-DisplayPerfPort platformDisplayPerf() {
+DisplayPerfPort platformDisplayPerf({SharedX11Session? session}) {
+  if (session != null) {
+    return LinuxDisplayPerf(
+      session: session,
+      ownsSession: false,
+      vrsConfigPath: _env('RADV_FORCE_VRS_CONFIG_FILE'),
+    );
+  }
   if (Platform.isLinux && isGamescopeSession(Platform.environment)) {
     return LinuxDisplayPerf(
       openSession: () => LinuxX11Session.open(watchEvents: false),
@@ -50,7 +58,9 @@ DisplayPerfPort Function() createDisplayPerfPort = platformDisplayPerf;
 PerfOverlayPort Function() createPerfOverlayPort = platformPerfOverlay;
 
 final displayPerfPortProvider = Provider<DisplayPerfPort>((ref) {
-  final port = createDisplayPerfPort();
+  final port = identical(createDisplayPerfPort, platformDisplayPerf)
+      ? platformDisplayPerf(session: ref.watch(gamescopeRootX11Provider))
+      : createDisplayPerfPort();
   ref.onDispose(port.dispose);
   return port;
 });

@@ -1,18 +1,12 @@
 // What A and Y do in Settings › Connections. Failures become toasts.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_network/launcher_network.dart';
 import 'package:switch_launcher/src/domain/connection_link.dart';
 import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_actions.dart';
+import 'package:switch_launcher/src/features/connectivity/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
-import 'package:switch_launcher/src/features/network/application/network_exception.dart';
-import 'package:switch_launcher/src/features/network/application/wifi_port.dart';
-import 'package:switch_launcher/src/features/network/application/wireguard_config.dart';
-import 'package:switch_launcher/src/features/network/application/wireguard_port.dart';
-import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
-import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/settings/models/phone_import_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';

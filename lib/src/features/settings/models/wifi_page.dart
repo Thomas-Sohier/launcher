@@ -1,10 +1,9 @@
 // The page of a saved network: Settings › Connections › Wi-Fi networks › name.
 
 import 'package:flutter/foundation.dart';
+import 'package:launcher_network/launcher_network.dart';
 import 'package:switch_launcher/src/domain/connection_link.dart';
 import 'package:switch_launcher/src/features/help/help_bubble_state.dart';
-import 'package:switch_launcher/src/features/network/models/wifi_details.dart';
-import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 
 /// Its rows, in the order they are displayed.
 enum WifiPageItem {

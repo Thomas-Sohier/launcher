@@ -2,9 +2,9 @@
 // screen or inside Settings: the only place that moves its cursor and asks
 // `GameConfigActions` for a change. ←/→ adjusts at once, as in the quick menu.
 
+import 'package:launcher_audio/launcher_audio.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
-import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_actions.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_values.dart';

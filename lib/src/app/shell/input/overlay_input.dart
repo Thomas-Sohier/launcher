@@ -1,8 +1,8 @@
 // Keys of the Guide menu, over a paused or retained session.
 
+import 'package:launcher_audio/launcher_audio.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
-import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/close_game_state.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';

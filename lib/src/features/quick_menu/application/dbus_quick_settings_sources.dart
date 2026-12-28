@@ -2,7 +2,8 @@
 // (socket AF_UNIX réel = écran bleu Windows) : le port reçoit des factices.
 
 import 'package:dbus/dbus.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/backlight.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
+import 'package:launcher_system_core/launcher_system_core.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/cpu_control_source.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/steamos_manager_source.dart';
 
@@ -18,12 +19,21 @@ const _powerStationCpuPath = '/org/shadowblip/Performance/CPU';
 const _cpuIface = 'org.shadowblip.CPU';
 
 class DBusSteamOsManager implements SteamOsManagerSource {
+  DBusSteamOsManager({DBusHub? hub}) : _hub = hub;
+
+  final DBusHub? _hub;
   DBusClient? _client;
-  DBusRemoteObject get _obj => DBusRemoteObject(
-    _client ??= DBusClient.session(),
-    name: _manager,
-    path: DBusObjectPath(_managerPath),
-  );
+  DBusRemoteObject get _obj {
+    final hub = _hub;
+    final client = hub != null
+        ? (hub.session ?? (throw StateError('Session D-Bus unavailable')))
+        : (_client ??= DBusClient.session());
+    return DBusRemoteObject(
+      client,
+      name: _manager,
+      path: DBusObjectPath(_managerPath),
+    );
+  }
 
   @override
   Future<List<String>> availableProfiles() async => (await _obj.getProperty(
@@ -162,12 +172,21 @@ class DBusSteamOsManager implements SteamOsManagerSource {
 }
 
 class DBusPowerStationCpu implements CpuControlSource {
+  DBusPowerStationCpu({DBusHub? hub}) : _hub = hub;
+
+  final DBusHub? _hub;
   DBusClient? _client;
-  DBusRemoteObject get _obj => DBusRemoteObject(
-    _client ??= DBusClient.system(),
-    name: _powerStation,
-    path: DBusObjectPath(_powerStationCpuPath),
-  );
+  DBusRemoteObject get _obj {
+    final hub = _hub;
+    final client = hub != null
+        ? (hub.system ?? (throw StateError('System D-Bus unavailable')))
+        : (_client ??= DBusClient.system());
+    return DBusRemoteObject(
+      client,
+      name: _powerStation,
+      path: DBusObjectPath(_powerStationCpuPath),
+    );
+  }
 
   @override
   Future<bool?> boostEnabled() async {
@@ -224,12 +243,19 @@ class DBusPowerStationCpu implements CpuControlSource {
 }
 
 class DBusLogindBrightness implements LogindBrightnessSink {
+  DBusLogindBrightness({DBusHub? hub}) : _hub = hub;
+
+  final DBusHub? _hub;
   DBusClient? _client;
 
   @override
   Future<void> set(String subsystem, String device, int value) async {
+    final hub = _hub;
+    final client = hub != null
+        ? (hub.system ?? (throw StateError('System D-Bus unavailable')))
+        : (_client ??= DBusClient.system());
     final obj = DBusRemoteObject(
-      _client ??= DBusClient.system(),
+      client,
       name: 'org.freedesktop.login1',
       path: DBusObjectPath('/org/freedesktop/login1/session/auto'),
     );

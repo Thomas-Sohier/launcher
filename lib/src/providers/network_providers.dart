@@ -9,24 +9,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_network/launcher_network.dart';
 import 'package:switch_launcher/src/domain/connection_link.dart';
-import 'package:switch_launcher/src/features/network/application/http_phone_import.dart';
-import 'package:switch_launcher/src/features/network/application/linux_network.dart';
-import 'package:switch_launcher/src/features/network/application/linux_wifi.dart';
-import 'package:switch_launcher/src/features/network/application/linux_wifi_recovery.dart';
-import 'package:switch_launcher/src/features/network/application/linux_wireguard.dart';
-import 'package:switch_launcher/src/features/network/application/network_exception.dart';
-import 'package:switch_launcher/src/features/network/application/network_manager.dart';
-import 'package:switch_launcher/src/features/network/application/network_port.dart';
-import 'package:switch_launcher/src/features/network/application/phone_import_port.dart';
-import 'package:switch_launcher/src/features/network/application/wifi_port.dart';
-import 'package:switch_launcher/src/features/network/application/wifi_recovery.dart';
-import 'package:switch_launcher/src/features/network/application/wifi_recovery_port.dart';
-import 'package:switch_launcher/src/features/network/application/wireguard_port.dart';
-import 'package:switch_launcher/src/features/network/models/network_status.dart';
-import 'package:switch_launcher/src/features/network/models/wifi_details.dart';
-import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
-import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
+import 'package:switch_launcher/src/providers/dbus_providers.dart';
 import 'package:switch_launcher/src/providers/stream_notifier.dart';
 import 'package:switch_launcher/src/shared/async/latest_wins.dart';
 
@@ -57,8 +42,21 @@ class NetworkStatusNotifier extends StreamFollowingNotifier<NetworkStatus> {
   NetworkStatus get initial => const NetworkUnknown();
 }
 
+/// Shared lazy NetworkManager D-Bus source owned by Riverpod.
+final networkManagerSourceProvider = Provider<NetworkManagerSource?>((ref) {
+  if (!Platform.isLinux) return null;
+  final source = DBusNetworkManagerSource(hub: ref.watch(dbusHubProvider));
+  ref.onDispose(() => unawaited(source.close()));
+  return source;
+});
+
 WifiPort platformWifi() {
   if (Platform.isLinux) return LinuxWifi(DBusNetworkManagerSource());
+  return const UnsupportedWifi();
+}
+
+WifiPort _platformWifiWith(NetworkManagerSource? source) {
+  if (source != null) return LinuxWifi(source, ownsSource: false);
   return const UnsupportedWifi();
 }
 
@@ -66,7 +64,9 @@ WifiPort platformWifi() {
 WifiPort Function() createWifiPort = platformWifi;
 
 final wifiPortProvider = Provider<WifiPort>((ref) {
-  final port = createWifiPort();
+  final port = identical(createWifiPort, platformWifi)
+      ? _platformWifiWith(ref.watch(networkManagerSourceProvider))
+      : createWifiPort();
   ref.onDispose(() => unawaited(port.dispose()));
   return port;
 });
@@ -109,11 +109,18 @@ WifiRecoveryPort platformWifiRecovery() {
   return const UnsupportedWifiRecovery();
 }
 
+WifiRecoveryPort _platformWifiRecoveryWith(NetworkManagerSource? source) {
+  if (source != null) return LinuxWifiRecovery(source, ownsSource: false);
+  return const UnsupportedWifiRecovery();
+}
+
 /// Factory of the default backend, swapped by `test/flutter_test_config.dart`.
 WifiRecoveryPort Function() createWifiRecoveryPort = platformWifiRecovery;
 
 final wifiRecoveryPortProvider = Provider<WifiRecoveryPort>((ref) {
-  final port = createWifiRecoveryPort();
+  final port = identical(createWifiRecoveryPort, platformWifiRecovery)
+      ? _platformWifiRecoveryWith(ref.watch(networkManagerSourceProvider))
+      : createWifiRecoveryPort();
   ref.onDispose(() => unawaited(port.dispose()));
   return port;
 });
@@ -130,11 +137,18 @@ WireGuardPort platformWireGuard() {
   return const UnsupportedWireGuard();
 }
 
+WireGuardPort _platformWireGuardWith(NetworkManagerSource? source) {
+  if (source != null) return LinuxWireGuard(source, ownsSource: false);
+  return const UnsupportedWireGuard();
+}
+
 /// Factory of the default backend, swapped by `test/flutter_test_config.dart`.
 WireGuardPort Function() createWireGuardPort = platformWireGuard;
 
 final wireGuardPortProvider = Provider<WireGuardPort>((ref) {
-  final port = createWireGuardPort();
+  final port = identical(createWireGuardPort, platformWireGuard)
+      ? _platformWireGuardWith(ref.watch(networkManagerSourceProvider))
+      : createWireGuardPort();
   ref.onDispose(() => unawaited(port.dispose()));
   return port;
 });

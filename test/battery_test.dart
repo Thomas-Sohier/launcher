@@ -1,10 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
-import 'package:switch_launcher/src/features/battery/application/linux_battery.dart';
-import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
 
 class _Source implements UPowerSource {
   _Source(this.props);

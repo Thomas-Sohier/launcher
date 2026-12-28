@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/perf_layers.dart';
+import 'package:switch_launcher/src/features/perf_profiles/application/perf_layers.dart';
+import 'package:switch_launcher/src/features/perf_profiles/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 
 const _eco = EcoCap(tdpWatts: 10, fpsLimit: 30, refreshRate: 60);
 const _home = HomeCap(tdpWatts: 8, fpsLimit: 60, refreshRate: 60);

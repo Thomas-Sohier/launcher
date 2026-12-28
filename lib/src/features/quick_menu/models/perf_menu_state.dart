@@ -2,8 +2,8 @@
 // l'ouverture et jeu en cours, dont le profil reçoit les modifications.
 
 import 'package:flutter/foundation.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
+import 'package:switch_launcher/src/features/display_perf/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/perf_overlay/application/perf_overlay_port.dart';
 
 /// Profil que le menu montre et modifie pendant un jeu : celui par défaut
 /// (alors en vigueur) ou celui du jeu.

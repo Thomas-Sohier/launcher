@@ -7,16 +7,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
-import 'package:switch_launcher/src/features/battery/application/charge_limit_port.dart';
-import 'package:switch_launcher/src/features/battery/application/linux_battery.dart';
-import 'package:switch_launcher/src/features/battery/application/linux_charge_limit.dart';
-import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
-import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
+import 'package:launcher_system_core/launcher_system_core.dart';
+import 'package:switch_launcher/src/providers/dbus_providers.dart';
 import 'package:switch_launcher/src/providers/stream_notifier.dart';
 
-BatteryPort platformBattery() {
-  if (Platform.isLinux) return LinuxBattery();
+BatteryPort platformBattery({DBusHub? hub}) {
+  if (Platform.isLinux) return LinuxBattery(hub: hub);
   return const UnsupportedBattery();
 }
 
@@ -24,7 +21,9 @@ BatteryPort platformBattery() {
 BatteryPort Function() createBatteryPort = platformBattery;
 
 final batteryPortProvider = Provider<BatteryPort>((ref) {
-  final port = createBatteryPort();
+  final port = identical(createBatteryPort, platformBattery)
+      ? platformBattery(hub: ref.watch(dbusHubProvider))
+      : createBatteryPort();
   ref.onDispose(port.dispose);
   return port;
 });
@@ -43,8 +42,8 @@ class BatteryStatusNotifier extends StreamFollowingNotifier<BatteryStatus?> {
   BatteryStatus? get initial => null;
 }
 
-ChargeLimitPort platformChargeLimit() {
-  if (Platform.isLinux) return LinuxChargeLimit();
+ChargeLimitPort platformChargeLimit({DBusHub? hub}) {
+  if (Platform.isLinux) return LinuxChargeLimit(hub: hub);
   return const UnsupportedChargeLimit();
 }
 
@@ -52,7 +51,9 @@ ChargeLimitPort platformChargeLimit() {
 ChargeLimitPort Function() createChargeLimitPort = platformChargeLimit;
 
 final chargeLimitPortProvider = Provider<ChargeLimitPort>((ref) {
-  final port = createChargeLimitPort();
+  final port = identical(createChargeLimitPort, platformChargeLimit)
+      ? platformChargeLimit(hub: ref.watch(dbusHubProvider))
+      : createChargeLimitPort();
   ref.onDispose(port.dispose);
   return port;
 });

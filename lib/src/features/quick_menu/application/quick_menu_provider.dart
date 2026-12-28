@@ -1,12 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
+import 'package:switch_launcher/src/features/connectivity/application/connectivity_provider.dart';
+import 'package:switch_launcher/src/features/pad_sensors/application/pad_sensors_provider.dart';
+import 'package:switch_launcher/src/features/perf_profiles/application/perf_writer.dart';
+import 'package:switch_launcher/src/features/perf_profiles/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/machine_readings.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/perf_writer.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_provider.dart';
 import 'package:switch_launcher/src/providers/audio_route_providers.dart';

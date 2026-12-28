@@ -6,40 +6,34 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_audio/launcher_audio.dart';
+import 'package:launcher_bluetooth/launcher_bluetooth.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_network/launcher_network.dart';
 import 'package:switch_launcher/src/app/shell/input/game_config_input.dart';
 import 'package:switch_launcher/src/app/shell/input/quick_menu_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
-import 'package:switch_launcher/src/domain/rumble_intensity.dart';
-import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
 import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_actions.dart';
-import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_port.dart';
-import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
-import 'package:switch_launcher/src/features/cpu_affinity/cpu_topology_service.dart';
+import 'package:switch_launcher/src/features/connectivity/application/connectivity_provider.dart';
+import 'package:switch_launcher/src/features/display_perf/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/mako.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
-import 'package:switch_launcher/src/features/led/application/led_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/epp_port.dart';
+import 'package:switch_launcher/src/features/perf_overlay/application/perf_overlay_port.dart';
+import 'package:switch_launcher/src/features/perf_profiles/application/perf_profile_applier.dart';
+import 'package:switch_launcher/src/features/perf_profiles/application/perf_profile_store.dart';
+import 'package:switch_launcher/src/features/perf_profiles/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_applier.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
-import 'package:switch_launcher/src/features/rumble/application/linux_evdev_rumble.dart';
-import 'package:switch_launcher/src/features/rumble/application/rumble_port.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
@@ -278,7 +272,7 @@ class _FakeEpp implements EppPort {
   bool failWrite = false;
 
   @override
-  bool isAvailable() => true;
+  Future<bool> isAvailable() async => true;
 
   @override
   Future<List<String>> availablePreferences() async => const [
@@ -337,7 +331,7 @@ class _FakeRumble implements RumblePort {
   final calls = <RumbleIntensity>[];
 
   @override
-  bool isAvailable() => available;
+  Future<bool> isAvailable() async => available;
 
   @override
   Future<RumbleIntensity?> read() async => RumbleIntensity.high;
@@ -358,7 +352,7 @@ class _FakeLed implements LedPort {
   bool failWrite;
 
   @override
-  bool get isSupported => true;
+  Future<bool> isSupported() async => true;
 
   @override
   Future<void> setOff() async {
@@ -946,19 +940,22 @@ void main() {
   });
 
   group('Rumble & LED wave 2A', () {
-    test('CompositeRumble.isAvailable returns true with external devices', () {
-      final composite = CompositeRumble(
-        primary: _FakeRumble(available: false),
-        external: LinuxEvdevRumble(hasDevices: (_) => true),
-      );
-      expect(composite.isAvailable(), isTrue);
+    test(
+      'CompositeRumble.isAvailable returns true with external devices',
+      () async {
+        final composite = CompositeRumble(
+          primary: _FakeRumble(available: false),
+          external: LinuxEvdevRumble(hasDevices: (_) async => true),
+        );
+        expect(await composite.isAvailable(), isTrue);
 
-      final none = CompositeRumble(
-        primary: _FakeRumble(available: false),
-        external: LinuxEvdevRumble(hasDevices: (_) => false),
-      );
-      expect(none.isAvailable(), isFalse);
-    });
+        final none = CompositeRumble(
+          primary: _FakeRumble(available: false),
+          external: LinuxEvdevRumble(hasDevices: (_) async => false),
+        );
+        expect(await none.isAvailable(), isFalse);
+      },
+    );
 
     test(
       'rumbleSyncProvider shows toast on error and re-applies on hotplug',

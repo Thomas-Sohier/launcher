@@ -12,8 +12,8 @@ import 'package:switch_launcher/src/features/enhancements/application/enhancemen
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/game_resolution/game_resolution_port.dart';
 import 'package:switch_launcher/src/features/game_resolution/game_resolution_session.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_applier.dart';
-import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
+import 'package:switch_launcher/src/features/perf_profiles/application/perf_profile_applier.dart';
+import 'package:switch_launcher/src/features/perf_profiles/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';

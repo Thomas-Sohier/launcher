@@ -2,21 +2,20 @@
 
 import 'dart:async';
 
+import 'package:launcher_audio/launcher_audio.dart';
+import 'package:launcher_bluetooth/launcher_bluetooth.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
+import 'package:launcher_network/launcher_network.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
-import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
-import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
-import 'package:switch_launcher/src/features/battery/application/charge_limit_port.dart';
-import 'package:switch_launcher/src/features/battery/application/panel_saving_port.dart';
 import 'package:switch_launcher/src/features/big_picture/application/big_picture_port.dart';
-import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_port.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
-import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_profile_store.dart';
 import 'package:switch_launcher/src/features/desktop_mode/application/desktop_mode_port.dart';
 import 'package:switch_launcher/src/features/diagnostics/application/log_reader_port.dart';
 import 'package:switch_launcher/src/features/diagnostics/application/rescue_port.dart';
 import 'package:switch_launcher/src/features/diagnostics/application/system_health_port.dart';
+import 'package:switch_launcher/src/features/display_perf/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/dock/application/external_display_port.dart';
 import 'package:switch_launcher/src/features/energy/application/energy_log.dart';
 import 'package:switch_launcher/src/features/energy/application/frame_rate_port.dart';
@@ -25,23 +24,12 @@ import 'package:switch_launcher/src/features/enhancements/models/enhancement_cat
 import 'package:switch_launcher/src/features/game_resolution/game_resolution_port.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_idle_port.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
-import 'package:switch_launcher/src/features/led/application/led_port.dart';
-import 'package:switch_launcher/src/features/monitor/application/system_monitor_port.dart';
-import 'package:switch_launcher/src/features/network/application/network_port.dart';
-import 'package:switch_launcher/src/features/network/application/phone_import_port.dart';
-import 'package:switch_launcher/src/features/network/application/wifi_port.dart';
-import 'package:switch_launcher/src/features/network/application/wifi_recovery_port.dart';
-import 'package:switch_launcher/src/features/network/application/wireguard_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/epp_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_store.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
+import 'package:switch_launcher/src/features/pad_sensors/application/pad_sensors_port.dart';
+import 'package:switch_launcher/src/features/pad_sensors/application/pad_sensors_store.dart';
+import 'package:switch_launcher/src/features/perf_overlay/application/perf_overlay_port.dart';
+import 'package:switch_launcher/src/features/perf_profiles/application/perf_profile_store.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_levels_store.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
-import 'package:switch_launcher/src/features/rumble/application/rumble_port.dart';
 import 'package:switch_launcher/src/features/screenshot/application/screenshot_port.dart';
 import 'package:switch_launcher/src/features/system/application/linux_mount_watcher.dart';
 import 'package:switch_launcher/src/features/system/application/mount_watcher_port.dart';
@@ -61,6 +49,7 @@ import 'package:switch_launcher/src/providers/diagnostics_providers.dart';
 import 'package:switch_launcher/src/providers/dock_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
+import 'package:switch_launcher/src/providers/fan_control_providers.dart';
 import 'package:switch_launcher/src/providers/frame_rate_providers.dart';
 import 'package:switch_launcher/src/providers/game_resolution_providers.dart';
 import 'package:switch_launcher/src/providers/led_providers.dart';
@@ -148,6 +137,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   createRumblePort = () => const UnsupportedRumble();
   // ...nor reads or writes CPU EPP preference.
   createEppPort = () => const UnsupportedEpp();
+  // ...nor reads or writes sysfs fan controls.
+  createFanControlPort = () => const UnsupportedFanControl();
   // ...nor invokes wpctl to list/switch audio outputs.
   createAudioRoutePort = () => const UnsupportedAudioRoute();
   // ...nor mutes the microphone or writes gamescope's colour atoms.

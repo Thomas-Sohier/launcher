@@ -4,6 +4,7 @@
 // tab is on screen.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/game_usage_provider.dart';
@@ -109,13 +110,7 @@ class QuickPerfTab extends ConsumerWidget {
                         fraction: telemetry?.gpuPercent == null
                             ? null
                             : telemetry!.gpuPercent! / 100.0,
-                        detail:
-                            (telemetry?.vramUsedBytes != null &&
-                                telemetry?.vramTotalBytes != null &&
-                                telemetry!.vramTotalBytes! > 0)
-                            ? '${strings.text('VRAM')} '
-                                  '${quickMemoryOf(telemetry.vramUsedBytes!, telemetry.vramTotalBytes!, strings)}'
-                            : null,
+                        detail: _gpuDetail(telemetry, strings),
                       ),
                     ),
                 ],
@@ -176,6 +171,17 @@ class QuickPerfTab extends ConsumerWidget {
   }
 
   static String _join(List<String> parts) => parts.join(' · ');
+
+  static String? _gpuDetail(SystemTelemetry? telemetry, AppStrings strings) {
+    final parts = <String>[
+      if (telemetry?.gpuClockMhz case final mhz?) '$mhz MHz',
+      if (telemetry?.vramUsedBytes != null &&
+          telemetry?.vramTotalBytes != null &&
+          telemetry!.vramTotalBytes! > 0)
+        '${strings.text('VRAM')} ${quickMemoryOf(telemetry.vramUsedBytes!, telemetry.vramTotalBytes!, strings)}',
+    ];
+    return parts.isEmpty ? null : _join(parts);
+  }
 }
 
 class _MetricCard extends StatelessWidget {
@@ -236,7 +242,12 @@ class _MetricCard extends StatelessWidget {
           ],
           if (detail != null) ...[
             SizedBox(height: style.modal.perfLineGap),
-            Text(detail!, style: style.text.quickReadingSmall),
+            Text(
+              detail!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style.text.quickReadingSmall,
+            ),
           ],
           if (extra != null) ...[
             SizedBox(height: surfaces.consoleRowGap),

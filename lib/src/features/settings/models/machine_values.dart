@@ -3,12 +3,12 @@
 // providers.
 
 import 'package:flutter/foundation.dart';
+import 'package:launcher_audio/launcher_audio.dart';
+import 'package:launcher_network/launcher_network.dart';
 import 'package:switch_launcher/src/domain/gamepad_target.dart';
-import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
 import 'package:switch_launcher/src/features/audio/models/audio_route_label.dart';
 import 'package:switch_launcher/src/features/controllers/models/detected_controllers.dart';
-import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
+import 'package:switch_launcher/src/features/pad_sensors/application/pad_sensors_port.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_provider.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/editing/row_editor.dart';

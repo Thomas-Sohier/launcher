@@ -12,15 +12,16 @@ import 'dart:io' as io;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_gamescope/launcher_gamescope.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:switch_launcher/src/app/guide_window.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/cpu_affinity/cpu_affinity_strategy.dart';
-import 'package:switch_launcher/src/features/cpu_affinity/cpu_topology_port.dart';
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_session.dart';
-import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
+import 'package:switch_launcher/src/features/perf_profiles/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/gamescope/gamescope_connector.dart';
 import 'package:switch_launcher/src/gamescope/gamescope_session.dart';
+import 'package:switch_launcher/src/gamescope/shared_x11_session.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/file_paused_session_store.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_controller_port.dart';
@@ -102,6 +103,29 @@ final compositorEnvironmentProvider = Provider<Map<String, String>>(
 final x11SessionOpenerProvider = Provider<X11SessionOpener>(
   (_) => LinuxX11Session.open,
 );
+
+/// Shared lazy root-window X11 session (`watchEvents: false`) for gamescope
+/// display performance settings and system toggles, avoiding duplicate worker
+/// isolates.
+final gamescopeRootX11Provider = Provider<SharedX11Session?>((ref) {
+  final environment = ref.watch(compositorEnvironmentProvider);
+  if (!io.Platform.isLinux || !isGamescopeSession(environment)) {
+    return null;
+  }
+  final session = SharedX11Session(
+    () => LinuxX11Session.open(watchEvents: false),
+  );
+  ref.onDispose(() => unawaited(_closeSharedX11(session)));
+  return session;
+});
+
+Future<void> _closeSharedX11(SharedX11Session session) async {
+  try {
+    await session.close();
+  } on Object catch (e) {
+    Log.app.warning('gamescope root X11 session close failed', e);
+  }
+}
 
 /// Seul endroit qui choisit le compositeur. Gamescope est prioritaire ; sinon
 /// Sway, dont le connecteur échoue proprement s'il est absent.
@@ -209,7 +233,7 @@ Future<CatalogApplication> applyLaunchConfig(
     smtEnabled: config.smtEnabled ?? true,
   );
   if (cpuIds.isEmpty) return prepared;
-  final strategy = selectCpuAffinityStrategy(
+  final strategy = await selectCpuAffinityStrategyAsync(
     application.launchSpec,
     exeRunner: exeRunner,
     commandExists: commandExists,

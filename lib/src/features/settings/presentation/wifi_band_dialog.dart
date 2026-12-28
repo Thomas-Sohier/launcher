@@ -2,9 +2,9 @@
 // Wi-Fi networks).
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_network/launcher_network.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 import 'package:switch_launcher/src/features/settings/models/wifi_band_state.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';

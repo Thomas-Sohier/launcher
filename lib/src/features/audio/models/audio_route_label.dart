@@ -2,8 +2,8 @@
 // Settings): what it is first, the name of the device only to tell two apart.
 
 import 'package:flutter/widgets.dart';
+import 'package:launcher_audio/launcher_audio.dart';
 import 'package:launcher_ui/launcher_ui.dart' show LucideIcons;
-import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 
 IconData audioRouteIcon(AudioRouteKind kind) => switch (kind) {

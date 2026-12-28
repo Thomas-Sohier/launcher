@@ -3,13 +3,13 @@
 // profil du jeu au premier plan, ou dans le global depuis l'accueil.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/features/display_perf/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_applier.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/perf_settings.dart';
-import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
+import 'package:switch_launcher/src/features/perf_overlay/application/perf_overlay_port.dart';
+import 'package:switch_launcher/src/features/perf_profiles/application/perf_profile_applier.dart';
+import 'package:switch_launcher/src/features/perf_profiles/application/perf_settings.dart';
+import 'package:switch_launcher/src/features/perf_profiles/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';

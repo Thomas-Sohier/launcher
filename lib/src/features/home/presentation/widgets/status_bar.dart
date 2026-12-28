@@ -7,14 +7,13 @@
 // Touching them opens the quick menu. Each item is toggleable in Settings › Home
 // › Status bar.
 
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_network/launcher_network.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
 import 'package:switch_launcher/src/features/battery/presentation/battery_indicators.dart';
-import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/features/home/models/status_bar_prefs.dart';
-import 'package:switch_launcher/src/features/network/models/network_status.dart';
 import 'package:switch_launcher/src/features/network/presentation/network_indicators.dart';
 import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';

@@ -8,7 +8,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
+import 'package:launcher_audio/launcher_audio.dart';
 import 'package:switch_launcher/src/features/dock/application/external_display_port.dart';
 import 'package:switch_launcher/src/features/dock/application/linux_external_display.dart';
 import 'package:switch_launcher/src/providers/audio_route_providers.dart';

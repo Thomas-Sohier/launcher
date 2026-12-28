@@ -2,16 +2,19 @@
 // (luminosité), wpctl (volume). Les accès D-Bus et disque sont injectés ;
 // la traduction vers le contrat est pure.
 
-import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:switch_launcher/src/features/quick_menu/application/backlight.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/cpu_control_source.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/steamos_manager_source.dart';
 import 'package:switch_launcher/src/shared/async/latest_wins.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/system/command_runner.dart';
+import 'package:switch_launcher/src/shared/system/pipewire_cli.dart';
+
+export 'package:switch_launcher/src/shared/system/pipewire_cli.dart'
+    show parseWpctlVolumeState;
 
 class LinuxQuickSettings implements QuickSettingsPort {
   LinuxQuickSettings({
@@ -19,15 +22,16 @@ class LinuxQuickSettings implements QuickSettingsPort {
     this.cpu,
     this.logind,
     BacklightReader? backlight,
+    PipeWireCli? pipewire,
     CommandRunner? runner,
   }) : _backlight = backlight ?? SysfsBacklightReader(),
-       _run = runner ?? Process.run;
+       _pipewire = pipewire ?? PipeWireCli(runner: runner);
 
   final SteamOsManagerSource? steamos;
   final CpuControlSource? cpu;
   final LogindBrightnessSink? logind;
   final BacklightReader _backlight;
-  final CommandRunner _run;
+  final PipeWireCli _pipewire;
 
   late final _brightnessWrites = LatestWins<double>(_writeBrightness);
   late final _volumeWrites = LatestWins<double>(_writeVolume);
@@ -41,20 +45,11 @@ class LinuxQuickSettings implements QuickSettingsPort {
   int? _observedGpuMax;
 
   /// argv fixes de `wpctl` (aucune valeur d'utilisateur concaténée).
-  static const sink = '@DEFAULT_AUDIO_SINK@';
-  static List<String> volumeGetArgv() => ['wpctl', 'get-volume', sink];
-  static List<String> volumeSetArgv(double v) => [
-    'wpctl',
-    'set-volume',
-    sink,
-    v.clamp(0.0, 1.0).toStringAsFixed(2),
-  ];
-  static List<String> volumeMuteArgv({required bool muted}) => [
-    'wpctl',
-    'set-mute',
-    sink,
-    if (muted) '1' else '0',
-  ];
+  static const sink = PipeWireCli.defaultSink;
+  static List<String> volumeGetArgv() => PipeWireCli.volumeGetArgv();
+  static List<String> volumeSetArgv(double v) => PipeWireCli.volumeSetArgv(v);
+  static List<String> volumeMuteArgv({required bool muted}) =>
+      PipeWireCli.volumeMuteArgv(muted: muted);
 
   @override
   Future<QuickSettings> read() async {
@@ -152,13 +147,8 @@ class LinuxQuickSettings implements QuickSettingsPort {
     }
   }
 
-  Future<({double volume, bool muted})?> _readVolume() async {
-    try {
-      return parseWpctlVolumeState(await _run.checked(volumeGetArgv()));
-    } on Object {
-      return null;
-    }
-  }
+  Future<({double volume, bool muted})?> _readVolume() =>
+      _pipewire.getVolumeState();
 
   @override
   Future<double?> readBrightness() => _readBrightness();
@@ -264,21 +254,25 @@ class LinuxQuickSettings implements QuickSettingsPort {
 
   @override
   Future<void> setVolumeMuted({required bool muted}) async {
-    final argv = volumeMuteArgv(muted: muted);
     try {
-      await _run.checked(argv);
+      await _pipewire.setMute(muted: muted);
     } on CommandException catch (e) {
-      Log.quickMenu.warning('volume mute: ${argv.join(' ')} failed', e);
+      Log.quickMenu.warning(
+        'volume mute: ${volumeMuteArgv(muted: muted).join(' ')} failed',
+        e,
+      );
       throw QuickSettingsException(QuickSetting.volume, e.message);
     }
   }
 
   Future<void> _writeVolume(double value) async {
-    final argv = volumeSetArgv(value);
     try {
-      await _run.checked(argv);
+      await _pipewire.setVolume(value);
     } on CommandException catch (e) {
-      Log.quickMenu.warning('volume: ${argv.join(' ')} failed', e);
+      Log.quickMenu.warning(
+        'volume: ${volumeSetArgv(value).join(' ')} failed',
+        e,
+      );
       throw QuickSettingsException(QuickSetting.volume, e.message);
     }
   }
@@ -446,12 +440,4 @@ class LinuxQuickSettings implements QuickSettingsPort {
       throw QuickSettingsException(setting, '$e');
     }
   }
-}
-
-/// `Volume: 0.45` ou `Volume: 0.45 [MUTED]` → (volume: 0.45, muted: ...).
-({double volume, bool muted})? parseWpctlVolumeState(String out) {
-  final m = RegExp(r'Volume:\s*([0-9]+(?:\.[0-9]+)?)').firstMatch(out);
-  final v = m == null ? null : double.tryParse(m.group(1)!);
-  if (v == null) return null;
-  return (volume: v.clamp(0.0, 1.0), muted: out.contains('[MUTED]'));
 }

@@ -5,19 +5,21 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_system_core/launcher_system_core.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/dbus_quick_settings_sources.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/linux_quick_settings.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_levels_store.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
+import 'package:switch_launcher/src/providers/dbus_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/system/store_exception.dart';
 
-QuickSettingsPort platformQuickSettings() {
+QuickSettingsPort platformQuickSettings({DBusHub? hub}) {
   if (Platform.isLinux) {
     return LinuxQuickSettings(
-      steamos: DBusSteamOsManager(),
-      cpu: DBusPowerStationCpu(),
-      logind: DBusLogindBrightness(),
+      steamos: DBusSteamOsManager(hub: hub),
+      cpu: DBusPowerStationCpu(hub: hub),
+      logind: DBusLogindBrightness(hub: hub),
     );
   }
   return const UnsupportedQuickSettings();
@@ -30,7 +32,9 @@ QuickSettingsPort Function() createQuickSettingsPort = platformQuickSettings;
 final quickDelayProvider = Provider<Delay>((_) => Future<void>.delayed);
 
 final quickSettingsPortProvider = Provider<QuickSettingsPort>((ref) {
-  final port = createQuickSettingsPort();
+  final port = identical(createQuickSettingsPort, platformQuickSettings)
+      ? platformQuickSettings(hub: ref.watch(dbusHubProvider))
+      : createQuickSettingsPort();
   ref.onDispose(port.dispose);
   return port;
 });

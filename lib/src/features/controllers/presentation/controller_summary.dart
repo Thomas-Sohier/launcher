@@ -1,11 +1,11 @@
 // How a controller reads in one line: connection, profile and charge. Shared by
 // the full screen page and the card of Settings.
 
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
-import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 
 /// Connection, then the controller the games see or where it is plugged.

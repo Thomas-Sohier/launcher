@@ -2,8 +2,8 @@
 // which says what it reads, and one memory of what has been read.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
+import 'package:switch_launcher/src/features/connectivity/application/connectivity_provider.dart';
+import 'package:switch_launcher/src/features/pad_sensors/application/pad_sensors_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_provider.dart';

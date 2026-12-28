@@ -1,14 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:launcher_bluetooth/launcher_bluetooth.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_network/launcher_network.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
-import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
 import 'package:switch_launcher/src/features/energy/models/energy_forecast.dart';
-import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
-import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
 import 'package:switch_launcher/src/features/profile/application/activity_stats_provider.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/settings/models/machine_capabilities.dart';
 import 'package:switch_launcher/src/features/settings/models/machine_values.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';

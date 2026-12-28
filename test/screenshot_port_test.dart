@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_system_core/launcher_system_core.dart';
 import 'package:switch_launcher/src/features/screenshot/application/linux_screenshot.dart';
 import 'package:switch_launcher/src/features/screenshot/application/screenshot_port.dart';
 
@@ -38,6 +39,28 @@ void main() {
       );
       await expectLater(port.capture(), throwsA(isA<ScreenshotException>()));
     });
+
+    test(
+      'fails cleanly without running grim when probe reports missing',
+      () async {
+        var ran = false;
+        final port = LinuxScreenshot(
+          directory: '/tmp/test-shots',
+          mkdir: (_) async => fail('mkdir should not run when grim is missing'),
+          probe: ProgramProbe(
+            environment: const {'PATH': '/usr/bin'},
+            exists: (_) async => false,
+          ),
+          runner: (_, _) async {
+            ran = true;
+            return ProcessResult(0, 0, '', '');
+          },
+        );
+        await expectLater(port.capture(), throwsA(isA<ScreenshotException>()));
+        expect(port.isSupported, isFalse);
+        expect(ran, isFalse);
+      },
+    );
   });
 
   group('UnsupportedScreenshot', () {

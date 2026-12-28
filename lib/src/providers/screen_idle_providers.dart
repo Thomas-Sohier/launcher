@@ -5,6 +5,7 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_system_core/launcher_system_core.dart';
 import 'package:switch_launcher/src/features/idle/application/linux_screen_idle.dart';
 import 'package:switch_launcher/src/features/idle/application/linux_screen_power.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_arbiter.dart';
@@ -18,11 +19,12 @@ import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/dbus_providers.dart';
 import 'package:switch_launcher/src/providers/power_providers.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 
-ScreenIdlePort platformScreenIdle() {
-  if (Platform.isLinux) return LinuxScreenIdle();
+ScreenIdlePort platformScreenIdle({DBusHub? hub}) {
+  if (Platform.isLinux) return LinuxScreenIdle(hub: hub);
   return const UnsupportedScreenIdle();
 }
 
@@ -31,14 +33,16 @@ ScreenIdlePort platformScreenIdle() {
 ScreenIdlePort Function() createScreenIdlePort = platformScreenIdle;
 
 final screenIdlePortProvider = Provider<ScreenIdlePort>((ref) {
-  final port = createScreenIdlePort();
+  final port = identical(createScreenIdlePort, platformScreenIdle)
+      ? platformScreenIdle(hub: ref.watch(dbusHubProvider))
+      : createScreenIdlePort();
   ref.onDispose(port.dispose);
   return port;
 });
 
-ScreenPowerPort platformScreenPower() {
+ScreenPowerPort platformScreenPower({DBusHub? hub}) {
   if (Platform.isLinux && isDedicatedGamescopeSession(Platform.environment)) {
-    return LinuxScreenPower();
+    return LinuxScreenPower(hub: hub);
   }
   return const UnsupportedScreenPower();
 }
@@ -48,7 +52,9 @@ ScreenPowerPort Function() createScreenPowerPort = platformScreenPower;
 
 /// Disposed by [screenArbiterProvider], which switches the screens on first.
 final screenPowerPortProvider = Provider<ScreenPowerPort>(
-  (_) => createScreenPowerPort(),
+  (ref) => identical(createScreenPowerPort, platformScreenPower)
+      ? platformScreenPower(hub: ref.watch(dbusHubProvider))
+      : createScreenPowerPort(),
 );
 
 /// What idle blanking and Smart Dock go through to switch screens.

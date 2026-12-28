@@ -4,9 +4,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/features/network/application/network_exception.dart';
-import 'package:switch_launcher/src/features/network/application/phone_import_port.dart';
-import 'package:switch_launcher/src/features/network/application/wireguard_config.dart';
+import 'package:launcher_network/launcher_network.dart';
 import 'package:switch_launcher/src/features/settings/models/phone_import_state.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';

@@ -6,11 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:switch_launcher/src/features/network/application/http_phone_import.dart';
-import 'package:switch_launcher/src/features/network/application/network_exception.dart';
-import 'package:switch_launcher/src/features/network/application/phone_import_page.dart';
-import 'package:switch_launcher/src/features/network/application/phone_import_port.dart';
-import 'package:switch_launcher/src/features/network/application/wireguard_config.dart';
+import 'package:launcher_network/launcher_network.dart';
 
 import 'support/wireguard_samples.dart';
 

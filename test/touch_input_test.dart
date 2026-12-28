@@ -3,16 +3,16 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_bluetooth/launcher_bluetooth.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_network/launcher_network.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
-import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_port.dart';
-import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_device.dart';
-import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
+import 'package:switch_launcher/src/features/connectivity/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_container.dart';
 import 'package:switch_launcher/src/features/diagnostics/application/log_reader_port.dart';
 import 'package:switch_launcher/src/features/diagnostics/application/log_viewer_provider.dart';
@@ -26,8 +26,6 @@ import 'package:switch_launcher/src/features/power/application/power_port.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';

@@ -58,8 +58,11 @@ class InputCmd {
 const Map<int, NavKey> _codeToNav = {
   GamepadCode.btnSouth: NavKey.a,
   GamepadCode.btnEast: NavKey.b,
-  GamepadCode.btnWest: NavKey.x,
-  GamepadCode.btnNorth: NavKey.y,
+  // In Linux `<linux/input-event-codes.h>`, `BTN_X == BTN_NORTH (0x133)` and
+  // `BTN_Y == BTN_WEST (0x134)`. Xbox/Legion Go drivers emit 0x133 for X and
+  // 0x134 for Y.
+  GamepadCode.btnNorth: NavKey.x,
+  GamepadCode.btnWest: NavKey.y,
   GamepadCode.btnTl: NavKey.l,
   GamepadCode.btnTr: NavKey.r,
   GamepadCode.btnTl2: NavKey.l2,

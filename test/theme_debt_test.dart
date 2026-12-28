@@ -298,12 +298,6 @@ const _exceptions = <({String file, Set<String> rules, String reason})>[
         'par LauncherTheme(accent:), pas un style de widget',
   ),
   (
-    file: 'lib/src/features/network/application/phone_import_page.dart',
-    rules: {'opacité'},
-    reason:
-        "CSS embarqué de la page web d'import téléphone, pas un widget Flutter",
-  ),
-  (
     file: 'packages/launcher_ui/lib/src/widgets/focus_frame.dart',
     rules: {'roleCalculé'},
     reason:

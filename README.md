@@ -615,6 +615,18 @@ back after 10 s, the launcher has the Wi-Fi driver reloaded, once per loss;
 service that only reloads the driver of the PCI Wi-Fi card, and a polkit rule
 that lets your user start that service alone.
 
+**Fan RPM on Legion Go (`83E1`)** (optional, sudo): the `lenovo_wmi_other`
+kernel module hides the fan by default when the `capdata_fan` WMI table is
+absent. Enabling `expose_all_fans=1` exposes `fan1_input` under `hwmon`, which
+the launcher picks up automatically in the *Performance* tab:
+
+```bash
+echo 'options lenovo_wmi_other expose_all_fans=1' \
+  | sudo tee /etc/modprobe.d/lenovo-fan.conf
+sudo modprobe -r lenovo_wmi_other
+sudo modprobe lenovo_wmi_other expose_all_fans=1
+```
+
 From a clone: `./deploy/install.sh bazzite` (after `build`), and
 `./deploy/install.sh bazzite-remove` restores the original game mode.
 

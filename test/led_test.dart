@@ -2,34 +2,31 @@ import 'dart:io';
 import 'dart:ui' show Color;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:switch_launcher/src/domain/led_mode.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_eco_state.dart';
-import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
-import 'package:switch_launcher/src/features/led/application/led_port.dart';
-import 'package:switch_launcher/src/features/led/application/linux_led.dart';
 import 'package:switch_launcher/src/providers/led_providers.dart';
 
 void main() {
   group('LinuxLed', () {
     const base = '/sys/class/leds/go:rgb:joystick_rings';
 
-    test('reports unsupported when sysfs attributes are missing', () {
+    test('reports unsupported when sysfs attributes are missing', () async {
       final led = LinuxLed(
-        exists: (_) => false,
+        exists: (_) async => false,
         readFile: (_) async => '',
         writeFile: (_, _) async {},
       );
-      expect(led.isSupported, isFalse);
+      expect(await led.isSupported(), isFalse);
     });
 
     test('setOff writes false to enabled', () async {
       final writes = <String, String>{};
       final led = LinuxLed(
-        exists: (_) => true,
+        exists: (_) async => true,
         readFile: (_) async => '100',
         writeFile: (path, value) async => writes[path] = value,
       );
-      expect(led.isSupported, isTrue);
+      expect(await led.isSupported(), isTrue);
       await led.setOff();
       expect(writes['$base/enabled'], 'false');
     });
@@ -42,7 +39,7 @@ void main() {
         '$base/max_brightness': '100\n',
       };
       final led = LinuxLed(
-        exists: (_) => true,
+        exists: (_) async => true,
         readFile: (path) async => files[path] ?? '',
         writeFile: (path, value) async {
           log.add((path, value));
@@ -75,7 +72,7 @@ void main() {
       final log = <(String, String)>[];
       var fail = false;
       final led = LinuxLed(
-        exists: (_) => true,
+        exists: (_) async => true,
         readFile: (_) async => '100',
         writeFile: (path, value) async {
           if (fail) {
@@ -106,7 +103,7 @@ void main() {
 
     test('wraps write failures in LedException', () async {
       final led = LinuxLed(
-        exists: (_) => true,
+        exists: (_) async => true,
         readFile: (_) async => '100',
         writeFile: (_, _) async => throw StateError('permission denied'),
       );
@@ -120,7 +117,7 @@ void main() {
     test('marks ENODEV, ENOENT and ETIMEDOUT as deviceUnavailable', () async {
       for (final code in [2, 19, 110]) {
         final led = LinuxLed(
-          exists: (_) => true,
+          exists: (_) async => true,
           readFile: (_) async => '100',
           writeFile: (path, _) async => throw FileSystemException(
             'writeFrom failed',
@@ -163,12 +160,15 @@ void main() {
           '$goS/multi_intensity',
         };
         final led = LinuxLed(
-          listDirs: (_) => const ['/sys/class/leds/kbd:rgb:backlight', goS],
-          exists: existing.contains,
+          listDirs: (_) async => const [
+            '/sys/class/leds/kbd:rgb:backlight',
+            goS,
+          ],
+          exists: (path) async => existing.contains(path),
           readFile: (_) async => '100',
           writeFile: (path, value) async => writes[path] = value,
         );
-        expect(led.isSupported, isTrue);
+        expect(await led.isSupported(), isTrue);
         await led.setOff();
         expect(writes, {'$goS/enabled': 'false'});
       },
@@ -178,7 +178,7 @@ void main() {
   group('UnsupportedLed', () {
     test('is inert', () async {
       const led = UnsupportedLed();
-      expect(led.isSupported, isFalse);
+      expect(await led.isSupported(), isFalse);
       await led.setOff();
       await led.setColor(LedColor.white);
       await led.dispose();

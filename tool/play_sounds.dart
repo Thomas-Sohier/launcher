@@ -1,9 +1,8 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:launcher_audio/launcher_audio.dart';
 import 'package:launcher_linux_ffi/alsa.dart';
-import 'package:switch_launcher/src/features/audio/application/sound_synth.dart';
-import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 
 const _usage = '''
 Auditions the synthesised interface sounds without the launcher UI.

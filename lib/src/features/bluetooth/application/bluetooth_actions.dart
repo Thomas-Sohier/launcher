@@ -2,11 +2,9 @@
 // from Settings: runs it and says how it went.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_port.dart';
-import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_device.dart';
-import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
+import 'package:launcher_bluetooth/launcher_bluetooth.dart';
+import 'package:launcher_network/launcher_network.dart';
+import 'package:switch_launcher/src/features/connectivity/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';

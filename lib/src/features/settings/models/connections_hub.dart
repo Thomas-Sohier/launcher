@@ -3,9 +3,9 @@
 // something are shown and walked. The whole lists are one page further.
 
 import 'package:flutter/foundation.dart';
+import 'package:launcher_bluetooth/launcher_bluetooth.dart';
+import 'package:launcher_network/launcher_network.dart';
 import 'package:switch_launcher/src/domain/connection_link.dart';
-import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
-import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 import 'package:switch_launcher/src/features/settings/models/connection_entry.dart';
 
 enum HubList { networkInUse, nearbyNetworks, bluetoothDevices }

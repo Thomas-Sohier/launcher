@@ -1,13 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/epp_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_applier.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
+import 'package:switch_launcher/src/features/display_perf/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/perf_overlay/application/perf_overlay_port.dart';
+import 'package:switch_launcher/src/features/perf_profiles/application/perf_profile_applier.dart';
+import 'package:switch_launcher/src/features/perf_profiles/application/perf_profile_store.dart';
+import 'package:switch_launcher/src/features/perf_profiles/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/shared/system/store_exception.dart';
 
 class _Display implements DisplayPerfPort {
@@ -156,7 +156,7 @@ class _Epp implements EppPort {
   ];
 
   @override
-  bool isAvailable() => true;
+  Future<bool> isAvailable() async => true;
 
   @override
   Future<List<String>> availablePreferences() async => options;

@@ -18,6 +18,7 @@ import 'package:switch_launcher/src/features/catalog/application/catalog_provide
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_profile_port.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
+import 'package:switch_launcher/src/features/display_perf/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_machine.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_values.dart';
@@ -25,11 +26,10 @@ import 'package:switch_launcher/src/features/game_config/models/game_config_sche
 import 'package:switch_launcher/src/features/game_config/models/game_config_touch.dart';
 import 'package:switch_launcher/src/features/game_config/presentation/game_config_rows.dart';
 import 'package:switch_launcher/src/features/game_config/presentation/game_config_view.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/perf_profiles/application/perf_profile_store.dart';
+import 'package:switch_launcher/src/features/perf_profiles/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/machine_readings.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_schema.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_port.dart';

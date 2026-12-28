@@ -31,6 +31,11 @@ Future<void> main(List<String> arguments) async {
       'launcher_gamescope',
       'launcher_input_inputplumber',
       'launcher_daemon_client',
+      'launcher_system_core',
+      'launcher_audio',
+      'launcher_bluetooth',
+      'launcher_network',
+      'launcher_hardware',
     ])
       _Step('dart', [
         'test',

@@ -6,12 +6,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/epp_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/linux_epp.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 
-export 'package:switch_launcher/src/features/quick_menu/application/epp_port.dart'
-    show EppState;
+export 'package:launcher_hardware/launcher_hardware.dart' show EppState;
 
 EppPort platformEpp() {
   if (Platform.isLinux) return LinuxEpp();
@@ -38,7 +36,7 @@ class EppNotifier extends Notifier<EppState> {
   EppPort get _port => ref.read(eppPortProvider);
 
   Future<void> refresh() async {
-    if (!_port.isAvailable()) {
+    if (!await _port.isAvailable()) {
       if (!ref.mounted) return;
       state = EppState.unavailable;
       return;

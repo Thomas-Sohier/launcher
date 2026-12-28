@@ -15,6 +15,11 @@ workspace:
   - packages/launcher_input_inputplumber
   - packages/launcher_ui
   - packages/launcher_daemon_client
+  - packages/launcher_system_core
+  - packages/launcher_audio
+  - packages/launcher_bluetooth
+  - packages/launcher_network
+  - packages/launcher_hardware
 
 environment:
   # The shared-engine ViewCollection used by the optional Guide window is
@@ -35,6 +40,16 @@ dependencies:
   launcher_ui: ^0.1.0
   # Pure Dart IPC client for switch-launcherd.
   launcher_daemon_client: ^0.1.0
+  # Pure Dart system primitives (command runner, program probe, sysfs, D-Bus hub).
+  launcher_system_core: ^0.1.0
+  # Pure Dart audio backend (PipeWire CLI, output routes, sound synth/mixer).
+  launcher_audio: ^0.1.0
+  # Pure Dart Bluetooth backend (BlueZ D-Bus, device discovery/pairing).
+  launcher_bluetooth: ^0.1.0
+  # Pure Dart networking backend (NM D-Bus, Wi-Fi, WireGuard, rfkill, phone import).
+  launcher_network: ^0.1.0
+  # Pure Dart hardware backends (battery, fan, EPP, LED, rumble, monitor, CPU topology, backlight).
+  launcher_hardware: ^0.1.0
   # TOML config parsing (§10).
   toml: ^0.16.0
   # Path splitting for the scanned game folders, on every platform.

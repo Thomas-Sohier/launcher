@@ -477,6 +477,37 @@ nécessite `sudo`) lit `input2` toutes les 5 s et écrit
 `/run/switch-launcher/legion-go-battery` (`0644`), consommé par
 `LinuxControllerBattery`.
 
+**Ventilateur (`lenovo_wmi_other`)** : sur la Legion Go `83E1` (BIOS `N3CN40WW`,
+noyau `7.3.9`), le module `lenovo_wmi_other` est chargé avec `capdata00` et
+`capdata01`, mais la table WMI `capdata_fan` (`B642801B-…`) est absente : par
+défaut le pilote masque donc les canaux ventilateur (`fan reporting/tuning is
+unsupported on this device` dans `journalctl -k`). Le paramètre
+`expose_all_fans=1` expose `/sys/class/hwmon/hwmon*/fan1_input` en lecture
+seule (`3369–3385 RPM` en direct, validé le 28/12/2026 ; `fan2_input` = `0`, un
+seul ventilateur), consommé directement par `LinuxSystemMonitor`. Le paramètre
+`relax_fan_constraint=1` expose bien `fan1_target` en écriture (`5500` relu
+sans erreur), mais le firmware `83E1` ignore la consigne (`fan1_input` reste
+inchangé après 8 s, validé le 28/12/2026) : **seul `expose_all_fans=1` est
+utile**. Le pilotage réel (courbe 10 points / FullSpeed) sur `83E1` passe par
+le GUID WMI `92549549-4BDE-4F06-AC04-CE8BF898DBAA` (`LENOVO_FAN_METHOD`),
+présent sur la console mais sans pilote noyau attaché sur le 7.3.9.
+
+```bash
+# Essai à chaud (lecture RPM seule) :
+sudo modprobe -r lenovo_wmi_other
+sudo modprobe lenovo_wmi_other expose_all_fans=1
+
+# Persistant au démarrage (lecture RPM seule) :
+echo 'options lenovo_wmi_other expose_all_fans=1' \
+  | sudo tee /etc/modprobe.d/lenovo-fan.conf
+```
+
+Notes complémentaires relevées le 28/12/2026 : lockdown noyau à `[none]`
+(`/dev/port`, `/dev/mem` et `/sys/firmware/acpi/tables/DSDT` accessibles en
+`root`, `iasl` installé) ; `CONFIG_ACPI_EC_DEBUGFS`, `ec_sys` et `acpi_call`
+absents ; `yogafan` chargé mais ne liste pas la `83E1` ; `steamos-manager`
+n'a pas de section ventilateur dans sa config `legion_go`.
+
 ## 5 quater. Wi-Fi perdu en pleine partie (changement de borne)
 
 Constaté trois fois le 25/12/2026 (19 h 00, 20 h 27 et 21 h 06) sur une Freebox

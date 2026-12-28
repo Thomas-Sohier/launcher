@@ -1,10 +1,10 @@
 // Keys of the modals in the shared slot: Power, tile Options and the
 // close-session prompt. A modal owns every key while it is up.
 
+import 'package:launcher_audio/launcher_audio.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
-import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/desktop_mode/application/desktop_mode_port.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';

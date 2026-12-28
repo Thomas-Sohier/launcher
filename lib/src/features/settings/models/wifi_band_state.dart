@@ -1,7 +1,7 @@
 // The "which band?" choice of a saved Wi-Fi network, in the shared modal slot.
 
 import 'package:flutter/foundation.dart';
-import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
+import 'package:launcher_network/launcher_network.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 @immutable

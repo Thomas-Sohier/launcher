@@ -3,6 +3,7 @@
 
 import 'dart:io';
 
+import 'package:launcher_system_core/launcher_system_core.dart';
 import 'package:path/path.dart' as p;
 
 Future<bool> isFile(String path) => File(path).exists();
@@ -13,16 +14,11 @@ Future<String?> findProgram(
   Map<String, String> environment,
   Future<bool> Function(String path) exists, {
   List<String> first = const [],
-}) async {
-  for (final directory in [
-    ...first,
-    ...?environment['PATH']?.split(':').where((dir) => dir.isNotEmpty),
-  ]) {
-    final path = p.join(directory, name);
-    if (await exists(path)) return path;
-  }
-  return null;
-}
+}) => ProgramProbe(
+  environment: environment,
+  exists: exists,
+  pathListSeparator: ':',
+).find(name, first: first);
 
 /// The Flatpak installations of the machine and of the player.
 class FlatpakInstallations {

@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
+import 'package:launcher_network/launcher_network.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
 import 'package:switch_launcher/src/features/catalog/application/installed_applications.dart';
 import 'package:switch_launcher/src/features/diagnostics/models/health_check.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
-import 'package:switch_launcher/src/features/network/models/network_status.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 
 /// The page frozen in one state, for previews: nothing below it reads a

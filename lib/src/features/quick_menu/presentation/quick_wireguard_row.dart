@@ -2,10 +2,10 @@
 // and the list of tunnels behind the chevrons.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_network/launcher_network.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/domain/connection_link.dart';
-import 'package:switch_launcher/src/features/network/models/network_status.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_row.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_values.dart';

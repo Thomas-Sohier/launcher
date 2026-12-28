@@ -5,9 +5,9 @@
 
 import 'dart:io';
 
+import 'package:launcher_system_core/launcher_system_core.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/screenshot/application/screenshot_port.dart';
-import 'package:switch_launcher/src/shared/system/command_runner.dart';
 
 typedef ScreenshotMkdir = Future<void> Function(String path);
 
@@ -21,16 +21,24 @@ class LinuxScreenshot implements ScreenshotPort {
     DateTime Function()? clock,
     ScreenshotMkdir? mkdir,
     Map<String, String>? environment,
+    ProgramProbe? probe,
   }) : _run = runner ?? Process.run,
        _directory =
            directory ?? _defaultDirectory(environment ?? Platform.environment),
        _clock = clock ?? DateTime.now,
-       _mkdir = mkdir ?? _defaultMkdir;
+       _mkdir = mkdir ?? _defaultMkdir,
+       _probe =
+           probe ??
+           (runner == null
+               ? ProgramProbe(environment: environment ?? Platform.environment)
+               : null);
 
   final CommandRunner _run;
   final String _directory;
   final DateTime Function() _clock;
   final ScreenshotMkdir _mkdir;
+  final ProgramProbe? _probe;
+  bool? _grimAvailable;
 
   static String _defaultDirectory(Map<String, String> env) {
     final home = env['HOME'] ?? '.';
@@ -47,10 +55,20 @@ class LinuxScreenshot implements ScreenshotPort {
   static List<String> grimArgv(String fullPath) => ['grim', fullPath];
 
   @override
-  bool get isSupported => true;
+  bool get isSupported => _grimAvailable ?? true;
 
   @override
   Future<String> capture() async {
+    final probe = _probe;
+    if (probe != null) {
+      final hasGrim = await probe.has('grim');
+      _grimAvailable = hasGrim;
+      if (!hasGrim) {
+        throw const ScreenshotException(
+          'Screenshot tool (grim) is not installed',
+        );
+      }
+    }
     final name = fileNameFor(_clock());
     final fullPath = p.join(_directory, name);
     try {

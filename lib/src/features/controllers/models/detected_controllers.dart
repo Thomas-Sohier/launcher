@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:launcher_input/launcher_input.dart';
-import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 
 /// The controllers in use and what is known of their charge.
 @immutable

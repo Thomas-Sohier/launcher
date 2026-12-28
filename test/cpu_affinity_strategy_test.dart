@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_system_core/launcher_system_core.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/cpu_affinity/cpu_affinity_strategy.dart';
 
@@ -136,6 +137,19 @@ void main() {
         selectCpuAffinityStrategy(baseSpec, commandExists: (_) => false),
         isA<NativeCpuAffinityStrategy>(),
       );
+    });
+
+    test('selectCpuAffinityStrategyAsync uses ProgramProbe', () async {
+      final probe = ProgramProbe(
+        environment: const {'PATH': '/usr/bin'},
+        exists: (path) async => path.endsWith('taskset'),
+      );
+      final strategy = await selectCpuAffinityStrategyAsync(
+        baseSpec,
+        probe: probe,
+      );
+      expect(strategy, isA<NativeCpuAffinityStrategy>());
+      expect(strategy.apply(baseSpec, [0, 1]).executable, 'taskset');
     });
   });
 }

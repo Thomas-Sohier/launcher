@@ -7,14 +7,12 @@ import 'dart:io';
 import 'dart:ui' show Color;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:switch_launcher/src/app/battery_eco_controller.dart';
-import 'package:switch_launcher/src/domain/led_mode.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_eco_state.dart';
-import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
-import 'package:switch_launcher/src/features/led/application/led_port.dart';
-import 'package:switch_launcher/src/features/led/application/linux_led.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
@@ -70,11 +68,16 @@ final ledPortProvider = Provider<LedPort>((ref) {
   return port;
 });
 
+final ledSupportedProvider = FutureProvider.autoDispose<bool>((ref) {
+  // Une manette branchée peut apporter ses LED : on redemande.
+  ref.watch(gamepadCountProvider);
+  return ref.watch(ledPortProvider).isSupported();
+});
+
 /// Keeps the hardware joystick ring LEDs in sync with `led_mode`, `accent`,
 /// battery status, and Eco Max mode.
 final ledSyncProvider = Provider<void>((ref) {
   final port = ref.watch(ledPortProvider);
-  if (!port.isSupported) return;
   Timer? retryTimer;
   var generation = 0;
 
@@ -110,14 +113,17 @@ final ledSyncProvider = Provider<void>((ref) {
       ecoState: ref.read(batteryEcoStateProvider),
       lowBatteryWarningPercent: s.energy.lowBatteryWarningPercent,
     );
-    unawaited(
-      _applyLed(
+    unawaited(() async {
+      if (!await port.isSupported() || !ref.mounted || gen != generation) {
+        return;
+      }
+      await _applyLed(
         ref,
         port,
         color,
         onTransientFailure: () => scheduleRetry(color, 0, gen),
-      ),
-    );
+      );
+    }());
   }
 
   ref.onDispose(() {

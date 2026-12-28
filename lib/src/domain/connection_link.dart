@@ -1,2 +1,2 @@
-/// Where a Wi-Fi network or a tunnel stands.
-enum ConnectionLink { disconnected, connecting, connected }
+export 'package:launcher_system_core/launcher_system_core.dart'
+    show ConnectionLink;

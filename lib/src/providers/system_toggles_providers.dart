@@ -3,17 +3,15 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:launcher_gamescope/launcher_gamescope.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/linux_system_toggles.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_port.dart';
-import 'package:switch_launcher/src/gamescope/gamescope_session.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
 
 SystemTogglesPort platformSystemToggles(Ref ref) {
   if (!Platform.isLinux) return const UnsupportedSystemToggles();
   final port = LinuxSystemToggles(
-    openSession: isGamescopeSession(Platform.environment)
-        ? () => LinuxX11Session.open(watchEvents: false)
-        : null,
+    session: ref.watch(gamescopeRootX11Provider),
+    ownsSession: false,
   );
   ref.onDispose(port.dispose);
   return port;

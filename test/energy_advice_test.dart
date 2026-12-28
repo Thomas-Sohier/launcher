@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/features/energy/models/energy_advice.dart';
 import 'package:switch_launcher/src/features/energy/models/game_energy.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/perf_settings.dart';
+import 'package:switch_launcher/src/features/perf_profiles/application/perf_settings.dart';
 
 PowerAverage _gpu(double percent, {int minutes = 10}) =>
     PowerAverage(minutes: minutes, watts: 14, gpuPercent: percent);

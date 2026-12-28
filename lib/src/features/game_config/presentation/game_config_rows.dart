@@ -9,7 +9,7 @@ import 'package:switch_launcher/src/features/game_config/application/game_config
 import 'package:switch_launcher/src/features/game_config/application/game_config_values.dart';
 import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
 import 'package:switch_launcher/src/features/game_config/models/game_config_touch.dart';
-import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
+import 'package:switch_launcher/src/features/perf_profiles/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 /// [target] as the shell receives it: the one way the page reaches its input.

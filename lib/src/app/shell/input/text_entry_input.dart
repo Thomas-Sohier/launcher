@@ -2,10 +2,10 @@
 // controller, touch, and a physical keyboard typing straight into the text.
 
 import 'package:flutter/services.dart';
+import 'package:launcher_audio/launcher_audio.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
-import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 
 /// Where a key came from.

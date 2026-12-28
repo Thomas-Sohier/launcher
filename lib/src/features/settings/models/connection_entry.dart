@@ -2,11 +2,9 @@
 // networks, Bluetooth devices and WireGuard tunnels.
 
 import 'package:flutter/foundation.dart';
+import 'package:launcher_bluetooth/launcher_bluetooth.dart';
+import 'package:launcher_network/launcher_network.dart';
 import 'package:switch_launcher/src/domain/connection_link.dart';
-import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_device.dart';
-import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
-import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
-import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
 
 enum ConnectionList {
   wifi('Wi-Fi networks'),

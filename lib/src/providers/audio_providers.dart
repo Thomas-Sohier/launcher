@@ -15,8 +15,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:switch_launcher/src/features/audio/application/linux_sound_output.dart';
-import 'package:switch_launcher/src/features/audio/application/sound_output_port.dart';
+import 'package:launcher_audio/launcher_audio.dart';
 import 'package:switch_launcher/src/features/audio/application/sound_player.dart';
 
 /// The sound backend of the running platform. Unknown platforms stay silent

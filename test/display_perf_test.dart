@@ -3,10 +3,10 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_gamescope/launcher_gamescope.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/linux_display_perf.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/linux_perf_overlay.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
+import 'package:switch_launcher/src/features/display_perf/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/display_perf/application/linux_display_perf.dart';
+import 'package:switch_launcher/src/features/perf_overlay/application/linux_perf_overlay.dart';
+import 'package:switch_launcher/src/features/perf_overlay/application/perf_overlay_port.dart';
 
 class _X11 implements X11Session {
   final props = <String, List<int>>{};

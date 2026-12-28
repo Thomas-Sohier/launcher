@@ -3,30 +3,32 @@
 // HDR. Names and formats read in gamescope's `steamcompmgr.cpp` (3.16.14,
 // 3.17.0, master). The runner and the X11 session are injected.
 
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:launcher_gamescope/launcher_gamescope.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/linux_quick_settings.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_port.dart';
+import 'package:switch_launcher/src/gamescope/shared_x11_session.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/system/command_runner.dart';
+import 'package:switch_launcher/src/shared/system/pipewire_cli.dart';
 
 class LinuxSystemToggles implements SystemTogglesPort {
   LinuxSystemToggles({
+    SharedX11Session? session,
     Future<X11Session> Function()? openSession,
+    bool ownsSession = true,
+    PipeWireCli? pipewire,
     CommandRunner? runner,
-  }) : _open = openSession,
-       _run = runner ?? Process.run;
+  }) : _session =
+           session ??
+           (openSession == null ? null : SharedX11Session(openSession)),
+       _ownsSession = ownsSession,
+       _pipewire = pipewire ?? PipeWireCli(runner: runner);
 
-  static const source = '@DEFAULT_AUDIO_SOURCE@';
-  static const microphoneGetArgv = ['wpctl', 'get-volume', source];
-  static List<String> microphoneSetArgv({required bool on}) => [
-    'wpctl',
-    'set-mute',
-    source,
-    if (on) '0' else '1',
-  ];
+  static const source = PipeWireCli.defaultSource;
+  static const microphoneGetArgv = PipeWireCli.microphoneGetArgv;
+  static List<String> microphoneSetArgv({required bool on}) =>
+      PipeWireCli.microphoneSetArgv(on: on);
 
   /// Three CARDINALs holding the bits of floats: amount, hue, saturation, each
   /// 0..1. Gamescope takes anything else as "off".
@@ -44,9 +46,9 @@ class LinuxSystemToggles implements SystemTogglesPort {
   static const nightSaturation = .4;
 
   /// Null outside gamescope: only the microphone can be driven.
-  final Future<X11Session> Function()? _open;
-  final CommandRunner _run;
-  Future<X11Session>? _session;
+  final SharedX11Session? _session;
+  final bool _ownsSession;
+  final PipeWireCli _pipewire;
 
   static int floatBits(double value) =>
       (ByteData(4)..setFloat32(0, value)).getUint32(0);
@@ -54,18 +56,12 @@ class LinuxSystemToggles implements SystemTogglesPort {
   static double floatFromBits(int bits) =>
       (ByteData(4)..setUint32(0, bits & 0xFFFFFFFF)).getFloat32(0);
 
-  Future<X11Session> _x11(Future<X11Session> Function() open) =>
-      _session ??= open().catchError((Object e, StackTrace s) {
-        _session = null;
-        Error.throwWithStackTrace(e, s);
-      });
-
   Future<void> dispose() async {
+    if (!_ownsSession) return;
     final session = _session;
-    _session = null;
     if (session == null) return;
     try {
-      await (await session).close();
+      await session.close();
     } on Object catch (e) {
       Log.quickMenu.warning('X11 session close failed', e);
     }
@@ -86,16 +82,16 @@ class LinuxSystemToggles implements SystemTogglesPort {
   }
 
   Future<SystemToggleState> _readMicrophone() async {
-    final state = parseWpctlVolumeState(await _run.checked(microphoneGetArgv));
+    final state = await _pipewire.getMicrophoneState();
     return state == null
         ? const ToggleUnavailable()
         : ToggleReady(on: !state.muted);
   }
 
   Future<SystemToggleState> _readNightMode() async {
-    final open = _open;
-    if (open == null) return const ToggleUnavailable();
-    final x = await _x11(open);
+    final session = _session;
+    if (session == null) return const ToggleUnavailable();
+    final x = await session.open();
     final bits = await x.readCardinals(x.rootWindow, nightModeAtom);
     // Never written: gamescope applies no tint.
     if (bits == null || bits.length != 3) return const ToggleReady(on: false);
@@ -105,9 +101,9 @@ class LinuxSystemToggles implements SystemTogglesPort {
   }
 
   Future<SystemToggleState> _readHdr() async {
-    final open = _open;
-    if (open == null) return const ToggleUnavailable();
-    final x = await _x11(open);
+    final session = _session;
+    if (session == null) return const ToggleUnavailable();
+    final x = await session.open();
     final supported = await x.readCardinals(x.rootWindow, hdrSupportedAtom);
     if (supported?.firstOrNull != 1) return const ToggleUnavailable();
     final enabled =
@@ -121,7 +117,7 @@ class LinuxSystemToggles implements SystemTogglesPort {
     try {
       switch (toggle) {
         case SystemToggle.microphone:
-          await _run.checked(microphoneSetArgv(on: on));
+          await _pipewire.setMicrophone(on: on);
         case SystemToggle.nightMode:
           await _writeAtom(nightModeAtom, [
             for (final value
@@ -146,9 +142,9 @@ class LinuxSystemToggles implements SystemTogglesPort {
   }
 
   Future<void> _writeAtom(String atom, List<int> values) async {
-    final open = _open;
-    if (open == null) throw const X11Exception('Not a gamescope session');
-    final x = await _x11(open);
+    final session = _session;
+    if (session == null) throw const X11Exception('Not a gamescope session');
+    final x = await session.open();
     await x.writeCardinals(x.rootWindow, atom, values);
   }
 }

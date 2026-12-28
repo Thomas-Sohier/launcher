@@ -1,7 +1,6 @@
 // Which battery readings deserve an alert. Pure state, no I/O.
 
-import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
-import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
+import 'package:launcher_hardware/launcher_hardware.dart';
 
 /// The machine's second, last-chance threshold (the first one is
 /// [BatteryStatus.low]).

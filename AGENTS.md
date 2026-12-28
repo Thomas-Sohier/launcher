@@ -319,6 +319,12 @@ Launcher **controller-first** (style Nintendo Switch Home) pour **Linux (Sway / 
 - `launcher_input_linux` / `launcher_input_windows` / `launcher_input_inputplumber` : implémentations d'entrées par plateforme/backend.
 - `launcher_gamescope` : intégration Gamescope.
 - `launcher_linux_ffi` : bindings natifs Linux FFI.
+- `launcher_daemon_client` : client IPC Dart pur du mini-OSD `switch-launcherd`.
+- `launcher_system_core` : primitives système Dart pur (`CommandRunner`, `ProgramProbe`, `SysfsFs`, `DBusHub`, `watchState`).
+- `launcher_audio` : audio Dart pur (`PipeWireCli`, `AudioRoutePort`, `SoundOutputPort`, `SoundSynth`, `SoundMixer`).
+- `launcher_bluetooth` : Bluetooth Dart pur (`BluetoothPort`, `BluezSource`).
+- `launcher_network` : réseau Dart pur (`NetworkPort`, `WifiPort`, `WifiRecoveryPort`, `WireGuardPort`, `ConnectivityPort`, `PhoneImportPort`).
+- `launcher_hardware` : backends matériels Linux Dart pur (`BatteryPort`, `ChargeLimitPort`, `PanelSavingPort`, `ControllerBatteryPort`, `FanControlPort`, `EppPort`, `LedPort`, `RumblePort`, `SystemMonitorPort`, `CpuTopologyPort`, `BacklightReader`).
 
 **Packages racine déjà disponibles (ne pas dupliquer)** : `flutter_riverpod` ^3.0.0 (pur, sans codegen), `go_router` ^18.0.1, `material_ui` ^1.2.0, `dbus`, `toml`, `path`, `crypto`, `logging` (`lib/src/shared/logging/`), `fake_async` (tests).
 **Interdit** d'ajouter une dépendance (`freezed`, `equatable`, `logger`, `dio`, etc.) sans validation explicite.

@@ -16,7 +16,7 @@ import 'package:switch_launcher/src/features/enhancements/models/enhancement_cat
 import 'package:switch_launcher/src/features/enhancements/models/fsr4.dart';
 import 'package:switch_launcher/src/features/enhancements/models/mako.dart';
 import 'package:switch_launcher/src/features/enhancements/models/optiscaler.dart';
-import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
+import 'package:switch_launcher/src/features/perf_profiles/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/lifecycle/ports/process_port.dart';
 import 'package:toml/toml.dart';
