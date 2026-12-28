@@ -88,7 +88,7 @@ Disposition sur la console : `start-embedder.sh` (superviseur, écrit par
 `bin/switch-launcherd`), liens `current` et `previous`. Une ancienne
 installation à plat est migrée par le premier `install.sh` (gardée comme
 `previous`, `~/.local/bin/switch-launcherd` retiré) ; relancer la session
-ensuite. **Cette migration n'a pas encore été faite sur la console.**
+ensuite. La console est migrée (vu le 28/12/2026).
 
 Au premier lancement, la config par défaut est créée dans
 `~/.config/switch-launcher/config.toml`.
