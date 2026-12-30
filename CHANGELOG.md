@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 — 2026-12-30
+
+Nouveautés :
+
+- perfs : limite VRAM, télémétrie VRAM/GTT, Auto-TDP, 3 paliers TDP, limite thermique, CPU max et plage GPU
+
 ## 0.3.0 — 2026-12-28
 
 Nouveautés :
