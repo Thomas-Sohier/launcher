@@ -1,0 +1,196 @@
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:path/path.dart' as p;
+
+/// Result of partitioning test files into generated shard bundles and files
+/// that must run in their own isolate.
+class TestBundlePlan {
+  const TestBundlePlan({
+    required this.bundleFiles,
+    required this.isolatedFiles,
+    required this.bundledCount,
+  });
+
+  /// Generated `bundle_<i>_test.dart` files relative to the workspace root.
+  final List<String> bundleFiles;
+
+  /// Test files kept separate and run individually.
+  final List<String> isolatedFiles;
+
+  /// Number of original test files merged into [bundleFiles].
+  final int bundledCount;
+
+  /// All test targets to pass to `flutter test`.
+  List<String> get allTargets => [...bundleFiles, ...isolatedFiles];
+}
+
+final _fileAnnotationPattern = RegExp(
+  r'^\s*@(?:TestOn|Timeout|Tags|Skip)\b',
+  multiLine: true,
+);
+final _libraryOrPartPattern = RegExp(
+  r'^\s*(?:library|part)\s+\S',
+  multiLine: true,
+);
+final _suiteHookPattern = RegExp(r'\b(?:setUpAll|tearDownAll)\s*\(');
+final _customBindingPattern = RegExp(
+  r'\bextends\s+(?:Automated|Live)?TestWidgetsFlutterBinding\b',
+);
+final _globalOverridePattern = RegExp(
+  r'\b(?:IOOverrides|HttpOverrides|HttpClient|HttpServer)\b'
+  r'|\b(?:ConfigLoader|LinuxMountWatcher)\.watchDirectory\s*='
+  r'|\bcreate[A-Z]\w*\s*='
+  r'|\.createDefault\s*='
+  r'|\bLogger\.root\.level\s*=',
+);
+final _syncMainPattern = RegExp(
+  r'^\s*void\s+main\s*\(\s*\)\s*(?:\{|=>)',
+  multiLine: true,
+);
+final _staleBundlePattern = RegExp(r'^bundle_\d+_test\.dart$');
+
+/// Returns `true` if the test file at [path] with contents [source] can safely
+/// share an isolate with other bundled test files.
+bool isBundleable(String path, String source) {
+  if (p.basename(path) == 'screenshot_test.dart') return false;
+  if (!_syncMainPattern.hasMatch(source)) return false;
+  if (_fileAnnotationPattern.hasMatch(source)) return false;
+  if (_libraryOrPartPattern.hasMatch(source)) return false;
+  if (_suiteHookPattern.hasMatch(source)) return false;
+  if (_customBindingPattern.hasMatch(source)) return false;
+  if (_globalOverridePattern.hasMatch(source)) return false;
+  return true;
+}
+
+/// Partitions [testFiles] into up to [shardCount] balanced shard bundles under
+/// [outputDir] plus any files that must remain isolated.
+///
+/// Any stale `bundle_*_test.dart` files in [outputDir] are removed before
+/// writing. When the number of bundleable files is at most [shardCount], no
+/// bundles are written and all [testFiles] are returned in
+/// [TestBundlePlan.isolatedFiles].
+TestBundlePlan generateTestBundles({
+  required List<String> testFiles,
+  required String root,
+  String outputDir = '.dart_tool/check_bundles',
+  int shardCount = 8,
+}) {
+  if (shardCount < 1) {
+    throw ArgumentError.value(shardCount, 'shardCount', 'must be at least 1');
+  }
+
+  final absRoot = p.normalize(p.absolute(root));
+  final absOutputDir = p.isAbsolute(outputDir)
+      ? p.normalize(outputDir)
+      : p.normalize(p.join(absRoot, outputDir));
+
+  _cleanStaleBundles(absOutputDir);
+
+  final bundleable = <({String relPosix, String absPath})>[];
+  final isolated = <String>[];
+
+  for (final file in testFiles) {
+    final absPath = p.isAbsolute(file)
+        ? p.normalize(file)
+        : p.normalize(p.join(absRoot, file));
+    final relPosix = _toPosix(p.relative(absPath, from: absRoot));
+    final source = File(absPath).readAsStringSync();
+    if (isBundleable(relPosix, source)) {
+      bundleable.add((relPosix: relPosix, absPath: absPath));
+    } else {
+      isolated.add(relPosix);
+    }
+  }
+
+  if (bundleable.length <= shardCount) {
+    return TestBundlePlan(
+      bundleFiles: const [],
+      isolatedFiles: [
+        for (final file in testFiles)
+          _toPosix(
+            p.relative(
+              p.isAbsolute(file)
+                  ? p.normalize(file)
+                  : p.normalize(p.join(absRoot, file)),
+              from: absRoot,
+            ),
+          ),
+      ],
+      bundledCount: 0,
+    );
+  }
+
+  final bucketCount = math.min(shardCount, bundleable.length);
+  final buckets = List<List<({String relPosix, String absPath})>>.generate(
+    bucketCount,
+    (_) => [],
+  );
+  for (var i = 0; i < bundleable.length; i++) {
+    buckets[i % bucketCount].add(bundleable[i]);
+  }
+
+  Directory(absOutputDir).createSync(recursive: true);
+
+  final absTestDir = p.join(absRoot, 'test');
+  final configFile = File(p.join(absTestDir, 'flutter_test_config.dart'));
+  final configImport =
+      configFile.existsSync() && !p.isWithin(absTestDir, absOutputDir)
+      ? _toPosix(p.relative(configFile.path, from: absOutputDir))
+      : null;
+
+  final bundleFiles = <String>[];
+  for (var i = 0; i < buckets.length; i++) {
+    final bucket = buckets[i];
+    final bundleAbsPath = p.join(absOutputDir, 'bundle_${i}_test.dart');
+    final buffer = StringBuffer()
+      ..writeln('// Generated by tool/check/test_bundler.dart — do not edit.')
+      ..writeln("import 'package:flutter_test/flutter_test.dart';");
+    if (configImport != null) {
+      buffer.writeln("import '$configImport' as config;");
+    }
+    for (var j = 0; j < bucket.length; j++) {
+      final relImport = _toPosix(
+        p.relative(bucket[j].absPath, from: absOutputDir),
+      );
+      buffer.writeln("import '$relImport' as t$j;");
+    }
+    buffer.writeln();
+    if (configImport != null) {
+      buffer.writeln('Future<void> main() => config.testExecutable(() {');
+    } else {
+      buffer.writeln('void main() {');
+    }
+    for (var j = 0; j < bucket.length; j++) {
+      final escaped = bucket[j].relPosix.replaceAll("'", r"\'");
+      buffer.writeln("  group('$escaped', t$j.main);");
+    }
+    if (configImport != null) {
+      buffer.writeln('});');
+    } else {
+      buffer.writeln('}');
+    }
+
+    File(bundleAbsPath).writeAsStringSync(buffer.toString());
+    bundleFiles.add(_toPosix(p.relative(bundleAbsPath, from: absRoot)));
+  }
+
+  return TestBundlePlan(
+    bundleFiles: bundleFiles,
+    isolatedFiles: isolated,
+    bundledCount: bundleable.length,
+  );
+}
+
+void _cleanStaleBundles(String absOutputDir) {
+  final dir = Directory(absOutputDir);
+  if (!dir.existsSync()) return;
+  for (final entity in dir.listSync()) {
+    if (entity is File &&
+        _staleBundlePattern.hasMatch(p.basename(entity.path))) {
+      entity.deleteSync();
+    }
+  }
+}
+
+String _toPosix(String path) => p.posix.joinAll(p.split(path));

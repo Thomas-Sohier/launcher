@@ -16,4 +16,4 @@ if ! command -v flutter >/dev/null 2>&1; then
   export PATH
 fi
 
-exec dart run tool/check.dart </dev/null
+exec dart run tool/check.dart --changed </dev/null

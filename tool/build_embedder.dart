@@ -27,6 +27,7 @@ Usage: dart run tool/build_embedder.dart [options]
                                   flutter_embedder.h and libflutter_engine.so
   --no-download                   do not download engine artifacts
   --skip-flutter                  skip flutter bundle/assemble step
+  --reconfigure                   force CMake reconfigure even if cache matches
   --dry-run                       print commands without executing them
   -h, --help                      show this help''';
 
@@ -38,6 +39,7 @@ final class _BuildOptions {
     this.engineDirOverride,
     this.noDownload = false,
     this.skipFlutter = false,
+    this.reconfigure = false,
     this.dryRun = false,
     this.showHelp = false,
   });
@@ -48,6 +50,7 @@ final class _BuildOptions {
   final String? engineDirOverride;
   final bool noDownload;
   final bool skipFlutter;
+  final bool reconfigure;
   final bool dryRun;
   final bool showHelp;
 }
@@ -130,19 +133,30 @@ Future<void> main(List<String> arguments) async {
 
   // 3. Configure and build native/embedder with CMake + Ninja.
   final cmakeBuildType = _cmakeBuildType(options.mode);
-  final cmakeConfigureArgs = <String>[
-    '-S',
-    p.join(projectRoot, 'native', 'embedder'),
-    '-B',
-    cmakeBuildDir,
-    '-G',
-    'Ninja',
-    '-DCMAKE_BUILD_TYPE=$cmakeBuildType',
-    '-DFLUTTER_ENGINE_DIR=$engineDir',
-  ];
-  if (!await _runCommand('cmake', cmakeConfigureArgs, dryRun: options.dryRun)) {
-    exitCode = 1;
-    return;
+  final embedderCache = <String, String>{
+    'CMAKE_BUILD_TYPE': cmakeBuildType,
+    'FLUTTER_ENGINE_DIR': engineDir,
+  };
+  if (options.reconfigure ||
+      needsCmakeConfigure(cmakeBuildDir, embedderCache)) {
+    final cmakeConfigureArgs = <String>[
+      '-S',
+      p.join(projectRoot, 'native', 'embedder'),
+      '-B',
+      cmakeBuildDir,
+      '-G',
+      'Ninja',
+      '-DCMAKE_BUILD_TYPE=$cmakeBuildType',
+      '-DFLUTTER_ENGINE_DIR=$engineDir',
+    ];
+    if (!await _runCommand(
+      'cmake',
+      cmakeConfigureArgs,
+      dryRun: options.dryRun,
+    )) {
+      exitCode = 1;
+      return;
+    }
   }
   if (!await _runCommand('cmake', <String>[
     '--build',
@@ -154,7 +168,13 @@ Future<void> main(List<String> arguments) async {
 
   final daemonBuildDir = p.join(projectRoot, 'build', 'daemon', 'release');
   if (options.mode != EngineMode.debug) {
-    final ok =
+    const daemonCache = <String, String>{
+      'CMAKE_BUILD_TYPE': 'Release',
+      'SWITCH_DAEMON_REQUIRE_OSD': 'ON',
+    };
+    final configureOk =
+        !(options.reconfigure ||
+            needsCmakeConfigure(daemonBuildDir, daemonCache)) ||
         await _runCommand('cmake', <String>[
           '-S',
           p.join(projectRoot, 'native', 'daemon'),
@@ -164,7 +184,9 @@ Future<void> main(List<String> arguments) async {
           'Ninja',
           '-DCMAKE_BUILD_TYPE=Release',
           '-DSWITCH_DAEMON_REQUIRE_OSD=ON',
-        ], dryRun: options.dryRun) &&
+        ], dryRun: options.dryRun);
+    final ok =
+        configureOk &&
         await _runCommand('cmake', <String>[
           '--build',
           daemonBuildDir,
@@ -219,6 +241,7 @@ _BuildOptions _parseArgs(List<String> arguments) {
   String? engineDirOverride;
   var noDownload = false;
   var skipFlutter = false;
+  var reconfigure = false;
   var dryRun = false;
   var showHelp = false;
 
@@ -237,6 +260,8 @@ _BuildOptions _parseArgs(List<String> arguments) {
       noDownload = true;
     } else if (arg == '--skip-flutter') {
       skipFlutter = true;
+    } else if (arg == '--reconfigure') {
+      reconfigure = true;
     } else if (arg == '--dry-run') {
       dryRun = true;
     } else if (arg == '--mode' || arg.startsWith('--mode=')) {
@@ -274,6 +299,7 @@ _BuildOptions _parseArgs(List<String> arguments) {
     engineDirOverride: engineDirOverride,
     noDownload: noDownload,
     skipFlutter: skipFlutter,
+    reconfigure: reconfigure,
     dryRun: dryRun,
     showHelp: showHelp,
   );
@@ -367,6 +393,99 @@ Future<bool> _runCommand(
   return await process.exitCode == 0;
 }
 
+/// Returns `true` if [buildDir] needs a CMake configure pass.
+///
+/// Configure is skipped when `build.ninja` and `CMakeCache.txt` both exist and
+/// every entry in [expectedCacheEntries] matches the cached value. Ninja itself
+/// re-invokes CMake automatically when `CMakeLists.txt` changes.
+bool needsCmakeConfigure(
+  String buildDir,
+  Map<String, String> expectedCacheEntries,
+) {
+  final ninjaFile = File(p.join(buildDir, 'build.ninja'));
+  final cacheFile = File(p.join(buildDir, 'CMakeCache.txt'));
+  if (!ninjaFile.existsSync() || !cacheFile.existsSync()) return true;
+
+  final cache = <String, String>{};
+  for (final line in cacheFile.readAsLinesSync()) {
+    if (line.isEmpty || line.startsWith('#') || line.startsWith('//')) {
+      continue;
+    }
+    final equalsIndex = line.indexOf('=');
+    if (equalsIndex <= 0) continue;
+    final left = line.substring(0, equalsIndex);
+    final colonIndex = left.indexOf(':');
+    if (colonIndex <= 0) continue;
+    final key = left.substring(0, colonIndex);
+    cache[key] = line.substring(equalsIndex + 1);
+  }
+
+  for (final entry in expectedCacheEntries.entries) {
+    if (cache[entry.key] != entry.value) return true;
+  }
+  return false;
+}
+
+/// Copies [source] to [destination] only when [destination] is missing or its
+/// size or modification time differs from [source].
+///
+/// Returns `true` when the file was copied, `false` when it was skipped.
+bool copyFileIfChanged(File source, File destination) {
+  final sourceMtime = source.lastModifiedSync();
+  if (destination.existsSync() &&
+      source.lengthSync() == destination.lengthSync() &&
+      sourceMtime.isAtSameMomentAs(destination.lastModifiedSync())) {
+    return false;
+  }
+  destination.parent.createSync(recursive: true);
+  source.copySync(destination.path);
+  destination.setLastModifiedSync(sourceMtime);
+  return true;
+}
+
+/// Incrementally mirrors [source] into [destination].
+///
+/// Unchanged files are skipped via [copyFileIfChanged], and stale files or
+/// empty subdirectories in [destination] that no longer exist in [source] are
+/// removed.
+void syncDirectory(Directory source, Directory destination) {
+  destination.createSync(recursive: true);
+  final expectedFiles = <String>{};
+  final expectedDirs = <String>{};
+
+  for (final entity in source.listSync(recursive: true)) {
+    final relative = p.relative(entity.path, from: source.path);
+    final targetPath = p.join(destination.path, relative);
+    if (entity is Directory) {
+      expectedDirs.add(relative);
+      Directory(targetPath).createSync(recursive: true);
+    } else if (entity is File) {
+      expectedFiles.add(relative);
+      copyFileIfChanged(entity, File(targetPath));
+    }
+  }
+
+  final destinationDirs = <Directory>[];
+  for (final entity in destination.listSync(recursive: true)) {
+    final relative = p.relative(entity.path, from: destination.path);
+    if (entity is Directory) {
+      destinationDirs.add(entity);
+    } else if (!expectedFiles.contains(relative)) {
+      entity.deleteSync();
+    }
+  }
+
+  destinationDirs.sort((a, b) => b.path.length.compareTo(a.path.length));
+  for (final dir in destinationDirs) {
+    final relative = p.relative(dir.path, from: destination.path);
+    if (!expectedDirs.contains(relative) &&
+        dir.existsSync() &&
+        dir.listSync().isEmpty) {
+      dir.deleteSync();
+    }
+  }
+}
+
 Future<void> _assembleBundle({
   required String projectRoot,
   required String bundleDir,
@@ -377,9 +496,6 @@ Future<void> _assembleBundle({
   required EngineMode mode,
   required String daemonBuildDir,
 }) async {
-  final bundle = Directory(bundleDir);
-  if (bundle.existsSync()) bundle.deleteSync(recursive: true);
-
   final libDir = Directory(p.join(bundleDir, 'lib'))
     ..createSync(recursive: true);
   final dataDir = Directory(p.join(bundleDir, 'data'))
@@ -391,21 +507,26 @@ Future<void> _assembleBundle({
     throw StateError('Built binary not found at ${binary.path}.');
   }
   final targetBinary = File(p.join(bundleDir, 'switch_launcher_embedder'));
-  binary.copySync(targetBinary.path);
-  await _makeExecutable(targetBinary.path);
+  if (copyFileIfChanged(binary, targetBinary) || !_isExecutable(targetBinary)) {
+    await _makeExecutable(targetBinary.path);
+  }
 
   // Installer, session runner and the files they install.
   for (final (source, target, executable) in _scriptFiles) {
     final file = File(p.join(projectRoot, source));
     if (!file.existsSync()) throw StateError('Missing $source.');
     final copy = File(p.join(bundleDir, target));
-    copy.parent.createSync(recursive: true);
-    file.copySync(copy.path);
-    if (executable) await _makeExecutable(copy.path);
+    final copied = copyFileIfChanged(file, copy);
+    if (executable && (copied || !_isExecutable(copy))) {
+      await _makeExecutable(copy.path);
+    }
   }
-  File(
-    p.join(bundleDir, 'VERSION'),
-  ).writeAsStringSync('${_pubspecVersion(projectRoot)}\n');
+  final versionFile = File(p.join(bundleDir, 'VERSION'));
+  final expectedVersion = '${_pubspecVersion(projectRoot)}\n';
+  if (!versionFile.existsSync() ||
+      versionFile.readAsStringSync() != expectedVersion) {
+    versionFile.writeAsStringSync(expectedVersion);
+  }
 
   // Copy libflutter_engine.so.
   final engineLib = File(p.join(engineDir, 'libflutter_engine.so'));
@@ -413,42 +534,52 @@ Future<void> _assembleBundle({
     throw StateError('Engine library not found at ${engineLib.path}.');
   }
   final targetEngineLib = File(p.join(libDir.path, 'libflutter_engine.so'));
-  engineLib.copySync(targetEngineLib.path);
+  copyFileIfChanged(engineLib, targetEngineLib);
 
-  // Copy AOT libapp.so for profile/release modes.
+  // Copy AOT libapp.so for profile/release modes; prune stale copy in debug.
+  final targetAppLib = File(p.join(libDir.path, 'libapp.so'));
   if (mode != EngineMode.debug) {
     final appLib = File(p.join(flutterOutDir, 'lib', 'libapp.so'));
     if (!appLib.existsSync()) {
       throw StateError('AOT library not found at ${appLib.path}.');
     }
-    appLib.copySync(p.join(libDir.path, 'libapp.so'));
+    copyFileIfChanged(appLib, targetAppLib);
+  } else if (targetAppLib.existsSync()) {
+    targetAppLib.deleteSync();
   }
 
   // Copy icudtl.dat.
-  File(icuSource).copySync(p.join(dataDir.path, 'icudtl.dat'));
+  copyFileIfChanged(File(icuSource), File(p.join(dataDir.path, 'icudtl.dat')));
 
-  // Copy flutter_assets recursively.
+  // Sync flutter_assets incrementally.
   final assetsSource = Directory(p.join(flutterOutDir, 'flutter_assets'));
   if (!assetsSource.existsSync()) {
     throw StateError(
       'flutter_assets directory not found at ${assetsSource.path}.',
     );
   }
-  _copyDirectory(
+  syncDirectory(
     assetsSource,
     Directory(p.join(dataDir.path, 'flutter_assets')),
   );
 
-  if (mode == EngineMode.debug) return;
-  for (final name in ['switch-launcherd', 'switch-launcher-legion-battery']) {
+  if (mode == EngineMode.debug) {
+    final staleBinDir = Directory(p.join(bundleDir, 'bin'));
+    if (staleBinDir.existsSync()) staleBinDir.deleteSync(recursive: true);
+    return;
+  }
+  for (final name in const <String>[
+    'switch-launcherd',
+    'switch-launcher-legion-battery',
+  ]) {
     final built = File(p.join(daemonBuildDir, name));
     if (!built.existsSync()) {
       throw StateError('Built binary not found at ${built.path}.');
     }
     final target = File(p.join(bundleDir, 'bin', name));
-    target.parent.createSync(recursive: true);
-    built.copySync(target.path);
-    await _makeExecutable(target.path);
+    if (copyFileIfChanged(built, target) || !_isExecutable(target)) {
+      await _makeExecutable(target.path);
+    }
   }
   for (final entry in kRequiredBundleEntries) {
     final type = FileSystemEntity.typeSync(p.join(bundleDir, entry.path));
@@ -508,18 +639,9 @@ String _pubspecVersion(String projectRoot) {
   return version;
 }
 
-void _copyDirectory(Directory source, Directory destination) {
-  destination.createSync(recursive: true);
-  for (final entity in source.listSync(recursive: true)) {
-    final relative = p.relative(entity.path, from: source.path);
-    final targetPath = p.join(destination.path, relative);
-    if (entity is Directory) {
-      Directory(targetPath).createSync(recursive: true);
-    } else if (entity is File) {
-      File(targetPath).parent.createSync(recursive: true);
-      entity.copySync(targetPath);
-    }
-  }
+bool _isExecutable(File file) {
+  if (Platform.isWindows) return true;
+  return (file.statSync().mode & 0x40) != 0;
 }
 
 Future<void> _makeExecutable(String path) async {

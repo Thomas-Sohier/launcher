@@ -880,7 +880,8 @@ busctl --system set-property org.shadowblip.InputPlumber \
 ```bash
 export PATH="$HOME/flutter/bin:$PATH"
 
-dart run tool/check.dart                        # format + analyze + package, app and C++ tests
+dart run tool/check.dart                        # format + analyze + package, app and C++ tests (cached + bundled)
+dart run tool/check.dart --changed              # incremental: only packages, native & tests affected since origin/main
 flutter test --update-goldens test/screenshot_test.dart  # UI previews in test/goldens/
 dart run tool/rebuild_bench/run.dart            # widgets rebuilt per action (headless Sway)
 dart run tool/play_sounds.dart                  # listen to the synthesized sounds (--wav <folder>)
@@ -923,8 +924,8 @@ engine) are built into `build/check/`. They are skipped, and the summary says so
 on Windows or without cmake, ninja or a C++ compiler. A missing development
 library fails the step, and CMake names it.
 
-A pre-push hook can run `tool/check.dart` before each push and refuse the push
-when it fails. It is opt-in, per clone:
+A pre-push hook can run `tool/check.dart --changed` before each push and refuse
+the push when it fails. It is opt-in, per clone:
 
 ```bash
 git config core.hooksPath tool/hooks            # git push --no-verify skips it once

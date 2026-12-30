@@ -35,16 +35,21 @@ session kiosk Sway.
 export PATH="$HOME/flutter/bin:$PATH"
 
 flutter pub get              # dépendances (après clone / changement pubspec)
-dart run tool/check.dart     # tout : format + analyze + tests packages, app et C++
-flutter analyze              # lint seul (analysis_options.yaml : casts, inférence et types stricts)
+dart run tool/check.dart     # tout : format + analyze + tests packages, app et C++ (avec cache + bundles)
+dart run tool/check.dart --changed  # incrémental : seulement paquets, natifs et tests impactés depuis origin/main
+dart analyze                 # lint seul (analysis_options.yaml : casts, inférence et types stricts)
 flutter test                 # tests de logique pure (pas de matériel/Sway)
 dart run tool/rebuild_bench/run.dart  # rebuilds par action (Sway sans écran, fausses applis)
-dart run tool/build_embedder.dart --mode=release  # bundle : build/embedder/release/bundle
+dart run tool/build_embedder.dart --mode=release  # bundle incrémental : build/embedder/release/bundle (--reconfigure force CMake)
 dart run tool/release.dart --dry-run  # répétition d'une release (§ Versions et releases)
 ```
 
 `tool/check.dart` lance ses étapes en parallèle (au plus 4 à la fois) et
-affiche la sortie de chacune d'un bloc.
+affiche la sortie de chacune d'un bloc. Il garde un cache par hash de contenu
+dans `.dart_tool/check_cache/` (`--no-cache` le contourne), regroupe les tests
+Flutter compatibles en bundles parallèles (`--no-bundle` les isole), et accepte
+`--changed` (`--base=<ref>`), `--shard=<k>/<n>`, `--concurrency=<N>`,
+`--goldens` et `--require-native`.
 
 Deux de ces étapes configurent, construisent (Ninja, Debug) et testent (ctest)
 `native/daemon` et `native/embedder`, l'embedder sans moteur Flutter (mode
@@ -56,8 +61,8 @@ CMake la nomme (l'embedder demande `wayland-client`, `wayland-egl`,
 `wayland-cursor`, `wayland-protocols`, `wayland-scanner`, `xkbcommon`, `egl`,
 `glesv2`, `x11`).
 
-Hook pre-push, à activer soi-même dans son clone (il lance `tool/check.dart` et
-refuse le push en cas d'échec) :
+Hook pre-push, à activer soi-même dans son clone (il lance `tool/check.dart
+--changed` et refuse le push en cas d'échec) :
 
 ```bash
 git config core.hooksPath tool/hooks   # git push --no-verify passe outre une fois
