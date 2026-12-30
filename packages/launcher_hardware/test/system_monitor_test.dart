@@ -364,4 +364,95 @@ MemAvailable:    8192000 kB
       },
     );
   });
+
+  group('SystemTelemetry.resolveMemory', () {
+    const mib = 1024 * 1024;
+    const gib = 1024 * mib;
+
+    // Legion Go 16 GiB APU in BIOS Auto mode:
+    // MemTotal = 14.8 GiB, static VRAM = 512 MiB, GTT = 7.4 GiB.
+    final legionGo = SystemTelemetry(
+      ramUsedBytes: 5 * gib, // includes 2 GiB of GTT
+      ramTotalBytes: 15155 * mib, // ~14.8 GiB
+      vramUsedBytes: 400 * mib,
+      vramTotalBytes: 512 * mib,
+      gttUsedBytes: 2 * gib,
+      gttTotalBytes: 7575 * mib, // ~7.4 GiB
+    );
+    const legionPool = 15155 * mib + 512 * mib; // ~15.3 GiB
+    const legionHwVramMax = 512 * mib + 7575 * mib; // ~7.9 GiB
+
+    test('unified APU without VRAM limit partitions pool and avoids GTT '
+        'double-counting', () {
+      final resolved = legionGo.resolveMemory();
+      expect(resolved.isUnified, isTrue);
+      expect(resolved.hasRam, isTrue);
+      expect(resolved.hasVram, isTrue);
+      expect(resolved.vramUsedBytes, 400 * mib + 2 * gib);
+      expect(resolved.vramTotalBytes, legionHwVramMax);
+      expect(resolved.ramUsedBytes, 3 * gib);
+      expect(resolved.ramTotalBytes, legionPool - legionHwVramMax);
+      expect(resolved.ramTotalBytes! + resolved.vramTotalBytes!, legionPool);
+      expect(
+        resolved.ramUsedBytes! + resolved.vramUsedBytes!,
+        5 * gib + 400 * mib,
+      );
+    });
+
+    test('unified APU with vramLimitMb applies cap and adjusts RAM total', () {
+      final cap4g = legionGo.resolveMemory(vramLimitMb: 4096);
+      expect(cap4g.vramTotalBytes, 4 * gib);
+      expect(cap4g.ramTotalBytes, legionPool - 4 * gib);
+      expect(cap4g.ramTotalBytes! + cap4g.vramTotalBytes!, legionPool);
+      expect(cap4g.ramUsedBytes, 3 * gib);
+      expect(cap4g.vramUsedBytes, 400 * mib + 2 * gib);
+
+      final cap6g = legionGo.resolveMemory(vramLimitMb: 6144);
+      expect(cap6g.vramTotalBytes, 6 * gib);
+      expect(cap6g.ramTotalBytes, legionPool - 6 * gib);
+      expect(cap6g.ramTotalBytes! + cap6g.vramTotalBytes!, legionPool);
+    });
+
+    test('unified APU clamps vramLimitMb above hardware GTT+VRAM ceiling', () {
+      final cap10g = legionGo.resolveMemory(vramLimitMb: 10240);
+      expect(cap10g.vramTotalBytes, legionHwVramMax);
+      expect(cap10g.ramTotalBytes, legionPool - legionHwVramMax);
+    });
+
+    test('unified APU clamps RAM used at zero if GTT exceeds ramUsedBytes', () {
+      final odd = SystemTelemetry(
+        ramUsedBytes: 1 * gib,
+        ramTotalBytes: 14 * gib,
+        vramUsedBytes: 256 * mib,
+        vramTotalBytes: 512 * mib,
+        gttUsedBytes: 2 * gib,
+        gttTotalBytes: 7 * gib,
+      );
+      expect(odd.resolveMemory().ramUsedBytes, 0);
+    });
+
+    test('discrete GPU or fixed UMA keeps disjoint totals and clamps cap', () {
+      final fixed = SystemTelemetry(
+        ramUsedBytes: 6 * gib,
+        ramTotalBytes: 12 * gib,
+        vramUsedBytes: 2 * gib,
+        vramTotalBytes: 4 * gib,
+        gttUsedBytes: 256 * mib,
+        gttTotalBytes: 6 * gib,
+      );
+      final uncapped = fixed.resolveMemory();
+      expect(uncapped.isUnified, isFalse);
+      expect(uncapped.ramUsedBytes, 6 * gib);
+      expect(uncapped.ramTotalBytes, 12 * gib);
+      expect(uncapped.vramUsedBytes, 2 * gib);
+      expect(uncapped.vramTotalBytes, 4 * gib);
+
+      final lowerCap = fixed.resolveMemory(vramLimitMb: 3072);
+      expect(lowerCap.vramTotalBytes, 3 * gib);
+      expect(lowerCap.ramTotalBytes, 12 * gib);
+
+      final higherCap = fixed.resolveMemory(vramLimitMb: 8192);
+      expect(higherCap.vramTotalBytes, 4 * gib);
+    });
+  });
 }

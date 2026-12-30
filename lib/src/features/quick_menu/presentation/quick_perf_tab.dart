@@ -4,13 +4,14 @@
 // tab is on screen.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/game_usage_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_usage.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
+import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/providers/system_monitor_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
@@ -22,6 +23,19 @@ class QuickPerfTab extends ConsumerWidget {
     final telemetry = ref.watch(systemMonitorProvider);
     final battery = ref.watch(batteryStatusProvider);
     final gameUsage = ref.watch(gameUsageProvider);
+    final targetAppId = ref.watch(
+      perfMenuProvider.select((p) => p.targetAppId),
+    );
+    final vramLimitMb = ref.watch(
+      perfProfilesProvider.select((p) {
+        final profiles = p.value;
+        if (profiles == null) return null;
+        return targetAppId == null
+            ? profiles.activeGlobal.vramLimitMb
+            : profiles.effectiveFor(targetAppId).vramLimitMb;
+      }),
+    );
+    final memory = telemetry?.resolveMemory(vramLimitMb: vramLimitMb);
     final style = context.style;
     final modal = style.modal;
     final surfaces = style.surfaces;
@@ -44,9 +58,9 @@ class QuickPerfTab extends ConsumerWidget {
     final hasGpu =
         telemetry?.gpuPercent != null ||
         telemetry?.gpuClockMhz != null ||
-        telemetry?.gpuTempC != null ||
-        (telemetry?.effectiveVramUsedBytes != null &&
-            telemetry?.effectiveVramTotalBytes != null);
+        telemetry?.gpuTempC != null;
+    final hasRam = memory?.hasRam ?? false;
+    final hasVram = memory?.hasVram ?? false;
     final headerWatts = telemetry?.apuPowerWatts != null
         ? watts(telemetry!.apuPowerWatts!)
         : battery?.powerWatts != null
@@ -111,24 +125,52 @@ class QuickPerfTab extends ConsumerWidget {
                         fraction: telemetry?.gpuPercent == null
                             ? null
                             : telemetry!.gpuPercent! / 100.0,
-                        detail: _gpuDetail(telemetry, strings),
+                        detail: telemetry?.gpuClockMhz == null
+                            ? null
+                            : '${telemetry!.gpuClockMhz} MHz',
                       ),
                     ),
                 ],
               ),
             ),
           ],
-          if (telemetry?.ramUsedBytes != null &&
-              telemetry?.ramTotalBytes != null &&
-              telemetry!.ramTotalBytes! > 0) ...[
+          if (hasRam || hasVram) ...[
             SizedBox(height: surfaces.consoleRowGap),
-            _MetricCard(
-              title: strings.text('Memory'),
-              value:
-                  '${quickMemory(telemetry.ramUsedBytes!, strings)} / '
-                  '${quickMemory(telemetry.ramTotalBytes!, strings)}',
-              fraction: (telemetry.ramUsedBytes! / telemetry.ramTotalBytes!)
-                  .clamp(0.0, 1.0),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (hasRam)
+                    Expanded(
+                      child: _MetricCard(
+                        title: strings.text('Memory'),
+                        value: quickMemoryOf(
+                          memory!.ramUsedBytes!,
+                          memory.ramTotalBytes!,
+                          strings,
+                        ),
+                        fraction: (memory.ramUsedBytes! / memory.ramTotalBytes!)
+                            .clamp(0.0, 1.0),
+                      ),
+                    ),
+                  if (hasRam && hasVram)
+                    SizedBox(width: surfaces.consoleRowGap),
+                  if (hasVram)
+                    Expanded(
+                      child: _MetricCard(
+                        title: strings.text('VRAM'),
+                        value: quickMemoryOf(
+                          memory!.vramUsedBytes!,
+                          memory.vramTotalBytes!,
+                          strings,
+                        ),
+                        fraction:
+                            (memory.vramUsedBytes! / memory.vramTotalBytes!)
+                                .clamp(0.0, 1.0),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ],
           // The first of the two powers is next to the title.
@@ -172,17 +214,6 @@ class QuickPerfTab extends ConsumerWidget {
   }
 
   static String _join(List<String> parts) => parts.join(' · ');
-
-  static String? _gpuDetail(SystemTelemetry? telemetry, AppStrings strings) {
-    final parts = <String>[
-      if (telemetry?.gpuClockMhz case final mhz?) '$mhz MHz',
-      if (telemetry?.effectiveVramUsedBytes != null &&
-          telemetry?.effectiveVramTotalBytes != null &&
-          telemetry!.effectiveVramTotalBytes! > 0)
-        '${strings.text('VRAM')} ${quickMemoryOf(telemetry.effectiveVramUsedBytes!, telemetry.effectiveVramTotalBytes!, strings)}',
-    ];
-    return parts.isEmpty ? null : _join(parts);
-  }
 }
 
 class _MetricCard extends StatelessWidget {
