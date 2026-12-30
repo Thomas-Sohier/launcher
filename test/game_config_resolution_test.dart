@@ -447,6 +447,44 @@ void main() {
       },
     );
 
+    test(
+      'gameConfigCategoryItemsProvider shows Advanced rows even when quickMenuComplete is false',
+      () async {
+        final container = ProviderContainer(
+          overrides: [
+            configProvider.overrideWith(() => _Config(const Settings())),
+            controllerProfilePortProvider.overrideWithValue(
+              const _FakeControllerProfilePort(supported: false),
+            ),
+            enhancementPortsProvider.overrideWithValue(const []),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await container.read(configProvider.future);
+        await container.read(perfProfilesProvider.future);
+
+        final perfFields = container
+            .read(gameConfigCategoryItemsProvider)
+            .whereType<GameConfigPerfItem>()
+            .map((i) => i.field)
+            .toList();
+        expect(
+          perfFields,
+          containsAll([
+            PerfField.tdpBoostCapped,
+            PerfField.tdpSpptWatts,
+            PerfField.tdpFpptWatts,
+            PerfField.thermalLimitC,
+            PerfField.cpuMaxFreqMhz,
+            PerfField.cpuCores,
+            PerfField.cpuAffinityCores,
+            PerfField.epp,
+          ]),
+        );
+      },
+    );
+
     test('graphicsWarnings detects FSR+OptiScaler and dual FG', () {
       final fsrAndOpti = graphicsWarnings(
         filter: ScalingFilter.fsr,

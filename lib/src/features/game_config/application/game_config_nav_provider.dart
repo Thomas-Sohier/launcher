@@ -210,7 +210,6 @@ List<GameConfigItem> _itemsOf(
     includeGyroFallbackDetails: gyro.isFallback,
     gyroMode: gyro.mode,
     gyroCapabilities: port.gyroCapabilities,
-    completeMode: read(settingsProvider.select((s) => s.quickMenuComplete)),
     autoTdpActive: autoTdpActive,
     gpuManual: gpuManual,
     gpuMinSupported: gpuMinSupported,
