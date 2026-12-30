@@ -4,7 +4,7 @@ description: >-
   Nintendo Switch home screen, with a resident Guide menu that isolates input,
   pauses compatible local apps.
 publish_to: "none"
-version: 0.3.4
+version: 0.4.0
 
 workspace:
   - packages/launcher_input

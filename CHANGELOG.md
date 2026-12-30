@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 — 2026-12-30
+
+Corrections :
+
+- accueil : éviter la recréation de TileRow lors de l'ajout du premier favori
+- réseau : synchroniser autoconnect WireGuard pour respecter la sélection au réveil
+- paramètres : revue complète (FilePanel, config TOML, UX, perf, découpage) et retrait overscan
+- game-config : bulle d'aide, resetAll sûr, bornes matérielles et découpage perf
+
 ## 0.3.4 — 2026-12-30
 
 Corrections :
