@@ -18,6 +18,7 @@ import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/app/guide_window.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/cpu_affinity/cpu_affinity_strategy.dart';
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_session.dart';
 import 'package:switch_launcher/src/features/perf_profiles/models/game_perf_profile.dart';
@@ -186,11 +187,69 @@ final processPortProvider = Provider<ProcessPort>((ref) {
   );
 });
 
-/// Prepares [application] with enhancements, per-game launch overrides (custom
-/// environment variables and custom runner), display scale env vars, and CPU
-/// affinity. CPU affinity strategy is chosen from the **original**
-/// `application.launchSpec` before enhancement wrappers (such as `mako-launch`)
-/// replace the executable.
+/// Builds environment variables to cap reported VRAM for DXVK/VKD3D-Proton
+/// (`DXVK_CONFIG`) and Mesa/RADV (`override_vram_size`).
+///
+/// Returns an empty map when [limitMb] is `<= 0`. When [existingDxvkConfig] is
+/// non-empty, strips any previous `dxgi.maxDeviceMemory` /
+/// `dxgi.maxSharedMemory` directives while preserving all other directives.
+@visibleForTesting
+Map<String, String> buildVramLimitEnv(
+  int limitMb, {
+  String? existingDxvkConfig,
+}) {
+  if (limitMb <= 0) return const {};
+  final sharedMb = (limitMb ~/ 2).clamp(512, 2048);
+  final kept = <String>[];
+  if (existingDxvkConfig != null && existingDxvkConfig.trim().isNotEmpty) {
+    for (final rawEntry in existingDxvkConfig.split(RegExp(r'[;\n]'))) {
+      final entry = rawEntry.trim();
+      if (entry.isEmpty) continue;
+      final eq = entry.indexOf('=');
+      if (eq > 0) {
+        final key = entry.substring(0, eq).trim();
+        if (key == 'dxgi.maxDeviceMemory' || key == 'dxgi.maxSharedMemory') {
+          continue;
+        }
+      }
+      kept.add(entry);
+    }
+  }
+  kept.add('dxgi.maxDeviceMemory=$limitMb');
+  kept.add('dxgi.maxSharedMemory=$sharedMb');
+  return {'DXVK_CONFIG': kept.join(';'), 'override_vram_size': '$limitMb'};
+}
+
+/// Inserts Flatpak `--env=KEY=VALUE` flags immediately after `flatpak run`,
+/// whether `flatpak` is the top-level executable or wrapped by an enhancement
+/// wrapper (such as `mako-launch flatpak run ...`).
+List<String> _injectFlatpakRunEnvArgs(
+  ApplicationLaunchSpec spec,
+  List<String> envArgs,
+) {
+  if (p.basename(spec.executable) == 'flatpak' &&
+      spec.arguments.isNotEmpty &&
+      spec.arguments.first == 'run') {
+    return ['run', ...envArgs, ...spec.arguments.skip(1)];
+  }
+  for (var i = 0; i < spec.arguments.length - 1; i++) {
+    if (p.basename(spec.arguments[i]) == 'flatpak' &&
+        spec.arguments[i + 1] == 'run') {
+      return [
+        ...spec.arguments.take(i + 2),
+        ...envArgs,
+        ...spec.arguments.skip(i + 2),
+      ];
+    }
+  }
+  return spec.arguments;
+}
+
+/// Prepares [application] with enhancements, VRAM limit env vars, per-game
+/// launch overrides (custom environment variables and custom runner), display
+/// scale env vars, and CPU affinity. CPU affinity strategy is chosen from the
+/// **original** `application.launchSpec` before enhancement wrappers (such as
+/// `mako-launch`) replace the executable.
 @visibleForTesting
 Future<CatalogApplication> applyLaunchConfig(
   CatalogApplication application, {
@@ -209,15 +268,39 @@ Future<CatalogApplication> applyLaunchConfig(
     for (final MapEntry(:key, :value) in config.customEnv.entries)
       if (isValidEnvKey(key)) key: value,
   };
-  if (validCustomEnv.isNotEmpty) {
+  final vramEnv = switch (config.vramLimitMb) {
+    final limitMb? when limitMb > 0 => buildVramLimitEnv(
+      limitMb,
+      existingDxvkConfig: prepared.launchSpec.environment['DXVK_CONFIG'],
+    ),
+    _ => const <String, String>{},
+  };
+  final mergedEnv = {...vramEnv, ...validCustomEnv};
+  if (mergedEnv.isNotEmpty) {
     final spec = prepared.launchSpec;
+    final flatpakVramArgs = vramEnv.isEmpty
+        ? const <String>[]
+        : [for (final key in vramEnv.keys) '--env=$key=${mergedEnv[key]}'];
+    final nextArgs = flatpakVramArgs.isEmpty
+        ? spec.arguments
+        : _injectFlatpakRunEnvArgs(spec, flatpakVramArgs);
     prepared = prepared.withLaunchSpec(
-      spec.copyWith(environment: {...spec.environment, ...validCustomEnv}),
+      spec.copyWith(
+        environment: {...spec.environment, ...mergedEnv},
+        arguments: nextArgs,
+      ),
     );
-    Log.process.info(
-      'custom env for "${application.id}": '
-      '${validCustomEnv.keys.join(', ')}',
-    );
+    if (vramEnv.isNotEmpty) {
+      Log.process.info(
+        'vram limit for "${application.id}": ${config.vramLimitMb} MB',
+      );
+    }
+    if (validCustomEnv.isNotEmpty) {
+      Log.process.info(
+        'custom env for "${application.id}": '
+        '${validCustomEnv.keys.join(', ')}',
+      );
+    }
   }
   final runner = config.customRunner?.trim();
   if (runner != null && runner.isNotEmpty) {

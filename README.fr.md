@@ -231,7 +231,8 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
     préférence d'énergie (EPP, `amd_pstate_epp`) et le mode gyroscope.
   - Les mesures se rafraîchissent chaque seconde uniquement quand l'onglet
     *Performance* est affiché : CPU global et par cœur, température CPU, GPU %,
-    fréquence MHz, température et VRAM, RAM système, puissance APU (W),
+    fréquence MHz, température et VRAM (combinant VRAM statique et GTT sur les
+    APU AMD en mode BIOS *Auto*), RAM système, puissance APU (W),
     puissance batterie (`EnergyRate` UPower), ventilateur (RPM). En jeu, elles
     ajoutent ce que le jeu consomme : *Processeur* (part de tous les cœurs, 0 %
     pour un jeu en pause) et *Mémoire* (cache de fichiers récupérable non
@@ -251,6 +252,26 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   la première catégorie ou la première ligne mène aux profils, **↓** y revient. La ligne
   *Paramètres › Bibliothèque › Configuration globale des jeux* affiche le nombre
   de réglages du profil global.
+- **Réglages matériels & limite VRAM (*Configuration de jeu › Performance*)** :
+  - *Auto-TDP* (avec *Puissance min Auto-TDP*, 8 W par défaut) : ajuste le TDP
+    en direct pendant le jeu pour tenir la limite d'images (montée rapide en
+    cas de chute, baisse prudente après stabilisation, pause dans les menus et
+    cession immédiate lors d'un réglage manuel du TDP).
+  - *TDP AMD 3 niveaux & limite thermique* : *Plafonner les pics de TDP*
+    (SPL+2 W / SPL+5 W), *Boost lent (sPPT)*, *Boost rapide (fPPT)* et *Limite
+    thermique* (*Automatique* par défaut, 65–95 °C à partir de 85 °C une fois
+    activée) via `lenovo-wmi-other` (`firmware-attributes`) ou repli
+    `ryzenadj`.
+  - *Bornes d'horloge CPU & GPU* : *Fréquence CPU max* (`scaling_max_freq`) et
+    plancher *Fréquence GPU min* en mode horloge GPU manuelle
+    (`pp_od_clk_voltage`, repli `steamos-manager`).
+  - *Limite VRAM personnalisée* (*Automatique* ou 2–12 Go, 6 Go par défaut une
+    fois activée) : injectée au lancement via `DXVK_CONFIG`
+    (`dxgi.maxDeviceMemory` / `dxgi.maxSharedMemory`) et `override_vram_size`
+    (Mesa/RADV), avec prise en charge Flatpak (`--env=`) tout en laissant
+    priorité à `customEnv`.
+  - L'accès sysfs sans root sur la Legion Go est accordé par
+    `deploy/udev/99-switch-launcher-legion-go.rules`.
 - **Profil par jeu** : en jeu, chaque réglage s'applique tout de suite et
   s'enregistre dans le profil de ce jeu ; depuis l'accueil, dans le profil par
   défaut (`perf_profiles.json`). Le profil du jeu s'applique au lancement

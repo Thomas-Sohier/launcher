@@ -144,8 +144,16 @@ const quickRowLabels = <QuickRow, String>{
 IconData perfFieldIcon(PerfField field) => switch (field) {
   PerfField.performanceProfile => LucideIcons.gauge,
   PerfField.tdpWatts => LucideIcons.zap,
+  PerfField.tdpBoostCapped => LucideIcons.zap,
+  PerfField.tdpSpptWatts => LucideIcons.zap,
+  PerfField.tdpFpptWatts => LucideIcons.zap,
+  PerfField.thermalLimitC => LucideIcons.gauge,
+  PerfField.autoTdpEnabled => LucideIcons.gauge,
+  PerfField.autoTdpMinWatts => LucideIcons.zap,
   PerfField.gpuClockMhz => LucideIcons.circuitBoard,
+  PerfField.gpuClockMinMhz => LucideIcons.circuitBoard,
   PerfField.cpuBoost => LucideIcons.rocket,
+  PerfField.cpuMaxFreqMhz => LucideIcons.cpu,
   PerfField.smtEnabled => LucideIcons.cpu,
   PerfField.cpuCores => LucideIcons.layoutGrid,
   PerfField.cpuAffinityCores => LucideIcons.layoutGrid,
@@ -157,6 +165,7 @@ IconData perfFieldIcon(PerfField field) => switch (field) {
   PerfField.sharpness => LucideIcons.aperture,
   PerfField.displayScalePercent => LucideIcons.zoomIn,
   PerfField.renderScalePercent => LucideIcons.image,
+  PerfField.vramLimitMb => LucideIcons.circuitBoard,
   PerfField.allowTearing => LucideIcons.refreshCwOff,
   PerfField.vrs => LucideIcons.blend,
   PerfField.perfOverlayLevel => LucideIcons.activity,
@@ -165,8 +174,16 @@ IconData perfFieldIcon(PerfField field) => switch (field) {
 String perfFieldLabel(PerfField field) => switch (field) {
   PerfField.performanceProfile => 'Mode',
   PerfField.tdpWatts => 'Power (TDP)',
+  PerfField.tdpBoostCapped => 'TDP boost cap',
+  PerfField.tdpSpptWatts => 'Slow PPT (sPPT)',
+  PerfField.tdpFpptWatts => 'Fast PPT (fPPT)',
+  PerfField.thermalLimitC => 'Thermal limit',
+  PerfField.autoTdpEnabled => 'Auto-TDP',
+  PerfField.autoTdpMinWatts => 'Auto-TDP min',
   PerfField.gpuClockMhz => 'GPU clock',
+  PerfField.gpuClockMinMhz => 'GPU min clock',
   PerfField.cpuBoost => 'CPU boost',
+  PerfField.cpuMaxFreqMhz => 'CPU max frequency',
   PerfField.smtEnabled => 'SMT (threads)',
   PerfField.cpuCores => 'CPU cores',
   PerfField.cpuAffinityCores => 'CPU affinity',
@@ -178,6 +195,7 @@ String perfFieldLabel(PerfField field) => switch (field) {
   PerfField.sharpness => 'Sharpness',
   PerfField.displayScalePercent => 'Display scale',
   PerfField.renderScalePercent => 'Render resolution',
+  PerfField.vramLimitMb => 'VRAM limit',
   PerfField.allowTearing => 'Allow tearing',
   PerfField.vrs => 'VRS',
   PerfField.perfOverlayLevel => 'Stats',
@@ -212,6 +230,30 @@ HelpBubbleState? perfFieldHelp(PerfField field) => switch (field) {
     'Sets the power limit in watts while the Custom profile is active.',
     'Lower values extend battery life and keep temperatures down; higher values unlock more sustained CPU/GPU performance.',
   ], note: 'Saved per game and restored automatically when you leave it.'),
+  PerfField.tdpBoostCapped => const HelpBubbleState('Cap TDP boost spikes', [
+    'Limits short-term slow and fast power boosts to SPL+2 W and SPL+5 W.',
+    'Reduces sudden fan ramps and heat spikes without lowering sustained TDP.',
+  ]),
+  PerfField.tdpSpptWatts => const HelpBubbleState('Slow boost (sPPT)', [
+    'Maximum power the APU can sustain for a few minutes before settling at TDP.',
+    'Must stay at or above TDP and at or below fast boost.',
+  ]),
+  PerfField.tdpFpptWatts => const HelpBubbleState('Fast boost (fPPT)', [
+    'Peak power the APU can draw for a few seconds during sudden load spikes.',
+    'Lowering it trims fan spikes and improves battery stability.',
+  ]),
+  PerfField.thermalLimitC => const HelpBubbleState('Thermal limit', [
+    'Target APU temperature ceiling in °C.',
+    'Lowering it keeps the console cooler and quieter at the cost of earlier throttling.',
+  ]),
+  PerfField.autoTdpEnabled => const HelpBubbleState('Auto-TDP', [
+    'Dynamically lowers or raises TDP during gameplay to hold your FPS limit.',
+    'Set an FPS limit first so Auto-TDP has a target to track.',
+  ]),
+  PerfField.autoTdpMinWatts => const HelpBubbleState('Auto-TDP min power', [
+    'Lowest power limit in watts that Auto-TDP is allowed to drop to.',
+    'Raise it if light scenes or menus feel sluggish.',
+  ]),
   PerfField.gpuClockMhz => const HelpBubbleState(
     'GPU clock',
     [
@@ -221,6 +263,18 @@ HelpBubbleState? perfFieldHelp(PerfField field) => switch (field) {
     note:
         'Some hardware enforces a minimum manual clock higher than Automatic.',
   ),
+  PerfField.gpuClockMinMhz => const HelpBubbleState('Min GPU clock', [
+    'Sets a minimum GPU clock floor in MHz while manual GPU clock is active.',
+    'Helps prevent sudden clock drops and stutter in lighter scenes.',
+  ]),
+  PerfField.cpuMaxFreqMhz => const HelpBubbleState('Max CPU clock', [
+    'Caps the maximum CPU frequency in MHz across online cores.',
+    'Useful to save battery or leave more TDP headroom for the GPU.',
+  ]),
+  PerfField.vramLimitMb => const HelpBubbleState('VRAM limit', [
+    'Sets the VRAM budget reported to games at launch (DXVK and Mesa).',
+    'Useful on AMD APUs in BIOS Auto mode when a game misreads available video memory.',
+  ], note: 'Applies the next time the game starts.'),
   PerfField.fpsLimit => const HelpBubbleState('FPS limit', [
     'Caps how many frames per second the game outputs (Gamescope frame limiter).',
     'A lower cap saves battery, lowers heat and smooths out uneven frame times. When MAKO frame generation is on, this limit counts generated frames too.',
@@ -319,11 +373,23 @@ String formatPerfFieldValue(
   if (value == null) return strings.text('Automatic');
   return switch (field) {
     PerfField.performanceProfile => quickModeLabel(strings, value as String),
-    PerfField.tdpWatts => '$value W',
+    PerfField.tdpWatts ||
+    PerfField.tdpSpptWatts ||
+    PerfField.tdpFpptWatts ||
+    PerfField.autoTdpMinWatts => '$value W',
+    PerfField.thermalLimitC => '$value °C',
     PerfField.gpuClockMhz => '$value MHz',
+    PerfField.gpuClockMinMhz || PerfField.cpuMaxFreqMhz =>
+      value == 0 ? strings.text('Automatic') : '$value MHz',
+    PerfField.vramLimitMb =>
+      value == 0
+          ? strings.text('Automatic')
+          : _formatVramMb(value as int, strings),
     PerfField.cpuBoost ||
     PerfField.smtEnabled ||
-    PerfField.allowTearing => strings.text(value == true ? 'On' : 'Off'),
+    PerfField.allowTearing ||
+    PerfField.tdpBoostCapped ||
+    PerfField.autoTdpEnabled => strings.text(value == true ? 'On' : 'Off'),
     PerfField.cpuAffinityCores =>
       value == 0
           ? strings.text('All cores')
@@ -348,6 +414,15 @@ String formatPerfFieldValue(
       quickStatsLabels[value as PerfOverlayLevel] ?? 'HUD hidden',
     ),
   };
+}
+
+/// Formats a VRAM cap in MB as GB/Go (`6144` → `6 GB` / `6 Go`, `6656` →
+/// `6.5 GB` / `6,5 Go`).
+String _formatVramMb(int mb, AppStrings strings) {
+  final unit = strings.isFrench ? 'Go' : 'GB';
+  if (mb % 1024 == 0) return '${mb ~/ 1024} $unit';
+  final formatted = (mb / 1024).toStringAsFixed(1);
+  return '${strings.isFrench ? formatted.replaceAll('.', ',') : formatted} $unit';
 }
 
 /// Formats an [EnhancementOption] value id for display.

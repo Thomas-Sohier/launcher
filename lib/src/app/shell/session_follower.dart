@@ -2,6 +2,7 @@
 
 import 'dart:async';
 
+import 'package:switch_launcher/src/app/auto_tdp_controller.dart';
 import 'package:switch_launcher/src/app/game_tuner.dart';
 import 'package:switch_launcher/src/app/shell/input/quick_menu_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
@@ -26,13 +27,15 @@ class SessionFollower extends ShellInput {
     : _history = ref.read(launchHistoryProvider.notifier),
       _playTime = ref.read(playTimeProvider.notifier),
       _energy = ref.read(energyLogProvider.notifier),
-      _tuner = ref.read(gameTunerProvider.notifier);
+      _tuner = ref.read(gameTunerProvider.notifier),
+      _autoTdp = ref.read(autoTdpControllerProvider.notifier);
 
   final QuickMenuInput quickMenu;
   final LaunchHistoryNotifier _history;
   final PlayTimeNotifier _playTime;
   final EnergyLogNotifier _energy;
   final GameTuner _tuner;
+  final AutoTdpController _autoTdp;
 
   /// The subscriptions to cancel with the shell's.
   List<StreamSubscription<dynamic>> follow(LifecycleControllerPort ctrl) => [
@@ -51,6 +54,7 @@ class SessionFollower extends ShellInput {
     // 3. Applies the game's performance profile while it runs.
     _applyPerfProfile(snapshot);
     _tuner.observe(snapshot, menuOverApplication: menuOverApplication);
+    _autoTdp.observe(snapshot);
     // 4. Applies the game's controller profile while it runs.
     _applyControllerProfile(snapshot);
     // 5. Holds the render resolution against the Steam client, then clears

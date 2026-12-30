@@ -172,6 +172,7 @@ class GameConfigValues {
   GameConfigRow rowOf(GameConfigItem item) => switch (item) {
     GameConfigPerfItem(:final field) => _perf(field),
     GameConfigGpuManualItem() => _gpuManual(),
+    GameConfigVramManualItem() => _vramManual(),
     GameConfigHdrItem() => GameConfigRow(
       value: switch (hdr) {
         ToggleReady(:final on) => on,
@@ -343,6 +344,9 @@ class GameConfigValues {
     PerfField.cpuBoost => machine.quick.cpuBoost,
     PerfField.smtEnabled => machine.quick.smtEnabled,
     PerfField.allowTearing => machine.display.allowTearing,
+    PerfField.tdpBoostCapped => false,
+    PerfField.autoTdpEnabled => false,
+    PerfField.autoTdpMinWatts => GamePerfProfile.defaultAutoTdpMinWatts,
     PerfField.scalingFilter => machine.display.scalingFilter,
     PerfField.scalingMode => machine.display.scalingMode,
     PerfField.sharpness => machine.display.sharpness,
@@ -374,6 +378,18 @@ class GameConfigValues {
       globalText: strings.switchState(on: global != null),
       overridden: ownPerf?.gpuClockMhz != null,
       disabledReason: reason == null ? null : strings.text(reason),
+    );
+  }
+
+  GameConfigRow _vramManual() {
+    final global = perf.activeGlobal.vramLimitMb;
+    final globalOn = global != null && global > 0;
+    final effective = effectivePerf.vramLimitMb;
+    return GameConfigRow(
+      value: effective != null && effective > 0,
+      choices: const [false, true],
+      globalText: strings.switchState(on: globalOn),
+      overridden: ownPerf?.vramLimitMb != null,
     );
   }
 

@@ -2201,7 +2201,8 @@ void main() {
           system,
           gaps,
         ),
-        GameConfigGpuManualItem() => gameConfigItemHelp(item, const {}),
+        GameConfigGpuManualItem() ||
+        GameConfigVramManualItem() => gameConfigItemHelp(item, const {}),
         GameConfigHdrItem() ||
         GameConfigOverrideItem() ||
         GameConfigControllerTargetItem() ||

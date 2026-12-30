@@ -14,12 +14,21 @@ enum PerfField {
   sharpness,
   displayScalePercent,
   renderScalePercent,
+  vramLimitMb,
   allowTearing,
   vrs,
   performanceProfile,
   tdpWatts,
+  tdpBoostCapped,
+  tdpSpptWatts,
+  tdpFpptWatts,
+  thermalLimitC,
+  autoTdpEnabled,
+  autoTdpMinWatts,
   gpuClockMhz,
+  gpuClockMinMhz,
   cpuBoost,
+  cpuMaxFreqMhz,
   smtEnabled,
   cpuCores,
   cpuAffinityCores,
@@ -121,12 +130,21 @@ class GamePerfProfile {
     this.sharpness,
     this.displayScalePercent,
     this.renderScalePercent,
+    this.vramLimitMb,
     this.allowTearing,
     this.vrs,
     this.performanceProfile,
     this.tdpWatts,
+    this.tdpBoostCapped,
+    this.tdpSpptWatts,
+    this.tdpFpptWatts,
+    this.thermalLimitC,
+    this.autoTdpEnabled,
+    this.autoTdpMinWatts,
     this.gpuClockMhz,
+    this.gpuClockMinMhz,
     this.cpuBoost,
+    this.cpuMaxFreqMhz,
     this.smtEnabled,
     this.cpuCores,
     this.cpuAffinityCores,
@@ -138,6 +156,11 @@ class GamePerfProfile {
   });
 
   static const empty = GamePerfProfile();
+
+  /// Sensible defaults when a user explicitly enables these tuning controls.
+  static const defaultVramLimitMb = 6144;
+  static const defaultThermalLimitC = 85;
+  static const defaultAutoTdpMinWatts = 8;
 
   /// Faux : le profil est ignoré sans être effacé.
   final bool enabled;
@@ -155,12 +178,45 @@ class GamePerfProfile {
   /// Share of the screen's width and height a Steam game draws, gamescope
   /// enlarging the picture (`100`, `75`, `50`). Read when the game starts.
   final int? renderScalePercent;
+
+  /// Optional per-game VRAM budget cap in MB applied at launch (`DXVK_CONFIG`
+  /// and Mesa `override_vram_size`): `null` inherits/auto, `0` forces explicit
+  /// Auto (overriding a global limit), `> 0` sets a custom limit in MB.
+  final int? vramLimitMb;
   final bool? allowTearing;
   final VrsMode? vrs;
   final String? performanceProfile;
   final int? tdpWatts;
+
+  /// Simple mode to cap sPPT/fPPT boost spikes relative to [tdpWatts]:
+  /// `true` caps spikes to SPL+2W / SPL+5W when custom sPPT/fPPT are not set,
+  /// `false` leaves firmware defaults.
+  final bool? tdpBoostCapped;
+
+  /// Slow PPT power limit in Watts (`null` = auto/inherit).
+  final int? tdpSpptWatts;
+
+  /// Fast PPT power limit in Watts (`null` = auto/inherit).
+  final int? tdpFpptWatts;
+
+  /// Target Tctl thermal limit in °C (65..95, `null` = auto/inherit).
+  final int? thermalLimitC;
+
+  /// Enables continuous dynamic Auto-TDP during gameplay (`null` = inherit/off).
+  final bool? autoTdpEnabled;
+
+  /// Minimum TDP floor in Watts for Auto-TDP (`null` = inherit).
+  final int? autoTdpMinWatts;
   final int? gpuClockMhz;
+
+  /// GPU minimum clock floor in MHz (`null` = inherit/auto, `0` = explicit
+  /// Auto). Works together with [gpuClockMhz].
+  final int? gpuClockMinMhz;
   final bool? cpuBoost;
+
+  /// CPU maximum frequency cap in MHz (`null` = inherit/auto, `0` = explicit
+  /// Auto/uncapped, `> 0` = MHz).
+  final int? cpuMaxFreqMhz;
   final bool? smtEnabled;
   final int? cpuCores;
 
@@ -198,12 +254,21 @@ class GamePerfProfile {
     PerfField.sharpness => sharpness,
     PerfField.displayScalePercent => displayScalePercent,
     PerfField.renderScalePercent => renderScalePercent,
+    PerfField.vramLimitMb => vramLimitMb,
     PerfField.allowTearing => allowTearing,
     PerfField.vrs => vrs,
     PerfField.performanceProfile => performanceProfile,
     PerfField.tdpWatts => tdpWatts,
+    PerfField.tdpBoostCapped => tdpBoostCapped,
+    PerfField.tdpSpptWatts => tdpSpptWatts,
+    PerfField.tdpFpptWatts => tdpFpptWatts,
+    PerfField.thermalLimitC => thermalLimitC,
+    PerfField.autoTdpEnabled => autoTdpEnabled,
+    PerfField.autoTdpMinWatts => autoTdpMinWatts,
     PerfField.gpuClockMhz => gpuClockMhz,
+    PerfField.gpuClockMinMhz => gpuClockMinMhz,
     PerfField.cpuBoost => cpuBoost,
+    PerfField.cpuMaxFreqMhz => cpuMaxFreqMhz,
     PerfField.smtEnabled => smtEnabled,
     PerfField.cpuCores => cpuCores,
     PerfField.cpuAffinityCores => cpuAffinityCores,
@@ -228,12 +293,21 @@ class GamePerfProfile {
     sharpness: sharpness ?? base.sharpness,
     displayScalePercent: displayScalePercent ?? base.displayScalePercent,
     renderScalePercent: renderScalePercent ?? base.renderScalePercent,
+    vramLimitMb: vramLimitMb ?? base.vramLimitMb,
     allowTearing: allowTearing ?? base.allowTearing,
     vrs: vrs ?? base.vrs,
     performanceProfile: performanceProfile ?? base.performanceProfile,
     tdpWatts: tdpWatts ?? base.tdpWatts,
+    tdpBoostCapped: tdpBoostCapped ?? base.tdpBoostCapped,
+    tdpSpptWatts: tdpSpptWatts ?? base.tdpSpptWatts,
+    tdpFpptWatts: tdpFpptWatts ?? base.tdpFpptWatts,
+    thermalLimitC: thermalLimitC ?? base.thermalLimitC,
+    autoTdpEnabled: autoTdpEnabled ?? base.autoTdpEnabled,
+    autoTdpMinWatts: autoTdpMinWatts ?? base.autoTdpMinWatts,
     gpuClockMhz: gpuClockMhz ?? base.gpuClockMhz,
+    gpuClockMinMhz: gpuClockMinMhz ?? base.gpuClockMinMhz,
     cpuBoost: cpuBoost ?? base.cpuBoost,
+    cpuMaxFreqMhz: cpuMaxFreqMhz ?? base.cpuMaxFreqMhz,
     smtEnabled: smtEnabled ?? base.smtEnabled,
     cpuCores: cpuCores ?? base.cpuCores,
     cpuAffinityCores: cpuAffinityCores ?? base.cpuAffinityCores,
@@ -263,6 +337,7 @@ class GamePerfProfile {
     renderScalePercent: field == PerfField.renderScalePercent
         ? value as int?
         : renderScalePercent,
+    vramLimitMb: field == PerfField.vramLimitMb ? value as int? : vramLimitMb,
     allowTearing: field == PerfField.allowTearing
         ? value as bool?
         : allowTearing,
@@ -271,8 +346,32 @@ class GamePerfProfile {
         ? value as String?
         : performanceProfile,
     tdpWatts: field == PerfField.tdpWatts ? value as int? : tdpWatts,
+    tdpBoostCapped: field == PerfField.tdpBoostCapped
+        ? value as bool?
+        : tdpBoostCapped,
+    tdpSpptWatts: field == PerfField.tdpSpptWatts
+        ? value as int?
+        : tdpSpptWatts,
+    tdpFpptWatts: field == PerfField.tdpFpptWatts
+        ? value as int?
+        : tdpFpptWatts,
+    thermalLimitC: field == PerfField.thermalLimitC
+        ? value as int?
+        : thermalLimitC,
+    autoTdpEnabled: field == PerfField.autoTdpEnabled
+        ? value as bool?
+        : autoTdpEnabled,
+    autoTdpMinWatts: field == PerfField.autoTdpMinWatts
+        ? value as int?
+        : autoTdpMinWatts,
     gpuClockMhz: field == PerfField.gpuClockMhz ? value as int? : gpuClockMhz,
+    gpuClockMinMhz: field == PerfField.gpuClockMinMhz
+        ? value as int?
+        : gpuClockMinMhz,
     cpuBoost: field == PerfField.cpuBoost ? value as bool? : cpuBoost,
+    cpuMaxFreqMhz: field == PerfField.cpuMaxFreqMhz
+        ? value as int?
+        : cpuMaxFreqMhz,
     smtEnabled: field == PerfField.smtEnabled ? value as bool? : smtEnabled,
     cpuCores: field == PerfField.cpuCores ? value as int? : cpuCores,
     cpuAffinityCores: field == PerfField.cpuAffinityCores
@@ -299,12 +398,21 @@ class GamePerfProfile {
     sharpness: sharpness,
     displayScalePercent: displayScalePercent,
     renderScalePercent: renderScalePercent,
+    vramLimitMb: vramLimitMb,
     allowTearing: allowTearing,
     vrs: vrs,
     performanceProfile: performanceProfile,
     tdpWatts: tdpWatts,
+    tdpBoostCapped: tdpBoostCapped,
+    tdpSpptWatts: tdpSpptWatts,
+    tdpFpptWatts: tdpFpptWatts,
+    thermalLimitC: thermalLimitC,
+    autoTdpEnabled: autoTdpEnabled,
+    autoTdpMinWatts: autoTdpMinWatts,
     gpuClockMhz: gpuClockMhz,
+    gpuClockMinMhz: gpuClockMinMhz,
     cpuBoost: cpuBoost,
+    cpuMaxFreqMhz: cpuMaxFreqMhz,
     smtEnabled: smtEnabled,
     cpuCores: cpuCores,
     cpuAffinityCores: cpuAffinityCores,
@@ -329,12 +437,21 @@ class GamePerfProfile {
     sharpness: sharpness,
     displayScalePercent: displayScalePercent,
     renderScalePercent: renderScalePercent,
+    vramLimitMb: vramLimitMb,
     allowTearing: allowTearing,
     vrs: vrs,
     performanceProfile: performanceProfile,
     tdpWatts: tdpWatts,
+    tdpBoostCapped: tdpBoostCapped,
+    tdpSpptWatts: tdpSpptWatts,
+    tdpFpptWatts: tdpFpptWatts,
+    thermalLimitC: thermalLimitC,
+    autoTdpEnabled: autoTdpEnabled,
+    autoTdpMinWatts: autoTdpMinWatts,
     gpuClockMhz: gpuClockMhz,
+    gpuClockMinMhz: gpuClockMinMhz,
     cpuBoost: cpuBoost,
+    cpuMaxFreqMhz: cpuMaxFreqMhz,
     smtEnabled: smtEnabled,
     cpuCores: cpuCores,
     cpuAffinityCores: cpuAffinityCores,
@@ -355,12 +472,21 @@ class GamePerfProfile {
     sharpness: sharpness,
     displayScalePercent: displayScalePercent,
     renderScalePercent: renderScalePercent,
+    vramLimitMb: vramLimitMb,
     allowTearing: allowTearing,
     vrs: vrs,
     performanceProfile: performanceProfile,
     tdpWatts: tdpWatts,
+    tdpBoostCapped: tdpBoostCapped,
+    tdpSpptWatts: tdpSpptWatts,
+    tdpFpptWatts: tdpFpptWatts,
+    thermalLimitC: thermalLimitC,
+    autoTdpEnabled: autoTdpEnabled,
+    autoTdpMinWatts: autoTdpMinWatts,
     gpuClockMhz: gpuClockMhz,
+    gpuClockMinMhz: gpuClockMinMhz,
     cpuBoost: cpuBoost,
+    cpuMaxFreqMhz: cpuMaxFreqMhz,
     smtEnabled: smtEnabled,
     cpuCores: cpuCores,
     cpuAffinityCores: cpuAffinityCores,
@@ -382,12 +508,21 @@ class GamePerfProfile {
     sharpness: sharpness,
     displayScalePercent: displayScalePercent,
     renderScalePercent: renderScalePercent,
+    vramLimitMb: vramLimitMb,
     allowTearing: allowTearing,
     vrs: vrs,
     performanceProfile: performanceProfile,
     tdpWatts: tdpWatts,
+    tdpBoostCapped: tdpBoostCapped,
+    tdpSpptWatts: tdpSpptWatts,
+    tdpFpptWatts: tdpFpptWatts,
+    thermalLimitC: thermalLimitC,
+    autoTdpEnabled: autoTdpEnabled,
+    autoTdpMinWatts: autoTdpMinWatts,
     gpuClockMhz: gpuClockMhz,
+    gpuClockMinMhz: gpuClockMinMhz,
     cpuBoost: cpuBoost,
+    cpuMaxFreqMhz: cpuMaxFreqMhz,
     smtEnabled: smtEnabled,
     cpuCores: cpuCores,
     cpuAffinityCores: cpuAffinityCores,
@@ -418,6 +553,7 @@ class GamePerfProfile {
   /// Tolérant : un champ illisible redevient « hériter ».
   factory GamePerfProfile.fromJson(Map<Object?, Object?> json) {
     int? i(String k) => json[k] is int ? json[k]! as int : null;
+    bool? b(String k) => json[k] is bool ? json[k]! as bool : null;
     T? e<T extends Enum>(String k, List<T> values) {
       final raw = json[k];
       for (final v in values) {
@@ -427,7 +563,7 @@ class GamePerfProfile {
     }
 
     return GamePerfProfile(
-      enabled: json['enabled'] is bool ? json['enabled']! as bool : true,
+      enabled: b('enabled') ?? true,
       fpsLimit: i('fpsLimit'),
       refreshRate: i('refreshRate'),
       scalingMode: e('scalingMode', ScalingMode.values),
@@ -435,19 +571,24 @@ class GamePerfProfile {
       sharpness: i('sharpness'),
       displayScalePercent: i('displayScalePercent'),
       renderScalePercent: i('renderScalePercent'),
-      allowTearing: json['allowTearing'] is bool
-          ? json['allowTearing']! as bool
-          : null,
+      vramLimitMb: i('vramLimitMb'),
+      allowTearing: b('allowTearing'),
       vrs: e('vrs', VrsMode.values),
       performanceProfile: json['performanceProfile'] is String
           ? json['performanceProfile']! as String
           : null,
       tdpWatts: i('tdpWatts'),
+      tdpBoostCapped: b('tdpBoostCapped'),
+      tdpSpptWatts: i('tdpSpptWatts'),
+      tdpFpptWatts: i('tdpFpptWatts'),
+      thermalLimitC: i('thermalLimitC'),
+      autoTdpEnabled: b('autoTdpEnabled'),
+      autoTdpMinWatts: i('autoTdpMinWatts'),
       gpuClockMhz: i('gpuClockMhz'),
-      cpuBoost: json['cpuBoost'] is bool ? json['cpuBoost']! as bool : null,
-      smtEnabled: json['smtEnabled'] is bool
-          ? json['smtEnabled']! as bool
-          : null,
+      gpuClockMinMhz: i('gpuClockMinMhz'),
+      cpuBoost: b('cpuBoost'),
+      cpuMaxFreqMhz: i('cpuMaxFreqMhz'),
+      smtEnabled: b('smtEnabled'),
       cpuCores: i('cpuCores'),
       cpuAffinityCores: i('cpuAffinityCores'),
       epp: json['epp'] is String ? json['epp']! as String : null,

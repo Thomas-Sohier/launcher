@@ -45,7 +45,8 @@ class QuickPerfTab extends ConsumerWidget {
         telemetry?.gpuPercent != null ||
         telemetry?.gpuClockMhz != null ||
         telemetry?.gpuTempC != null ||
-        (telemetry?.vramUsedBytes != null && telemetry?.vramTotalBytes != null);
+        (telemetry?.effectiveVramUsedBytes != null &&
+            telemetry?.effectiveVramTotalBytes != null);
     final headerWatts = telemetry?.apuPowerWatts != null
         ? watts(telemetry!.apuPowerWatts!)
         : battery?.powerWatts != null
@@ -175,10 +176,10 @@ class QuickPerfTab extends ConsumerWidget {
   static String? _gpuDetail(SystemTelemetry? telemetry, AppStrings strings) {
     final parts = <String>[
       if (telemetry?.gpuClockMhz case final mhz?) '$mhz MHz',
-      if (telemetry?.vramUsedBytes != null &&
-          telemetry?.vramTotalBytes != null &&
-          telemetry!.vramTotalBytes! > 0)
-        '${strings.text('VRAM')} ${quickMemoryOf(telemetry.vramUsedBytes!, telemetry.vramTotalBytes!, strings)}',
+      if (telemetry?.effectiveVramUsedBytes != null &&
+          telemetry?.effectiveVramTotalBytes != null &&
+          telemetry!.effectiveVramTotalBytes! > 0)
+        '${strings.text('VRAM')} ${quickMemoryOf(telemetry.effectiveVramUsedBytes!, telemetry.effectiveVramTotalBytes!, strings)}',
     ];
     return parts.isEmpty ? null : _join(parts);
   }

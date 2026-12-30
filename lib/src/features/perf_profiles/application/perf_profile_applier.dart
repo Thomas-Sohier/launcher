@@ -44,6 +44,9 @@ class PerfProfileApplier {
     required this.quick,
     required this.overlay,
     this.epp,
+    this.cpuFreq,
+    this.apuPower,
+    this.gpuClockRange,
     this.delay = Future<void>.delayed,
   });
 
@@ -64,6 +67,9 @@ class PerfProfileApplier {
   final QuickSettingsPort quick;
   final PerfOverlayPort overlay;
   final EppPort? epp;
+  final CpuFreqPort? cpuFreq;
+  final ApuPowerPort? apuPower;
+  final GpuClockRangePort? gpuClockRange;
   final Delay delay;
 
   late final _writer = PerfWriter(
@@ -71,6 +77,9 @@ class PerfProfileApplier {
     quick: quick,
     overlay: overlay,
     epp: epp,
+    cpuFreq: cpuFreq,
+    apuPower: apuPower,
+    gpuClockRange: gpuClockRange,
     delay: delay,
   );
 
@@ -375,7 +384,7 @@ class PerfProfileApplier {
     );
     _dirty.addAll(saved.fields);
     return [
-      ...await _writer.write(saved, saved.fields),
+      ...await _writer.write(saved, saved.fields, baseline: _baseline),
       ...await _reconcileGame(),
     ];
   }
@@ -387,7 +396,12 @@ class PerfProfileApplier {
   }) async {
     if (appliedId != appId) return _apply(appId);
     final saved = (await profiles()).effectiveFor(appId);
-    final target = saved.over(_baseline);
+    var target = saved.over(_baseline);
+    if (saved.tdpBoostCapped == true) {
+      target = target
+          .withField(PerfField.tdpSpptWatts, saved.tdpSpptWatts)
+          .withField(PerfField.tdpFpptWatts, saved.tdpFpptWatts);
+    }
     _mutated = true;
     if (fields == null) {
       final writeFields = {..._dirty, ...saved.fields};
@@ -402,7 +416,7 @@ class PerfProfileApplier {
         '${writeFields.map((f) => f.name).join(', ')}',
       );
       return [
-        ...await _writer.write(target, writeFields),
+        ...await _writer.write(target, writeFields, baseline: _baseline),
         ...await _reconcileGame(),
       ];
     }
@@ -417,13 +431,20 @@ class PerfProfileApplier {
           watts: target.tdpWatts!,
           onlyLower: false,
         ), failed);
-        final rest = fields.difference({PerfField.tdpWatts});
-        if (rest.isNotEmpty) failed.addAll(await _writer.write(target, rest));
+        final rest = {
+          ...fields.difference({PerfField.tdpWatts}),
+          if (!failed.contains(PerfField.tdpWatts) &&
+              target.tdpBoostCapped == true)
+            PerfField.tdpBoostCapped,
+        };
+        if (rest.isNotEmpty) {
+          failed.addAll(await _writer.write(target, rest, baseline: _baseline));
+        }
       } else {
-        failed.addAll(await _writer.write(target, fields));
+        failed.addAll(await _writer.write(target, fields, baseline: _baseline));
       }
     } else {
-      failed.addAll(await _writer.write(target, fields));
+      failed.addAll(await _writer.write(target, fields, baseline: _baseline));
     }
     if (manualOverride) {
       for (final f in fields) {
@@ -444,12 +465,31 @@ class PerfProfileApplier {
   ) async {
     _mutated = true;
     final failed = <PerfField>[];
+    const pairedFields = {
+      PerfField.tdpBoostCapped,
+      PerfField.tdpSpptWatts,
+      PerfField.tdpFpptWatts,
+      PerfField.gpuClockMinMhz,
+      PerfField.gpuClockMhz,
+      PerfField.tdpWatts,
+    };
+    final base = pairedFields.contains(field)
+        ? (await profiles()).activeGlobal
+        : GamePerfProfile.empty;
+    final target = base.withField(field, value);
     if (field == PerfField.tdpWatts && value is int) {
       final q = await _writer.readQuick();
       await _writer.applyTdp(q, (watts: value, onlyLower: false), failed);
+      if (!failed.contains(PerfField.tdpWatts) &&
+          target.tdpBoostCapped == true) {
+        failed.addAll(
+          await _writer.write(target, {
+            PerfField.tdpBoostCapped,
+          }, baseline: _baseline),
+        );
+      }
     } else {
-      final target = GamePerfProfile.empty.withField(field, value);
-      failed.addAll(await _writer.write(target, {field}));
+      failed.addAll(await _writer.write(target, {field}, baseline: _baseline));
     }
     if (failed.isEmpty) markTouched(field);
     return failed;

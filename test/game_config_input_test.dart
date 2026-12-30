@@ -19,6 +19,7 @@ import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_profile_port.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
 import 'package:switch_launcher/src/features/display_perf/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/game_config/application/game_config_actions.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_machine.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_values.dart';
@@ -37,6 +38,7 @@ import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
+import 'package:switch_launcher/src/providers/hardware_tuning_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 import 'package:switch_launcher/src/providers/system_toggles_providers.dart';
@@ -208,6 +210,9 @@ void main() {
     await container
         .read(machineReadingsProvider.notifier)
         .read(gameConfigReadings);
+    await container.read(cpuFreqRangeProvider.future);
+    await container.read(apuPowerCapabilitiesProvider.future);
+    await container.read(gpuClockBoundsProvider.future);
     quick.log.clear();
     return container;
   }
@@ -512,6 +517,168 @@ void main() {
       await pumpEventQueue();
       expect(own(), isNull);
     });
+
+    test(
+      'VRAM manual toggle OFF writes null when global is Auto, 0 when custom',
+      () async {
+        // Global is Auto: toggling per-game VRAM ON then OFF leaves no override.
+        final c1 = await start(
+          profiles: PerfProfiles(
+            apps: {prey.id: const GamePerfProfile(vramLimitMb: 6144)},
+          ),
+        );
+        c1.read(shellControllerProvider.notifier).openGameConfig(game: prey);
+        await c1
+            .read(gameConfigActionsProvider)
+            .setValue(const GameConfigVramManualItem(), false);
+        expect(
+          c1.read(perfProfilesProvider).requireValue.apps[prey.id]?.vramLimitMb,
+          isNull,
+        );
+
+        // Global is custom (6144): toggling per-game VRAM OFF writes 0.
+        final c2 = await start(
+          profiles: const PerfProfiles(
+            global: GamePerfProfile(vramLimitMb: 6144),
+          ),
+        );
+        c2.read(shellControllerProvider.notifier).openGameConfig(game: prey);
+        await c2
+            .read(gameConfigActionsProvider)
+            .setValue(const GameConfigVramManualItem(), false);
+        expect(
+          c2.read(perfProfilesProvider).requireValue.apps[prey.id]?.vramLimitMb,
+          0,
+        );
+      },
+    );
+
+    test(
+      'clearing or resetting gpuClockMhz also clears gpuClockMinMhz',
+      () async {
+        final c = await start(
+          profiles: PerfProfiles(
+            global: const GamePerfProfile(
+              gpuClockMhz: 1600,
+              gpuClockMinMhz: 1000,
+            ),
+            apps: {
+              prey.id: const GamePerfProfile(
+                gpuClockMhz: 1400,
+                gpuClockMinMhz: 900,
+              ),
+            },
+          ),
+        );
+        c.read(shellControllerProvider.notifier).openGameConfig(game: prey);
+        await c
+            .read(gameConfigActionsProvider)
+            .reset(GameConfigPerfItem(field: PerfField.gpuClockMhz));
+        final own = c.read(perfProfilesProvider).requireValue.apps[prey.id];
+        expect(own?.gpuClockMhz, isNull);
+        expect(own?.gpuClockMinMhz, isNull);
+
+        c.read(gameConfigNavProvider.notifier).openGlobal();
+        await c
+            .read(gameConfigActionsProvider)
+            .setValue(GameConfigPerfItem(field: PerfField.gpuClockMhz), null);
+        final global = c.read(perfProfilesProvider).requireValue.global;
+        expect(global.gpuClockMhz, isNull);
+        expect(global.gpuClockMinMhz, isNull);
+      },
+    );
+
+    test(
+      'stepping right from Automatic jumps to safe initial tuning values',
+      () async {
+        quick = _Quick();
+        toggles = _Toggles();
+        pad = _Pad();
+        final c = ProviderContainer(
+          overrides: [
+            configProvider.overrideWith(_Config.new),
+            catalogApplicationsProvider.overrideWithValue([
+              previewMoonlight,
+              prey,
+            ]),
+            enhancementPortsProvider.overrideWithValue(const []),
+            perfProfileStoreProvider.overrideWithValue(
+              MemoryPerfProfileStore(
+                const PerfProfiles(global: GamePerfProfile(tdpWatts: 15)),
+              ),
+            ),
+            quickSettingsPortProvider.overrideWithValue(quick),
+            displayPerfPortProvider.overrideWithValue(_Display()),
+            systemTogglesPortProvider.overrideWithValue(toggles),
+            controllerProfilePortProvider.overrideWithValue(pad),
+            quickDelayProvider.overrideWithValue((_) async {}),
+            cpuFreqRangeProvider.overrideWith(
+              (_) async => const CpuFreqRange(
+                minMhz: 400,
+                maxMhz: 3300,
+                currentMaxMhz: 3300,
+              ),
+            ),
+            apuPowerCapabilitiesProvider.overrideWith(
+              (_) async => const ApuPowerCapabilities(
+                supportsSppt: true,
+                supportsFppt: true,
+                supportsThermalLimit: true,
+                maxWatts: 45,
+              ),
+            ),
+            gpuClockBoundsProvider.overrideWith(
+              (_) async => const GpuClockBounds(minMhz: 800, maxMhz: 2700),
+            ),
+          ],
+        );
+        addTearDown(c.dispose);
+        await c.read(configProvider.future);
+        await c.read(perfProfilesProvider.future);
+        await c.read(controllerProfilesProvider.notifier).loaded();
+        await c.read(cpuFreqRangeProvider.future);
+        await c.read(apuPowerCapabilitiesProvider.future);
+        await c.read(gpuClockBoundsProvider.future);
+        c.read(shellControllerProvider);
+        await pumpEventQueue();
+        await c.read(machineReadingsProvider.notifier).read(gameConfigReadings);
+
+        openEmbedded(c);
+        keys(c)(NavKey.right);
+
+        focus(c, field(PerfField.thermalLimitC));
+        keys(c)(NavKey.right);
+        await pumpEventQueue();
+        expect(
+          c.read(perfProfilesProvider).requireValue.global.thermalLimitC,
+          85,
+        );
+
+        focus(c, field(PerfField.cpuMaxFreqMhz));
+        keys(c)(NavKey.right);
+        await pumpEventQueue();
+        expect(
+          c.read(perfProfilesProvider).requireValue.global.cpuMaxFreqMhz,
+          3200,
+        );
+
+        focus(c, field(PerfField.tdpSpptWatts));
+        keys(c)(NavKey.right);
+        await pumpEventQueue();
+        expect(
+          c.read(perfProfilesProvider).requireValue.global.tdpSpptWatts,
+          17,
+        );
+
+        focus(c, field(PerfField.tdpFpptWatts));
+        keys(c)(NavKey.right);
+        await pumpEventQueue();
+        expect(
+          c.read(perfProfilesProvider).requireValue.global.tdpFpptWatts,
+          20,
+        );
+      },
+    );
   });
 
   group('page', () {

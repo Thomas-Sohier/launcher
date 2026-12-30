@@ -216,4 +216,152 @@ MemAvailable:    8192000 kB
     expect(status, isNotNull);
     expect(status!.powerWatts, closeTo(18.4, 0.001));
   });
+
+  group('GPU dynamic memory (VRAM + GTT)', () {
+    const mib = 1024 * 1024;
+    const gib = 1024 * mib;
+
+    test(
+      'APU in BIOS Auto mode (512 MiB VRAM + 8 GiB GTT) reports dynamic GPU memory',
+      () async {
+        const vramUsed = 500 * mib;
+        const vramTotal = 512 * mib;
+        const gttUsed = 3 * gib;
+        const gttTotal = 8 * gib;
+        final files = <String, String>{
+          '/sys/class/drm/card0/device/mem_info_vram_used': '$vramUsed\n',
+          '/sys/class/drm/card0/device/mem_info_vram_total': '$vramTotal\n',
+          '/sys/class/drm/card0/device/mem_info_gtt_used': '$gttUsed\n',
+          '/sys/class/drm/card0/device/mem_info_gtt_total': '$gttTotal\n',
+        };
+        final monitor = LinuxSystemMonitor(
+          readFile: (path) async => files[path],
+          listDirs: (path) async => path == '/sys/class/drm'
+              ? const ['/sys/class/drm/card0']
+              : const [],
+        );
+
+        final reading = await monitor.read();
+        expect(reading, isNotNull);
+        expect(reading!.vramUsedBytes, vramUsed);
+        expect(reading.vramTotalBytes, vramTotal);
+        expect(reading.gttUsedBytes, gttUsed);
+        expect(reading.gttTotalBytes, gttTotal);
+        expect(reading.usesDynamicGpuMemory, isTrue);
+        expect(reading.effectiveVramUsedBytes, vramUsed + gttUsed);
+        expect(reading.effectiveVramTotalBytes, vramTotal + gttTotal);
+      },
+    );
+
+    test(
+      'APU with fixed UMA (4 GiB or 6 GiB VRAM + 8 GiB GTT) does not use dynamic GPU memory',
+      () async {
+        for (final vramTotal in const [4 * gib, 6 * gib]) {
+          const vramUsed = 2 * gib;
+          const gttUsed = 1 * gib;
+          const gttTotal = 8 * gib;
+          final files = <String, String>{
+            '/sys/class/drm/card0/device/mem_info_vram_used': '$vramUsed\n',
+            '/sys/class/drm/card0/device/mem_info_vram_total': '$vramTotal\n',
+            '/sys/class/drm/card0/device/mem_info_gtt_used': '$gttUsed\n',
+            '/sys/class/drm/card0/device/mem_info_gtt_total': '$gttTotal\n',
+          };
+          final monitor = LinuxSystemMonitor(
+            readFile: (path) async => files[path],
+            listDirs: (path) async => path == '/sys/class/drm'
+                ? const ['/sys/class/drm/card0']
+                : const [],
+          );
+
+          final reading = await monitor.read();
+          expect(reading, isNotNull);
+          expect(reading!.usesDynamicGpuMemory, isFalse);
+          expect(reading.effectiveVramUsedBytes, vramUsed);
+          expect(reading.effectiveVramTotalBytes, vramTotal);
+        }
+      },
+    );
+
+    test(
+      'discrete GPU (8 GiB VRAM + 8 GiB GTT) does not use dynamic GPU memory',
+      () {
+        final telemetry = SystemTelemetry(
+          vramUsedBytes: 5 * gib,
+          vramTotalBytes: 8 * gib,
+          gttUsedBytes: 512 * mib,
+          gttTotalBytes: 8 * gib,
+        );
+        expect(telemetry.usesDynamicGpuMemory, isFalse);
+        expect(telemetry.effectiveVramUsedBytes, 5 * gib);
+        expect(telemetry.effectiveVramTotalBytes, 8 * gib);
+      },
+    );
+
+    test('missing GTT files gracefully fall back to VRAM only', () async {
+      const vramUsed = 480 * mib;
+      const vramTotal = 512 * mib;
+      final files = <String, String>{
+        '/sys/class/drm/card0/device/mem_info_vram_used': '$vramUsed\n',
+        '/sys/class/drm/card0/device/mem_info_vram_total': '$vramTotal\n',
+      };
+      final monitor = LinuxSystemMonitor(
+        readFile: (path) async => files[path],
+        listDirs: (path) async => path == '/sys/class/drm'
+            ? const ['/sys/class/drm/card0']
+            : const [],
+      );
+
+      final reading = await monitor.read();
+      expect(reading, isNotNull);
+      expect(reading!.gttUsedBytes, isNull);
+      expect(reading.gttTotalBytes, isNull);
+      expect(reading.usesDynamicGpuMemory, isFalse);
+      expect(reading.effectiveVramUsedBytes, vramUsed);
+      expect(reading.effectiveVramTotalBytes, vramTotal);
+    });
+
+    test(
+      'SystemTelemetry GTT fields affect hasAnyData, equality and hashCode',
+      () {
+        final onlyGtt = SystemTelemetry(
+          gttUsedBytes: 1 * gib,
+          gttTotalBytes: 8 * gib,
+        );
+        expect(onlyGtt.hasAnyData, isTrue);
+
+        final a = SystemTelemetry(
+          vramUsedBytes: 500 * mib,
+          vramTotalBytes: 1 * gib,
+          gttUsedBytes: 2 * gib,
+          gttTotalBytes: 8 * gib,
+        );
+        final b = SystemTelemetry(
+          vramUsedBytes: 500 * mib,
+          vramTotalBytes: 1 * gib,
+          gttUsedBytes: 2 * gib,
+          gttTotalBytes: 8 * gib,
+        );
+        final c = SystemTelemetry(
+          vramUsedBytes: 500 * mib,
+          vramTotalBytes: 1 * gib,
+          gttUsedBytes: 3 * gib,
+          gttTotalBytes: 8 * gib,
+        );
+        expect(a, equals(b));
+        expect(a.hashCode, equals(b.hashCode));
+        expect(a, isNot(equals(c)));
+        expect(a.usesDynamicGpuMemory, isTrue);
+        expect(a.effectiveVramUsedBytes, 500 * mib + 2 * gib);
+        expect(a.effectiveVramTotalBytes, 9 * gib);
+
+        final noUsed = SystemTelemetry(
+          vramTotalBytes: 512 * mib,
+          gttTotalBytes: 8 * gib,
+        );
+        expect(noUsed.usesDynamicGpuMemory, isTrue);
+        expect(noUsed.effectiveVramUsedBytes, isNull);
+        expect(noUsed.effectiveVramTotalBytes, 512 * mib + 8 * gib);
+      },
+    );
+  });
 }

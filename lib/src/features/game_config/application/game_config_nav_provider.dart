@@ -9,6 +9,7 @@ import 'package:switch_launcher/src/features/catalog/application/catalog_provide
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/display_perf/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
+import 'package:switch_launcher/src/features/game_config/application/game_config_machine.dart';
 import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
 import 'package:switch_launcher/src/features/perf_profiles/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
@@ -172,18 +173,29 @@ List<GameConfigItem> _itemsOf(
   final gyro = read(
     controllerProfilesProvider.select((p) => p.gyroFor(game?.id)),
   );
-  final (:gpuManual, :filter, :enhancements) = read(
+  final (
+    :autoTdpActive,
+    :gpuManual,
+    :vramManual,
+    :filter,
+    :enhancements,
+  ) = read(
     perfProfilesProvider.select((async) {
       final profiles = async.value ?? PerfProfiles.empty;
       final effective = game == null
           ? profiles.activeGlobal
           : profiles.effectiveFor(game.id);
       return (
+        autoTdpActive: effective.autoTdpEnabled == true,
         gpuManual: effective.gpuClockMhz != null,
+        vramManual: effective.vramLimitMb != null && effective.vramLimitMb! > 0,
         filter: effective.scalingFilter,
         enhancements: EnhancementValues(effective.enhancements),
       );
     }),
+  );
+  final gpuMinSupported = read(
+    gameConfigMachineProvider.select((m) => m.gpuClockBounds != null),
   );
   final shownFilter =
       filter ?? read(perfMenuProvider.select((m) => m.display.scalingFilter));
@@ -199,7 +211,10 @@ List<GameConfigItem> _itemsOf(
     gyroMode: gyro.mode,
     gyroCapabilities: port.gyroCapabilities,
     completeMode: read(settingsProvider.select((s) => s.quickMenuComplete)),
+    autoTdpActive: autoTdpActive,
     gpuManual: gpuManual,
+    gpuMinSupported: gpuMinSupported,
+    vramManual: vramManual,
     sharpnessApplies:
         shownFilter == ScalingFilter.fsr || shownFilter == ScalingFilter.nis,
     overrides: game == null || category != GameConfigCategory.summary

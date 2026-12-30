@@ -123,6 +123,13 @@ constatés sont dans [`BUGS.md`](BUGS.md).
 
 ## À valider sur la cible (*roadmap*)
 
+- [ ] **Réglages matériels avancés & VRAM dynamique (Legion Go)** : valider sur
+  la console les règles udev (`deploy/udev/99-switch-launcher-legion-go.rules`)
+  et les chemins sysfs (`lenovo-wmi-other` `firmware-attributes` + repli
+  `ryzenadj` pour sPPT/fPPT/limite thermique, `scaling_max_freq`,
+  `pp_od_clk_voltage`), la lecture VRAM+GTT (`mem_info_gtt_*`) en mode BIOS UMA
+  `Auto` dans l'onglet *Performance*, le comportement d'*Auto-TDP* en jeu, et
+  l'injection `DXVK_CONFIG` / `override_vram_size` (y compris Flatpak).
 - [ ] **Type des sorties audio** (`pw-dump`) : sur la Legion Go, noms et icônes
   avec un casque jack, un casque Bluetooth et un DAC USB branchés.
 - [ ] **Luminosité grisée sur écran externe** : sur la Legion Go, brancher puis

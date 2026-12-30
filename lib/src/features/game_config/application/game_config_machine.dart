@@ -1,6 +1,8 @@
 // What the machine reports to the game configuration: which rows it can
 // apply, and the values it offers. Nothing here is a made-up default.
 
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/display_perf/application/display_perf_port.dart';
@@ -14,7 +16,9 @@ import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_p
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_presentation.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
+import 'package:switch_launcher/src/providers/frame_rate_providers.dart';
 import 'package:switch_launcher/src/providers/game_resolution_providers.dart';
+import 'package:switch_launcher/src/providers/hardware_tuning_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 
 /// What the game configuration shows of the machine.
@@ -26,16 +30,25 @@ const gameConfigReadings = {
   MachineReading.enhancements,
 };
 
-final gameConfigMachineProvider = Provider<GameConfigMachine>(
-  (ref) => GameConfigMachine(
-    read: ref.watch(
-      machineReadingsProvider.select(
-        (done) => done.containsAll(gameConfigReadings),
-      ),
+final gameConfigMachineProvider = Provider<GameConfigMachine>((ref) {
+  final cpuFreqAsync = ref.watch(cpuFreqRangeProvider);
+  final apuPowerAsync = ref.watch(apuPowerCapabilitiesProvider);
+  final gpuBoundsAsync = ref.watch(gpuClockBoundsProvider);
+  final readingsDone = ref.watch(
+    machineReadingsProvider.select(
+      (done) => done.containsAll(gameConfigReadings),
     ),
+  );
+  return GameConfigMachine(
+    read:
+        readingsDone &&
+        !cpuFreqAsync.isLoading &&
+        !apuPowerAsync.isLoading &&
+        !gpuBoundsAsync.isLoading,
     quick: ref.watch(quickSettingsProvider),
     display: ref.watch(perfMenuProvider.select((menu) => menu.display)),
     overlayAvailable: ref.watch(perfOverlayPortProvider).isAvailable,
+    frameRateAvailable: ref.watch(frameRatePortProvider).isSupported,
     physicalCores: ref.watch(
       cpuTopologyProvider.select((t) => t.value?.physicalCoreCount ?? 0),
     ),
@@ -43,8 +56,11 @@ final gameConfigMachineProvider = Provider<GameConfigMachine>(
     screen: ref.watch(gameResolutionPortProvider).isSupported
         ? ref.watch(screenPixelsProvider)()
         : null,
-  ),
-);
+    cpuFreq: cpuFreqAsync.value,
+    apuPower: apuPowerAsync.value ?? ApuPowerCapabilities.unsupported,
+    gpuClockBounds: gpuBoundsAsync.value,
+  );
+});
 
 /// What the machine reports, for the choices and the dimmed rows. [read] is
 /// false until the page has read it: before that nothing is declared missing.
@@ -55,15 +71,20 @@ class GameConfigMachine {
     this.quick = QuickSettings.unavailable,
     this.display = DisplayPerfState.unavailable,
     this.overlayAvailable = false,
+    this.frameRateAvailable = false,
     this.physicalCores = 0,
     this.eppOptions = const [],
     this.screen,
+    this.cpuFreq,
+    this.apuPower = ApuPowerCapabilities.unsupported,
+    this.gpuClockBounds,
   });
 
   final bool read;
   final QuickSettings quick;
   final DisplayPerfState display;
   final bool overlayAvailable;
+  final bool frameRateAvailable;
 
   /// 0 = unknown.
   final int physicalCores;
@@ -71,6 +92,15 @@ class GameConfigMachine {
 
   /// Size of the screen in pixels, where games can draw smaller; else null.
   final PixelSize? screen;
+
+  /// CPU max frequency bounds, or null when unsupported.
+  final CpuFreqRange? cpuFreq;
+
+  /// APU 3-tier power and thermal limit capabilities.
+  final ApuPowerCapabilities apuPower;
+
+  /// GPU min/max clock range bounds, or null when unsupported.
+  final GpuClockBounds? gpuClockBounds;
 
   bool get hasCustomMode => quick.profiles.contains(customProfile);
 
@@ -104,9 +134,27 @@ class GameConfigMachine {
       PerfField.renderScalePercent => screen != null,
       PerfField.perfOverlayLevel => overlayAvailable,
       // Applied by the launcher itself when the game starts.
-      PerfField.cpuAffinityCores || PerfField.displayScalePercent => true,
+      PerfField.cpuAffinityCores ||
+      PerfField.displayScalePercent ||
+      PerfField.vramLimitMb => true,
+      PerfField.tdpBoostCapped =>
+        apuPower.supportsSppt || apuPower.supportsFppt,
+      PerfField.tdpSpptWatts => apuPower.supportsSppt,
+      PerfField.tdpFpptWatts => apuPower.supportsFppt,
+      PerfField.thermalLimitC => apuPower.supportsThermalLimit,
+      PerfField.autoTdpEnabled || PerfField.autoTdpMinWatts =>
+        frameRateAvailable && (quick.tdp != null || hasCustomMode),
+      PerfField.gpuClockMinMhz => gpuClockBounds != null,
+      PerfField.cpuMaxFreqMhz => cpuFreq != null,
     };
-    return supported ? null : perfUnavailableReason(field, display);
+    if (supported) return null;
+    if ((field == PerfField.autoTdpEnabled ||
+            field == PerfField.autoTdpMinWatts) &&
+        !frameRateAvailable &&
+        (quick.tdp != null || hasCustomMode)) {
+      return 'This session gives no frame rate';
+    }
+    return perfUnavailableReason(field, display);
   }
 
   @override
@@ -116,8 +164,12 @@ class GameConfigMachine {
       other.quick == quick &&
       other.display == display &&
       other.overlayAvailable == overlayAvailable &&
+      other.frameRateAvailable == frameRateAvailable &&
       other.physicalCores == physicalCores &&
       other.screen == screen &&
+      other.cpuFreq == cpuFreq &&
+      other.apuPower == apuPower &&
+      other.gpuClockBounds == gpuClockBounds &&
       listEquals(other.eppOptions, eppOptions);
 
   @override
@@ -126,9 +178,13 @@ class GameConfigMachine {
     quick,
     display,
     overlayAvailable,
+    frameRateAvailable,
     physicalCores,
     Object.hashAll(eppOptions),
     screen,
+    cpuFreq,
+    apuPower,
+    gpuClockBounds,
   );
 }
 
@@ -207,6 +263,69 @@ List<Object?> perfFieldChoices(
       ];
     case PerfField.epp:
       choices = machine.eppOptions;
+    case PerfField.vramLimitMb:
+      choices = const [
+        2048,
+        2560,
+        3072,
+        3584,
+        4096,
+        4608,
+        5120,
+        5632,
+        6144,
+        6656,
+        7168,
+        7680,
+        8192,
+        9216,
+        10240,
+        11264,
+        12288,
+      ];
+    case PerfField.tdpBoostCapped:
+    case PerfField.autoTdpEnabled:
+      choices = const [true, false];
+    case PerfField.tdpSpptWatts:
+    case PerfField.tdpFpptWatts:
+      choices = [
+        for (
+          var w = machine.apuPower.minWatts;
+          w <= machine.apuPower.maxWatts;
+          w++
+        )
+          w,
+      ];
+    case PerfField.autoTdpMinWatts:
+      final (:min, :max) = machine.tdpBounds;
+      final upper = math.min(20, max);
+      choices = [for (var w = min; w <= upper; w++) w];
+    case PerfField.thermalLimitC:
+      final minT = machine.apuPower.minTempC;
+      final maxT = machine.apuPower.maxTempC;
+      choices = [
+        for (final c in const [65, 70, 75, 80, 85, 90, 95])
+          if (c >= minT && c <= maxT) c,
+      ];
+    case PerfField.gpuClockMinMhz:
+      final bounds = machine.gpuClockBounds;
+      choices = [
+        if (bounds != null) ...[
+          if (!isGlobal) 0,
+          for (var mhz = bounds.minMhz; mhz < bounds.maxMhz; mhz += 100) mhz,
+          bounds.maxMhz,
+        ],
+      ];
+    case PerfField.cpuMaxFreqMhz:
+      final freq = machine.cpuFreq;
+      final floor = freq == null ? 0 : math.max(freq.minMhz, 1200);
+      choices = [
+        if (freq != null) ...[
+          if (!isGlobal) 0,
+          for (var mhz = floor; mhz < freq.maxMhz; mhz += 200) mhz,
+          freq.maxMhz,
+        ],
+      ];
   }
   // A saved number out of the machine's list goes to its place, not the end.
   var known = choices;
@@ -220,6 +339,35 @@ List<Object?> perfFieldChoices(
     if (current == null || isGlobal && !_drawnAsSegments(field)) null,
     ...known,
   ];
+}
+
+/// Safe starting choice when stepping off `null` (Automatic) with →, or null
+/// when the field should simply advance to the next choice in [choices].
+Object? initialChoiceFromAuto(
+  PerfField field, {
+  required List<Object?> choices,
+  int? currentSplWatts,
+}) {
+  final numbers = [
+    for (final choice in choices)
+      if (choice is int && choice > 0) choice,
+  ];
+  if (numbers.isEmpty) return null;
+  int nearest(int target) => numbers.reduce(
+    (a, b) => (a - target).abs() <= (b - target).abs() ? a : b,
+  );
+  return switch (field) {
+    PerfField.thermalLimitC => nearest(GamePerfProfile.defaultThermalLimitC),
+    PerfField.cpuMaxFreqMhz =>
+      numbers.length >= 2 ? numbers[numbers.length - 2] : numbers.last,
+    PerfField.tdpSpptWatts => nearest(
+      currentSplWatts != null ? currentSplWatts + 2 : 17,
+    ),
+    PerfField.tdpFpptWatts => nearest(
+      currentSplWatts != null ? currentSplWatts + 5 : 20,
+    ),
+    _ => null,
+  };
 }
 
 /// Segments and switches: one place per value, none for « inherit ».

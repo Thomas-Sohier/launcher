@@ -376,4 +376,69 @@ const _frHardware = <String, String>{
       'Met la console en veille à la fin du compte à rebours',
   'Going to sleep in 1 minute': 'Mise en veille dans 1 minute',
   'Estimated battery': 'Autonomie estimée',
+  // Hardware tuning & VRAM limits.
+  'Cap TDP boost spikes': 'Plafonner les pics de TDP',
+  'TDP boost cap': 'Plafond pics TDP',
+  'Slow boost (sPPT)': 'Boost lent (sPPT)',
+  'Slow PPT (sPPT)': 'PPT lent (sPPT)',
+  'Fast boost (fPPT)': 'Boost rapide (fPPT)',
+  'Fast PPT (fPPT)': 'PPT rapide (fPPT)',
+  'Thermal limit': 'Limite thermique',
+  'Auto-TDP min': 'Auto-TDP min',
+  'Auto-TDP min power': 'Puissance min Auto-TDP',
+  'Min GPU clock': 'Fréquence GPU min',
+  'GPU min clock': 'Horloge GPU min',
+  'Max CPU clock': 'Fréquence CPU max',
+  'CPU max frequency': 'Fréquence CPU max',
+  'VRAM limit': 'Limite VRAM',
+  'Custom VRAM limit': 'Limite VRAM personnalisée',
+  'Caps the VRAM budget reported to games at launch':
+      'Plafonne la mémoire vidéo annoncée aux jeux au lancement',
+  'Adjusts TDP dynamically to hold the FPS target':
+      'Ajuste le TDP dynamiquement pour tenir la limite d’images',
+  'Lowest power limit Auto-TDP can drop to':
+      'Puissance minimale sous laquelle Auto-TDP ne descend pas',
+  'Smooths power spikes (SPL+2 W / SPL+5 W)':
+      'Lisse les pics de puissance (SPL+2 W / SPL+5 W)',
+  'Target APU temperature ceiling': 'Température maximale visée pour l’APU',
+  'Caps the maximum CPU clock frequency':
+      'Plafonne la fréquence maximale du processeur',
+  'Minimum GPU clock floor in manual mode':
+      'Fréquence minimale du GPU en mode manuel',
+  'Limits short-term slow and fast power boosts to SPL+2 W and SPL+5 W.':
+      'Limite les boosts de puissance court terme à SPL+2 W et SPL+5 W.',
+  'Reduces sudden fan ramps and heat spikes without lowering sustained TDP.':
+      'Réduit les accélérations brusques du ventilateur et les pics de chaleur sans baisser le TDP soutenu.',
+  'Maximum power the APU can sustain for a few minutes before settling at TDP.':
+      'Puissance maximale que l’APU peut maintenir quelques minutes avant de revenir au TDP.',
+  'Must stay at or above TDP and at or below fast boost.':
+      'Doit rester supérieure ou égale au TDP et inférieure ou égale au boost rapide.',
+  'Peak power the APU can draw for a few seconds during sudden load spikes.':
+      'Puissance de pointe que l’APU peut consommer quelques secondes lors d’un pic de charge.',
+  'Lowering it trims fan spikes and improves battery stability.':
+      'La baisser réduit les pics du ventilateur et stabilise l’autonomie.',
+  'Target APU temperature ceiling in °C.':
+      'Température maximale visée pour l’APU en °C.',
+  'Lowering it keeps the console cooler and quieter at the cost of earlier throttling.':
+      'La baisser garde la console plus fraîche et silencieuse au prix d’une réduction plus tôt.',
+  'Dynamically lowers or raises TDP during gameplay to hold your FPS limit.':
+      'Baisse ou monte le TDP automatiquement en jeu pour tenir votre limite d’images.',
+  'Set an FPS limit first so Auto-TDP has a target to track.':
+      'Fixez d’abord une limite d’images pour donner un objectif à Auto-TDP.',
+  'Lowest power limit in watts that Auto-TDP is allowed to drop to.':
+      'Puissance minimale en watts sous laquelle Auto-TDP ne descend pas.',
+  'Raise it if light scenes or menus feel sluggish.':
+      'Montez-la si les scènes légères ou les menus semblent lents.',
+  'Sets a minimum GPU clock floor in MHz while manual GPU clock is active.':
+      'Fixe un plancher de fréquence GPU en MHz lorsque l’horloge GPU manuelle est active.',
+  'Helps prevent sudden clock drops and stutter in lighter scenes.':
+      'Évite les chutes brutales de fréquence et les saccades dans les scènes légères.',
+  'Caps the maximum CPU frequency in MHz across online cores.':
+      'Plafonne la fréquence maximale du CPU en MHz sur les cœurs actifs.',
+  'Useful to save battery or leave more TDP headroom for the GPU.':
+      'Utile pour économiser la batterie ou laisser plus de marge de TDP au GPU.',
+  'Sets the VRAM budget reported to games at launch (DXVK and Mesa).':
+      'Définit la mémoire vidéo annoncée aux jeux au lancement (DXVK et Mesa).',
+  'Useful on AMD APUs in BIOS Auto mode when a game misreads available video memory.':
+      'Utile sur les APU AMD en mode BIOS Auto lorsqu’un jeu lit mal la mémoire vidéo disponible.',
 };

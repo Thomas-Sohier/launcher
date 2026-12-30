@@ -53,6 +53,7 @@ import 'package:switch_launcher/src/providers/epp_providers.dart';
 import 'package:switch_launcher/src/providers/fan_control_providers.dart';
 import 'package:switch_launcher/src/providers/frame_rate_providers.dart';
 import 'package:switch_launcher/src/providers/game_resolution_providers.dart';
+import 'package:switch_launcher/src/providers/hardware_tuning_providers.dart';
 import 'package:switch_launcher/src/providers/led_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/pad_sensors_providers.dart';
@@ -139,6 +140,10 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   createRumblePort = () => const UnsupportedRumble();
   // ...nor reads or writes CPU EPP preference.
   createEppPort = () => const UnsupportedEpp();
+  // ...nor reads or writes CPU max freq, APU power limits or GPU clock range.
+  createCpuFreqPort = () => const UnsupportedCpuFreq();
+  createApuPowerPort = () => const UnsupportedApuPower();
+  createGpuClockRangePort = () => const UnsupportedGpuClockRange();
   // ...nor reads or writes sysfs fan controls.
   createFanControlPort = () => const UnsupportedFanControl();
   // ...nor invokes wpctl to list/switch audio outputs.

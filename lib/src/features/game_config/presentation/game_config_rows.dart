@@ -81,6 +81,7 @@ class GameConfigRowView extends ConsumerWidget {
   /// when the game changes them.
   static bool _refines(GameConfigItem item) => switch (item) {
     GameConfigEnhancementItem(:final option) => option == makoOutput,
+    GameConfigPerfItem(field: PerfField.autoTdpMinWatts) ||
     GameConfigGyroActivationItem() ||
     GameConfigGyroSensitivityItem() ||
     GameConfigGyroInvertYItem() ||
@@ -92,6 +93,8 @@ class GameConfigRowView extends ConsumerWidget {
   /// the row above, nor what no game can change.
   static bool _hasOrigin(GameConfigItem item) => switch (item) {
     GameConfigPerfItem(field: PerfField.gpuClockMhz) ||
+    GameConfigPerfItem(field: PerfField.gpuClockMinMhz) ||
+    GameConfigPerfItem(field: PerfField.vramLimitMb) ||
     GameConfigHdrItem() ||
     GameConfigEnhancementStatusItem() ||
     GameConfigOverrideItem() ||

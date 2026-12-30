@@ -79,6 +79,11 @@ class GameConfigActions {
             PerfField.performanceProfile: customProfile,
           PerfField.tdpWatts: value,
         });
+      case GameConfigPerfItem(field: PerfField.gpuClockMhz) when value == null:
+        await _saveFields(gameId, {
+          PerfField.gpuClockMhz: null,
+          PerfField.gpuClockMinMhz: null,
+        });
       case GameConfigPerfItem(:final field):
         await _saveFields(gameId, _paced(values, field, value));
       case GameConfigGpuManualItem():
@@ -86,6 +91,18 @@ class GameConfigActions {
           PerfField.gpuClockMhz: value == true
               ? _currentGpuClock(values.machine)
               : null,
+          if (value != true) PerfField.gpuClockMinMhz: null,
+        });
+      case GameConfigVramManualItem():
+        final globalVramLimit = values.perf.activeGlobal.vramLimitMb;
+        await _saveFields(gameId, {
+          PerfField.vramLimitMb: value == true
+              ? GamePerfProfile.defaultVramLimitMb
+              : (!values.isGlobal &&
+                        globalVramLimit != null &&
+                        globalVramLimit > 0
+                    ? 0
+                    : null),
         });
       case GameConfigHdrItem():
         await _flipHdr();
@@ -122,10 +139,20 @@ class GameConfigActions {
     final gameId = values.game?.id;
     if (gameId == null) return;
     switch (item) {
+      case GameConfigPerfItem(field: PerfField.gpuClockMhz):
+        await _saveFields(gameId, {
+          PerfField.gpuClockMhz: null,
+          PerfField.gpuClockMinMhz: null,
+        });
       case GameConfigPerfItem(:final field):
         await _saveFields(gameId, _paced(values, field, null));
       case GameConfigGpuManualItem():
-        await _saveFields(gameId, {PerfField.gpuClockMhz: null});
+        await _saveFields(gameId, {
+          PerfField.gpuClockMhz: null,
+          PerfField.gpuClockMinMhz: null,
+        });
+      case GameConfigVramManualItem():
+        await _saveFields(gameId, {PerfField.vramLimitMb: null});
       case GameConfigEnhancementItem(:final option):
         await _saveOption(gameId, option, null);
       case GameConfigControllerTargetItem():
@@ -198,10 +225,11 @@ class GameConfigActions {
     final rates = _ref.read(perfMenuProvider).display.screenRates;
     final saved = (await _ref.read(perfProfilesProvider.future)).global;
     if (!_ref.mounted) return;
-    await _saveFields(
-      null,
-      pacedValues(field, value, screenRates: rates, saved: saved),
-    );
+    await _saveFields(null, {
+      ...pacedValues(field, value, screenRates: rates, saved: saved),
+      if (field == PerfField.gpuClockMhz && value == null)
+        PerfField.gpuClockMinMhz: null,
+    });
   }
 
   /// A frame limit of the open scope brings its refresh rate, as in the quick
@@ -222,6 +250,7 @@ class GameConfigActions {
   static PerfField _groupOf(PerfField field) => switch (field) {
     PerfField.tdpWatts => PerfField.performanceProfile,
     PerfField.refreshRate => PerfField.fpsLimit,
+    PerfField.gpuClockMinMhz => PerfField.gpuClockMhz,
     _ => field,
   };
 

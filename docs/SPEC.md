@@ -453,6 +453,27 @@ Le launcher ne gère pas le mixage audio. Le routage et la sortie audio restent 
   Le client Steam écrit la même propriété juste avant de créer le processus du
   jeu : la nôtre est réécrite une fois dès que ce processus est suivi.
   Rien n'est écrit tant que personne n'a choisi moins de 100 %.
+- **Auto-TDP** (`AutoTdpController` / `AutoTdpEngine`) : ajuste le TDP en
+  direct pendant la partie pour tenir la limite d'images (montée rapide +2/+3 W
+  sur chute, baisse prudente −1 W après 4 relevés stables et 8 s de délai,
+  plancher `autoTdpMinWatts` à 8 W par défaut ; pause dans les menus/overlays
+  et cession immédiate sur réglage manuel du TDP).
+- **Puissance APU 3 niveaux, horloges CPU & GPU** : contrats `ApuPowerPort`
+  (`LinuxApuPower` via `lenovo-wmi-other` `firmware-attributes` ou repli
+  `ryzenadj` : mode simple *Plafonner les pics de TDP* à SPL+2 W / SPL+5 W,
+  sPPT, fPPT, limite thermique *Automatique* par défaut, 65–95 °C à partir de
+  85 °C une fois activée), `CpuFreqPort`
+  (`LinuxCpuFreq` via `cpufreq/policy*/scaling_max_freq`) et
+  `GpuClockRangePort` (`LinuxGpuClockRange` via `amdgpu` `pp_od_clk_voltage`,
+  repli `steamos-manager`). Accès sysfs sans root via
+  `deploy/udev/99-switch-launcher-legion-go.rules`.
+- **Limite VRAM personnalisée & télémétrie GTT** : `vramLimitMb` (*Automatique*
+  ou 2–12 Go, 6 Go par défaut une fois activée) injecté au lancement via
+  `DXVK_CONFIG` (`dxgi.maxDeviceMemory`, `dxgi.maxSharedMemory`) et
+  `override_vram_size` (Mesa/RADV), avec `--env=` pour Flatpak et priorité
+  conservée à `customEnv`. `LinuxSystemMonitor` lit `mem_info_gtt_used` /
+  `mem_info_gtt_total` en complément de `mem_info_vram_*` pour refléter la
+  mémoire GPU dynamique sur APU AMD en mode BIOS *Auto*.
 
 ## 7. Gestion des entrées (input)
 

@@ -14,11 +14,15 @@ class SystemTelemetry {
     this.ramTotalBytes,
     this.vramUsedBytes,
     this.vramTotalBytes,
+    this.gttUsedBytes,
+    this.gttTotalBytes,
     this.cpuTempC,
     this.gpuTempC,
     this.apuPowerWatts,
     this.fanRpm,
   }) : corePercents = List.unmodifiable(corePercents);
+
+  static const int _dynamicUmaThresholdBytes = 1024 * 1024 * 1024;
 
   /// Aggregate CPU utilization (0..100).
   final int? cpuPercent;
@@ -44,11 +48,39 @@ class SystemTelemetry {
   final int? ramTotalBytes;
   final int? vramUsedBytes;
   final int? vramTotalBytes;
+  final int? gttUsedBytes;
+  final int? gttTotalBytes;
 
   final int? cpuTempC;
   final int? gpuTempC;
   final double? apuPowerWatts;
   final int? fanRpm;
+
+  /// Whether GPU memory is dynamically shared via GTT (e.g. an AMD APU with
+  /// BIOS UMA set to "Auto", exposing a small <= 1 GiB static VRAM carveout
+  /// backed by a larger GTT pool).
+  bool get usesDynamicGpuMemory {
+    final vramTotal = vramTotalBytes;
+    final gttTotal = gttTotalBytes;
+    return vramTotal != null &&
+        gttTotal != null &&
+        gttTotal > 0 &&
+        vramTotal <= _dynamicUmaThresholdBytes &&
+        gttTotal > vramTotal;
+  }
+
+  /// Effective GPU memory used in bytes, combining VRAM and GTT when
+  /// [usesDynamicGpuMemory] is true.
+  int? get effectiveVramUsedBytes {
+    if (!usesDynamicGpuMemory) return vramUsedBytes;
+    if (vramUsedBytes == null && gttUsedBytes == null) return null;
+    return (vramUsedBytes ?? 0) + (gttUsedBytes ?? 0);
+  }
+
+  /// Effective GPU memory total in bytes, combining VRAM and GTT when
+  /// [usesDynamicGpuMemory] is true.
+  int? get effectiveVramTotalBytes =>
+      usesDynamicGpuMemory ? vramTotalBytes! + gttTotalBytes! : vramTotalBytes;
 
   bool get hasAnyData =>
       cpuPercent != null ||
@@ -57,6 +89,7 @@ class SystemTelemetry {
       gpuClockMhz != null ||
       (ramUsedBytes != null && ramTotalBytes != null) ||
       (vramUsedBytes != null && vramTotalBytes != null) ||
+      (gttUsedBytes != null && gttTotalBytes != null) ||
       cpuTempC != null ||
       gpuTempC != null ||
       apuPowerWatts != null ||
@@ -73,6 +106,8 @@ class SystemTelemetry {
       other.ramTotalBytes == ramTotalBytes &&
       other.vramUsedBytes == vramUsedBytes &&
       other.vramTotalBytes == vramTotalBytes &&
+      other.gttUsedBytes == gttUsedBytes &&
+      other.gttTotalBytes == gttTotalBytes &&
       other.cpuTempC == cpuTempC &&
       other.gpuTempC == gpuTempC &&
       other.apuPowerWatts == apuPowerWatts &&
@@ -88,6 +123,8 @@ class SystemTelemetry {
     ramTotalBytes,
     vramUsedBytes,
     vramTotalBytes,
+    gttUsedBytes,
+    gttTotalBytes,
     cpuTempC,
     gpuTempC,
     apuPowerWatts,

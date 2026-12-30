@@ -186,6 +186,8 @@ class LinuxSystemMonitor implements SystemMonitorPort {
       ramTotalBytes: mem?.totalBytes,
       vramUsedBytes: gpu.vramUsedBytes,
       vramTotalBytes: gpu.vramTotalBytes,
+      gttUsedBytes: gpu.gttUsedBytes,
+      gttTotalBytes: gpu.gttTotalBytes,
       cpuTempC: hwmon.cpuTempC,
       gpuTempC: hwmon.gpuTempC,
       apuPowerWatts: hwmon.powerWatts,
@@ -195,7 +197,14 @@ class LinuxSystemMonitor implements SystemMonitorPort {
   }
 
   Future<
-    ({int? busyPercent, int? clockMhz, int? vramUsedBytes, int? vramTotalBytes})
+    ({
+      int? busyPercent,
+      int? clockMhz,
+      int? vramUsedBytes,
+      int? vramTotalBytes,
+      int? gttUsedBytes,
+      int? gttTotalBytes,
+    })
   >
   _readDrm() async {
     final cards = await _listDirs(p.join(sysClassRoot, 'drm'));
@@ -210,6 +219,12 @@ class LinuxSystemMonitor implements SystemMonitorPort {
       final vramTotalRaw = await _readFile(
         p.join(deviceDir, 'mem_info_vram_total'),
       );
+      final gttUsedRaw = await _readFile(
+        p.join(deviceDir, 'mem_info_gtt_used'),
+      );
+      final gttTotalRaw = await _readFile(
+        p.join(deviceDir, 'mem_info_gtt_total'),
+      );
       final sclkRaw = await _readFile(p.join(deviceDir, 'pp_dpm_sclk'));
       final busy = busyRaw == null ? null : int.tryParse(busyRaw.trim());
       final vramUsed = vramUsedRaw == null
@@ -218,13 +233,24 @@ class LinuxSystemMonitor implements SystemMonitorPort {
       final vramTotal = vramTotalRaw == null
           ? null
           : int.tryParse(vramTotalRaw.trim());
+      final gttUsed = gttUsedRaw == null
+          ? null
+          : int.tryParse(gttUsedRaw.trim());
+      final gttTotal = gttTotalRaw == null
+          ? null
+          : int.tryParse(gttTotalRaw.trim());
       final clock = sclkRaw == null ? null : parseAmdgpuSclk(sclkRaw);
-      if (busy != null || vramUsed != null || clock != null) {
+      if (busy != null ||
+          vramUsed != null ||
+          gttUsed != null ||
+          clock != null) {
         return (
           busyPercent: busy?.clamp(0, 100),
           clockMhz: clock,
           vramUsedBytes: vramUsed,
           vramTotalBytes: vramTotal,
+          gttUsedBytes: gttUsed,
+          gttTotalBytes: gttTotal,
         );
       }
     }
@@ -233,6 +259,8 @@ class LinuxSystemMonitor implements SystemMonitorPort {
       clockMhz: null,
       vramUsedBytes: null,
       vramTotalBytes: null,
+      gttUsedBytes: null,
+      gttTotalBytes: null,
     );
   }
 

@@ -22,11 +22,13 @@ import 'package:switch_launcher/src/features/game_config/application/game_config
 import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
 import 'package:switch_launcher/src/features/perf_profiles/application/perf_profile_store.dart';
 import 'package:switch_launcher/src/features/perf_profiles/models/game_perf_profile.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_port.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
+import 'package:switch_launcher/src/providers/hardware_tuning_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/system/store_exception.dart';
@@ -805,6 +807,293 @@ void main() {
         expect(toasts.single.message, contains('read-only fs'));
       },
     );
+  });
+
+  group('Hardware tuning & VRAM schema, machine and formatting', () {
+    test('missingReason reflects hardware tuning capabilities', () {
+      const unsupported = GameConfigMachine(read: true);
+      expect(unsupported.missingReason(PerfField.vramLimitMb), isNull);
+      expect(unsupported.missingReason(PerfField.tdpBoostCapped), isNotNull);
+      expect(unsupported.missingReason(PerfField.tdpSpptWatts), isNotNull);
+      expect(unsupported.missingReason(PerfField.tdpFpptWatts), isNotNull);
+      expect(unsupported.missingReason(PerfField.thermalLimitC), isNotNull);
+      expect(unsupported.missingReason(PerfField.cpuMaxFreqMhz), isNotNull);
+      expect(unsupported.missingReason(PerfField.gpuClockMinMhz), isNotNull);
+      expect(unsupported.missingReason(PerfField.autoTdpEnabled), isNotNull);
+      expect(unsupported.missingReason(PerfField.autoTdpMinWatts), isNotNull);
+
+      const supported = GameConfigMachine(
+        read: true,
+        frameRateAvailable: true,
+        quick: QuickSettings(
+          profiles: ['balanced', 'custom'],
+          tdp: TdpRange(min: 8, max: 30, current: 15),
+        ),
+        cpuFreq: CpuFreqRange(minMhz: 1200, maxMhz: 3300, currentMaxMhz: 3300),
+        apuPower: ApuPowerCapabilities(
+          supportsSppt: true,
+          supportsFppt: true,
+          supportsThermalLimit: true,
+          minTempC: 70,
+          maxTempC: 90,
+        ),
+        gpuClockBounds: GpuClockBounds(minMhz: 800, maxMhz: 2700),
+      );
+      expect(supported.missingReason(PerfField.vramLimitMb), isNull);
+      expect(supported.missingReason(PerfField.tdpBoostCapped), isNull);
+      expect(supported.missingReason(PerfField.tdpSpptWatts), isNull);
+      expect(supported.missingReason(PerfField.tdpFpptWatts), isNull);
+      expect(supported.missingReason(PerfField.thermalLimitC), isNull);
+      expect(supported.missingReason(PerfField.cpuMaxFreqMhz), isNull);
+      expect(supported.missingReason(PerfField.gpuClockMinMhz), isNull);
+      expect(supported.missingReason(PerfField.autoTdpEnabled), isNull);
+      expect(supported.missingReason(PerfField.autoTdpMinWatts), isNull);
+
+      const noFrameRate = GameConfigMachine(
+        read: true,
+        quick: QuickSettings(
+          profiles: ['balanced', 'custom'],
+          tdp: TdpRange(min: 8, max: 30, current: 15),
+        ),
+      );
+      expect(
+        noFrameRate.missingReason(PerfField.autoTdpEnabled),
+        'This session gives no frame rate',
+      );
+      expect(
+        noFrameRate.missingReason(PerfField.autoTdpMinWatts),
+        'This session gives no frame rate',
+      );
+    });
+
+    test('perfFieldChoices builds expected hardware tuning ranges', () {
+      const machine = GameConfigMachine(
+        read: true,
+        quick: QuickSettings(
+          profiles: ['custom'],
+          tdp: TdpRange(min: 8, max: 30, current: 15),
+        ),
+        cpuFreq: CpuFreqRange(minMhz: 400, maxMhz: 1700, currentMaxMhz: 1700),
+        apuPower: ApuPowerCapabilities(
+          supportsSppt: true,
+          supportsFppt: true,
+          supportsThermalLimit: true,
+          minWatts: 10,
+          maxWatts: 15,
+          minTempC: 70,
+          maxTempC: 90,
+        ),
+        gpuClockBounds: GpuClockBounds(minMhz: 800, maxMhz: 1050),
+      );
+
+      expect(perfFieldChoices(PerfField.vramLimitMb, machine: machine), [
+        null,
+        2048,
+        2560,
+        3072,
+        3584,
+        4096,
+        4608,
+        5120,
+        5632,
+        6144,
+        6656,
+        7168,
+        7680,
+        8192,
+        9216,
+        10240,
+        11264,
+        12288,
+      ]);
+      expect(perfFieldChoices(PerfField.tdpSpptWatts, machine: machine), [
+        null,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+      ]);
+      expect(perfFieldChoices(PerfField.thermalLimitC, machine: machine), [
+        null,
+        70,
+        75,
+        80,
+        85,
+        90,
+      ]);
+      // CPU max frequency is floored at 1200 MHz (never 400 MHz); per-game
+      // includes explicit Auto (0), global does not.
+      expect(
+        perfFieldChoices(
+          PerfField.cpuMaxFreqMhz,
+          machine: machine,
+          isGlobal: true,
+        ),
+        [null, 1200, 1400, 1600, 1700],
+      );
+      expect(perfFieldChoices(PerfField.cpuMaxFreqMhz, machine: machine), [
+        null,
+        0,
+        1200,
+        1400,
+        1600,
+        1700,
+      ]);
+      expect(
+        perfFieldChoices(
+          PerfField.gpuClockMinMhz,
+          machine: machine,
+          isGlobal: true,
+        ),
+        [null, 800, 900, 1000, 1050],
+      );
+      expect(perfFieldChoices(PerfField.gpuClockMinMhz, machine: machine), [
+        null,
+        0,
+        800,
+        900,
+        1000,
+        1050,
+      ]);
+      expect(perfFieldChoices(PerfField.autoTdpMinWatts, machine: machine), [
+        null,
+        for (var w = 8; w <= 20; w++) w,
+      ]);
+    });
+
+    test('initialChoiceFromAuto picks safe starting values', () {
+      expect(
+        initialChoiceFromAuto(
+          PerfField.thermalLimitC,
+          choices: const [null, 65, 70, 75, 80, 85, 90, 95],
+        ),
+        85,
+      );
+      expect(
+        initialChoiceFromAuto(
+          PerfField.thermalLimitC,
+          choices: const [null, 65, 70, 75, 80],
+        ),
+        80,
+      );
+      expect(
+        initialChoiceFromAuto(
+          PerfField.cpuMaxFreqMhz,
+          choices: const [null, 0, 1200, 1400, 3000, 3200, 3300],
+        ),
+        3200,
+      );
+      expect(
+        initialChoiceFromAuto(
+          PerfField.tdpSpptWatts,
+          choices: [null, for (var w = 5; w <= 45; w++) w],
+          currentSplWatts: 15,
+        ),
+        17,
+      );
+      expect(
+        initialChoiceFromAuto(
+          PerfField.tdpSpptWatts,
+          choices: [null, for (var w = 5; w <= 45; w++) w],
+        ),
+        17,
+      );
+      expect(
+        initialChoiceFromAuto(
+          PerfField.tdpFpptWatts,
+          choices: [null, for (var w = 5; w <= 45; w++) w],
+          currentSplWatts: 18,
+        ),
+        23,
+      );
+      expect(
+        initialChoiceFromAuto(
+          PerfField.tdpFpptWatts,
+          choices: [null, for (var w = 5; w <= 45; w++) w],
+        ),
+        20,
+      );
+      expect(
+        initialChoiceFromAuto(
+          PerfField.tdpFpptWatts,
+          choices: const [null, 10, 12, 15],
+          currentSplWatts: 15,
+        ),
+        15,
+      );
+      expect(
+        initialChoiceFromAuto(
+          PerfField.gpuClockMinMhz,
+          choices: const [null, 800, 900, 1000],
+        ),
+        isNull,
+      );
+    });
+
+    test('autoTdpMinWatts defaults to 8 W when unset', () {
+      final row = const GameConfigValues(
+        game: null,
+        perf: PerfProfiles.empty,
+        controllers: ControllerProfiles.empty,
+        globalTarget: GamepadTarget.xb360,
+        gyroCapabilities: GyroFallbackCapabilities(),
+        missing: {},
+        obstacles: {},
+        machine: GameConfigMachine(
+          read: true,
+          frameRateAvailable: true,
+          quick: QuickSettings(
+            profiles: ['custom'],
+            tdp: TdpRange(min: 5, max: 30, current: 15),
+          ),
+        ),
+        hdr: ToggleUnknown(),
+        pins: [],
+        strings: AppStrings('en'),
+      ).rowOf(GameConfigPerfItem(field: PerfField.autoTdpMinWatts));
+      expect(row.value, GamePerfProfile.defaultAutoTdpMinWatts);
+      expect(row.text, '8 W');
+      expect(row.overridden, isFalse);
+    });
+
+    test('VRAM manual toggle reveals slider and formats GB/Go cleanly', () {
+      final hidden = buildGameConfigCategoryItems(
+        GameConfigCategory.performance,
+        includeResetAll: false,
+      );
+      expect(hidden.whereType<GameConfigVramManualItem>(), hasLength(1));
+      expect(
+        hidden.any(
+          (i) => i is GameConfigPerfItem && i.field == PerfField.vramLimitMb,
+        ),
+        isFalse,
+      );
+
+      final shown = buildGameConfigCategoryItems(
+        GameConfigCategory.performance,
+        includeResetAll: false,
+        vramManual: true,
+      );
+      final slider = shown.whereType<GameConfigPerfItem>().firstWhere(
+        (i) => i.field == PerfField.vramLimitMb,
+      );
+      expect(slider.isSlider, isTrue);
+
+      const en = AppStrings('en');
+      const fr = AppStrings('fr');
+      expect(formatPerfFieldValue(PerfField.vramLimitMb, 6144, en), '6 GB');
+      expect(formatPerfFieldValue(PerfField.vramLimitMb, 6144, fr), '6 Go');
+      expect(formatPerfFieldValue(PerfField.vramLimitMb, 6656, en), '6.5 GB');
+      expect(formatPerfFieldValue(PerfField.vramLimitMb, 6656, fr), '6,5 Go');
+      expect(formatPerfFieldValue(PerfField.vramLimitMb, 0, en), 'Automatic');
+      expect(formatPerfFieldValue(PerfField.thermalLimitC, 85, en), '85 °C');
+      expect(
+        formatPerfFieldValue(PerfField.cpuMaxFreqMhz, 3200, en),
+        '3200 MHz',
+      );
+    });
   });
 }
 

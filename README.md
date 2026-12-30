@@ -217,7 +217,8 @@ their respective publishers; no game is provided with this project.</sub>
     boost, SMT and half-rate shading. *More settings* unfolds CPU cores, power
     preference (EPP, `amd_pstate_epp`) and gyro mode.
   - Telemetry refreshes every second only while the *Performance* tab is open:
-    aggregate and per-core CPU %, CPU temp, GPU %, clock MHz, temp and VRAM,
+    aggregate and per-core CPU %, CPU temp, GPU %, clock MHz, temp and VRAM
+    (combining static VRAM and GTT on AMD APUs with BIOS UMA set to *Auto*),
     system RAM, APU power (W), battery power (UPower `EnergyRate`), fan RPM. In
     game, it adds what the game uses: *CPU* (share of all cores, 0% for a
     paused game) and *Memory* (reclaimable file cache not counted). A figure
@@ -237,6 +238,24 @@ their respective publishers; no game is provided with this project.</sub>
   first category or the first row goes to the profiles, **↓** comes back to it. The *Settings ›
   Library › Global game configuration* row shows how many settings the global
   profile holds.
+- **Hardware tuning & VRAM limits (*Game configuration › Performance*)**:
+  - *Auto-TDP* (with configurable *Auto-TDP min power*, 8 W by default):
+    adjusts TDP live during gameplay to hold the FPS limit (fast ramp-up on
+    drops, conservative ramp-down after stable samples, pauses on overlays and
+    yields immediately on manual TDP edits).
+  - *3-tier AMD TDP & thermal target*: *Cap TDP boost spikes* (SPL+2 W /
+    SPL+5 W), *Slow boost (sPPT)*, *Fast boost (fPPT)* and *Thermal limit*
+    (*Automatic* by default, 65–95 °C starting at 85 °C when enabled) via
+    `lenovo-wmi-other` `firmware-attributes` or `ryzenadj` fallback.
+  - *CPU & GPU clock bounds*: *Max CPU clock* (`scaling_max_freq`) and *Min GPU
+    clock* floor in manual GPU mode (`pp_od_clk_voltage`, fallback to
+    `steamos-manager`).
+  - *Custom VRAM limit* (*Automatic* or 2–12 GB, 6 GB default when enabled):
+    injected at game launch via `DXVK_CONFIG` (`dxgi.maxDeviceMemory` /
+    `dxgi.maxSharedMemory`) and `override_vram_size` (Mesa/RADV), including
+    Flatpak `--env=` while preserving `customEnv` precedence.
+  - Non-root sysfs access on the Legion Go is granted by
+    `deploy/udev/99-switch-launcher-legion-go.rules`.
 - **Per-game profile**: in game, every setting applies immediately and is saved
   in that game's profile; from the home screen, in the default profile
   (`perf_profiles.json`). The game's profile is applied at launch (the launch

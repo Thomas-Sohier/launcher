@@ -55,6 +55,12 @@ enum GameConfigCategory {
 /// Name of [field] on this page. The quick menu has its own, shorter ones.
 String gameConfigFieldLabel(PerfField field) => switch (field) {
   PerfField.performanceProfile => 'Power mode',
+  PerfField.tdpBoostCapped => 'Cap TDP boost spikes',
+  PerfField.tdpSpptWatts => 'Slow boost (sPPT)',
+  PerfField.tdpFpptWatts => 'Fast boost (fPPT)',
+  PerfField.autoTdpMinWatts => 'Auto-TDP min power',
+  PerfField.gpuClockMinMhz => 'Min GPU clock',
+  PerfField.cpuMaxFreqMhz => 'Max CPU clock',
   PerfField.refreshRate => 'Screen refresh',
   PerfField.cpuBoost => 'CPU turbo boost',
   PerfField.smtEnabled => 'SMT (multithreading)',
@@ -78,6 +84,8 @@ const togglePerfFields = {
   PerfField.cpuBoost,
   PerfField.smtEnabled,
   PerfField.allowTearing,
+  PerfField.tdpBoostCapped,
+  PerfField.autoTdpEnabled,
 };
 
 /// Performance rows drawn as segments, one per value.
@@ -120,6 +128,7 @@ sealed class GameConfigItem {
     GameConfigPerfItem(:final field) => togglePerfFields.contains(field),
     GameConfigEnhancementItem(:final option) => option.isToggle,
     GameConfigGpuManualItem() ||
+    GameConfigVramManualItem() ||
     GameConfigHdrItem() ||
     GameConfigGyroInvertYItem() => true,
     _ => false,
@@ -129,7 +138,14 @@ sealed class GameConfigItem {
   bool get isSlider => switch (this) {
     GameConfigPerfItem(:final field) =>
       field == PerfField.tdpWatts ||
+          field == PerfField.tdpSpptWatts ||
+          field == PerfField.tdpFpptWatts ||
+          field == PerfField.thermalLimitC ||
+          field == PerfField.autoTdpMinWatts ||
           field == PerfField.gpuClockMhz ||
+          field == PerfField.gpuClockMinMhz ||
+          field == PerfField.cpuMaxFreqMhz ||
+          field == PerfField.vramLimitMb ||
           field == PerfField.sharpness,
     GameConfigGyroSensitivityItem() => true,
     _ => false,
@@ -143,6 +159,7 @@ HelpBubbleState? gameConfigItemHelp(
 ) => switch (item) {
   GameConfigPerfItem(:final field) => perfFieldHelp(field),
   GameConfigGpuManualItem() => perfFieldHelp(PerfField.gpuClockMhz),
+  GameConfigVramManualItem() => perfFieldHelp(PerfField.vramLimitMb),
   GameConfigEnhancementItem(:final option) => enhancementOptionHelp(
     option,
     missing,
@@ -210,6 +227,18 @@ final class GameConfigGpuManualItem extends GameConfigItem {
 
   @override
   String get id => 'gpuManual';
+}
+
+/// Custom or automatic VRAM budget cap: controls [PerfField.vramLimitMb].
+final class GameConfigVramManualItem extends GameConfigItem {
+  const GameConfigVramManualItem({super.section})
+    : super(
+        label: 'Custom VRAM limit',
+        description: 'Caps the VRAM budget reported to games at launch',
+      );
+
+  @override
+  String get id => 'vramManual';
 }
 
 /// HDR of the session: one switch for the whole machine, so a game cannot
@@ -347,17 +376,26 @@ class GameConfigOverrideEntry {
 const _powerFields = <PerfField>[
   PerfField.performanceProfile,
   PerfField.tdpWatts,
+  PerfField.autoTdpEnabled,
+  PerfField.autoTdpMinWatts,
   PerfField.fpsLimit,
   PerfField.refreshRate,
 ];
 
 const _processorFields = <PerfField>[
   PerfField.gpuClockMhz,
+  PerfField.gpuClockMinMhz,
+  PerfField.vramLimitMb,
   PerfField.cpuBoost,
   PerfField.smtEnabled,
 ];
 
 const _performanceAdvancedFields = <PerfField>[
+  PerfField.tdpBoostCapped,
+  PerfField.tdpSpptWatts,
+  PerfField.tdpFpptWatts,
+  PerfField.thermalLimitC,
+  PerfField.cpuMaxFreqMhz,
   PerfField.cpuCores,
   PerfField.cpuAffinityCores,
   PerfField.epp,
@@ -386,6 +424,12 @@ final _systemOrder = <Enhancement>[
 ];
 
 String? _perfFieldDescription(PerfField field) => switch (field) {
+  PerfField.autoTdpEnabled => 'Adjusts TDP dynamically to hold the FPS target',
+  PerfField.autoTdpMinWatts => 'Lowest power limit Auto-TDP can drop to',
+  PerfField.tdpBoostCapped => 'Smooths power spikes (SPL+2 W / SPL+5 W)',
+  PerfField.thermalLimitC => 'Target APU temperature ceiling',
+  PerfField.cpuMaxFreqMhz => 'Caps the maximum CPU clock frequency',
+  PerfField.gpuClockMinMhz => 'Minimum GPU clock floor in manual mode',
   PerfField.cpuBoost => 'Turning it off saves battery in light games',
   PerfField.smtEnabled => 'Worth turning off for some emulators',
   PerfField.cpuCores => 'Limits how many logical CPU cores stay online',
@@ -403,10 +447,19 @@ String? _perfFieldDescription(PerfField field) => switch (field) {
 GameConfigCategory _categoryForPerfField(PerfField field) => switch (field) {
   PerfField.performanceProfile ||
   PerfField.tdpWatts ||
+  PerfField.tdpBoostCapped ||
+  PerfField.tdpSpptWatts ||
+  PerfField.tdpFpptWatts ||
+  PerfField.thermalLimitC ||
+  PerfField.autoTdpEnabled ||
+  PerfField.autoTdpMinWatts ||
   PerfField.fpsLimit ||
   PerfField.refreshRate ||
   PerfField.gpuClockMhz ||
+  PerfField.gpuClockMinMhz ||
+  PerfField.vramLimitMb ||
   PerfField.cpuBoost ||
+  PerfField.cpuMaxFreqMhz ||
   PerfField.smtEnabled ||
   PerfField.cpuAffinityCores ||
   PerfField.cpuCores ||
@@ -425,6 +478,8 @@ GameConfigCategory _categoryForPerfField(PerfField field) => switch (field) {
 /// that order.
 ///
 /// [gpuManual] false hides the clock slider while the driver decides,
+/// [vramManual] false hides the VRAM slider while Auto is active,
+/// [autoTdpActive] false hides the Auto-TDP minimum power slider,
 /// [sharpnessApplies] false the sharpness of a filter that has none.
 /// [overrides] are the lines of the Summary table.
 List<GameConfigItem> buildGameConfigCategoryItems(
@@ -439,7 +494,10 @@ List<GameConfigItem> buildGameConfigCategoryItems(
   GyroMode? gyroMode,
   GyroFallbackCapabilities gyroCapabilities = const GyroFallbackCapabilities(),
   bool completeMode = true,
+  bool autoTdpActive = false,
   bool gpuManual = true,
+  bool gpuMinSupported = false,
+  bool vramManual = false,
   bool sharpnessApplies = true,
   List<GameConfigOverrideEntry> overrides = const [],
 }) {
@@ -454,10 +512,15 @@ List<GameConfigItem> buildGameConfigCategoryItems(
     case GameConfigCategory.performance:
       return List.unmodifiable([
         for (final (i, field) in _powerFields.indexed)
-          perf(field, i == 0 ? 'Power and pacing' : null),
+          if (field != PerfField.autoTdpMinWatts || autoTdpActive)
+            perf(field, i == 0 ? 'Power and pacing' : null),
         const GameConfigGpuManualItem(section: 'CPU and GPU'),
-        for (final field in _processorFields)
-          if (field != PerfField.gpuClockMhz || gpuManual) perf(field),
+        if (gpuManual) perf(PerfField.gpuClockMhz),
+        if (gpuManual && gpuMinSupported) perf(PerfField.gpuClockMinMhz),
+        const GameConfigVramManualItem(),
+        if (vramManual) perf(PerfField.vramLimitMb),
+        perf(PerfField.cpuBoost),
+        perf(PerfField.smtEnabled),
         if (completeMode)
           for (final (i, field) in _performanceAdvancedFields.indexed)
             perf(field, i == 0 ? 'Advanced' : null),

@@ -19,6 +19,7 @@ import 'package:switch_launcher/src/gamescope/shared_x11_session.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
+import 'package:switch_launcher/src/providers/hardware_tuning_providers.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
@@ -182,6 +183,9 @@ final perfProfileApplierProvider = Provider<PerfProfileApplier>(
     quick: ref.read(quickSettingsPortProvider),
     overlay: ref.read(perfOverlayPortProvider),
     epp: ref.read(eppPortProvider),
+    cpuFreq: ref.read(cpuFreqPortProvider),
+    apuPower: ref.read(apuPowerPortProvider),
+    gpuClockRange: ref.read(gpuClockRangePortProvider),
     delay: ref.read(quickDelayProvider),
   ),
 );

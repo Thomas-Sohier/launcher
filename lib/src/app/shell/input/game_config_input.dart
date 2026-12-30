@@ -6,11 +6,13 @@ import 'package:launcher_audio/launcher_audio.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_actions.dart';
+import 'package:switch_launcher/src/features/game_config/application/game_config_machine.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_values.dart';
 import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
 import 'package:switch_launcher/src/features/game_config/models/game_config_touch.dart';
 import 'package:switch_launcher/src/features/help/help_bubble_state.dart';
+import 'package:switch_launcher/src/features/perf_profiles/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 
 /// Where the page is when it is part of Settings.
@@ -205,9 +207,22 @@ class GameConfigInput extends ShellInput {
 
   void _step(GameConfigItem? item, int delta, {bool wrap = false}) {
     if (item == null) return sfx(SoundEffect.boundary);
-    final row = _rowOf(item);
+    final values = ref.read(gameConfigValuesProvider);
+    final row = values.rowOf(item);
     if (!row.enabled || row.choices.length < 2) {
       return sfx(SoundEffect.boundary);
+    }
+    if (item is GameConfigPerfItem &&
+        delta > 0 &&
+        (row.value == null ||
+            (item.field == PerfField.cpuMaxFreqMhz && row.value == 0))) {
+      final initial = initialChoiceFromAuto(
+        item.field,
+        choices: row.choices,
+        currentSplWatts:
+            values.effectivePerf.tdpWatts ?? values.machine.quick.tdp?.current,
+      );
+      if (initial != null) return _set(item, initial);
     }
     // Nothing chosen and no place for it: the first step gives the first
     // choice, whichever way it goes.
