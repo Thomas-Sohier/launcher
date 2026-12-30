@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.3 — 2026-12-30
+
+Corrections :
+
+- cycle-de-vie,ui : TimeoutStopSec pour systemd-run, overscan sans flou et pastille favori sur la rangée
+
 ## 0.3.2 — 2026-12-30
 
 Nouveautés :
