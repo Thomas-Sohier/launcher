@@ -234,7 +234,7 @@ Le launcher est la **source de vérité du cycle de vie**. Chaque application in
 
 - Lancement des applications locales (hors Steam/Flatpak) directement dans un
   scope utilisateur systemd transitoire via `systemd-run --user --scope`
-  (`Delegate=yes`, `OOMPolicy=kill`, `TimeoutStopUSec=5s`, lié à l’unité du
+  (`Delegate=yes`, `OOMPolicy=kill`, `TimeoutStopSec=5s`, lié à l’unité du
   launcher), supprimant la fenêtre de course avant l’adoption cgroup ; si
   `systemd-run` est absent, repli automatique sur `setsid` + `adopt()`.
 - Protection mémoire automatique `MemoryHigh` (~85 % de la RAM totale sur les

@@ -125,7 +125,7 @@ their respective publishers; no game is provided with this project.</sub>
 - **Process isolation & memory protection (Linux)**: local games (outside
   Steam/Flatpak) start directly inside a transient systemd user scope via
   `systemd-run --user --scope` (`Delegate=yes`, `OOMPolicy=kill`,
-  `TimeoutStopUSec=5s`, bound to the launcher unit), avoiding any startup race
+  `TimeoutStopSec=5s`, bound to the launcher unit), avoiding any startup race
   before cgroup adoption (falling back to `setsid` + adoption when `systemd-run`
   is unavailable). Automatic `MemoryHigh` (~85 % of total RAM on systems with
   ≥ 6 GiB RAM, paired with `OOMPolicy=kill`) contains memory/GTT leaks in a game

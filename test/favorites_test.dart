@@ -396,11 +396,12 @@ favorite_entries = ["local:two", "other:host:3"]
     );
     await tester.pumpWidget(row(1));
 
-    // Nothing sits on the covers: the band speaks for the selected tile.
-    expect(find.byIcon(Icons.star_rounded), findsNothing);
+    // Favourite tiles wear a star badge (aligned with grid mode), even when
+    // another tile is selected; selecting it also shows the title-band badge.
+    expect(find.byIcon(Icons.star_rounded), findsOneWidget);
     await tester.pumpWidget(row(0));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.star_rounded), findsNWidgets(2));
     expect(find.text('Favorite'), findsOneWidget);
   });
 }

@@ -28,7 +28,43 @@ class OverscanCalibrationDialog extends ConsumerWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        ColoredBox(color: style.colors.scrim),
+        ModalPanel(
+          panelKey: const ValueKey('overscan-calibration-dialog'),
+          blurBackdrop: false,
+          header: ModalHeader(
+            icon: LucideIcons.maximize,
+            title: strings.text('Overscan calibration'),
+          ),
+          body: [
+            Padding(
+              padding: modal.messagePadding,
+              child: Text(
+                strings.text(
+                  'Adjust the margin until the corner brackets touch the '
+                  'visible edges of your screen.',
+                ),
+                textAlign: TextAlign.center,
+                style: style.text.bodyMuted,
+              ),
+            ),
+            Padding(
+              padding: modal.messagePadding,
+              child: Center(
+                child: Text(
+                  calibration.formattedPercent,
+                  style: style.text.launchTitle,
+                ),
+              ),
+            ),
+          ],
+          hints: [
+            const ControllerHint(button: '←/→', label: '±0.5 %'),
+            const ControllerHint(button: 'L/R', label: '±2 %'),
+            ControllerHint(button: 'X', label: strings.text('Reset')),
+            ControllerHint(button: 'A', label: strings.text('Save')),
+            ControllerHint(button: 'B', label: strings.text('Cancel')),
+          ],
+        ),
         IgnorePointer(
           child: CustomPaint(
             painter: _OverscanBracketsPainter(
@@ -37,44 +73,6 @@ class OverscanCalibrationDialog extends ConsumerWidget {
               bracketLength: modal.overscanBracketLength,
               strokeWidth: modal.overscanBracketThickness,
             ),
-          ),
-        ),
-        Center(
-          child: ModalPanel(
-            panelKey: const ValueKey('overscan-calibration-dialog'),
-            header: ModalHeader(
-              icon: LucideIcons.maximize,
-              title: strings.text('Overscan calibration'),
-            ),
-            body: [
-              Padding(
-                padding: modal.messagePadding,
-                child: Text(
-                  strings.text(
-                    'Adjust the margin until the corner brackets touch the '
-                    'visible edges of your screen.',
-                  ),
-                  textAlign: TextAlign.center,
-                  style: style.text.bodyMuted,
-                ),
-              ),
-              Padding(
-                padding: modal.messagePadding,
-                child: Center(
-                  child: Text(
-                    calibration.formattedPercent,
-                    style: style.text.launchTitle,
-                  ),
-                ),
-              ),
-            ],
-            hints: [
-              const ControllerHint(button: '←/→', label: '±0.5 %'),
-              const ControllerHint(button: 'L/R', label: '±2 %'),
-              ControllerHint(button: 'X', label: strings.text('Reset')),
-              ControllerHint(button: 'A', label: strings.text('Save')),
-              ControllerHint(button: 'B', label: strings.text('Cancel')),
-            ],
           ),
         ),
       ],
@@ -99,10 +97,11 @@ class _OverscanBracketsPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final insetX = size.width * fraction;
     final insetY = size.height * fraction;
-    final left = insetX;
-    final top = insetY;
-    final right = size.width - insetX;
-    final bottom = size.height - insetY;
+    final halfStroke = strokeWidth / 2;
+    final left = insetX + halfStroke;
+    final top = insetY + halfStroke;
+    final right = size.width - insetX - halfStroke;
+    final bottom = size.height - insetY - halfStroke;
     final len = bracketLength;
 
     final paint = Paint()

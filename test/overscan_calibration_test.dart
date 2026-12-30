@@ -203,6 +203,7 @@ void main() {
       expect(find.text('6.5 %'), findsOneWidget);
       expect(find.text('Overscan calibration'), findsOneWidget);
       expect(find.byType(CustomPaint), findsWidgets);
+      expect(find.byType(BackdropFilter), findsNothing);
     });
   });
 }

@@ -53,7 +53,7 @@ List<String> buildSystemdRunScopeArgs({
   '--slice=app.slice',
   '--property=Delegate=yes',
   '--property=OOMPolicy=kill',
-  '--property=TimeoutStopUSec=5s',
+  '--property=TimeoutStopSec=5s',
   if (boundTo != null) ...[
     '--property=BindsTo=$boundTo',
     '--property=After=$boundTo',

@@ -131,7 +131,7 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
 - **Isolation de processus & protection mémoire (Linux)** : les jeux locaux
   (hors Steam/Flatpak) démarrent directement dans un scope utilisateur systemd
   transitoire via `systemd-run --user --scope` (`Delegate=yes`,
-  `OOMPolicy=kill`, `TimeoutStopUSec=5s`, lié à l'unité du launcher),
+  `OOMPolicy=kill`, `TimeoutStopSec=5s`, lié à l'unité du launcher),
   supprimant toute fenêtre de course avant l'adoption cgroup (repli automatique
   sur `setsid` + adoption si `systemd-run` est absent). Une limite automatique
   `MemoryHigh` (~85 % de la RAM totale sur les machines ≥ 6 Gio, couplée à

@@ -107,6 +107,7 @@ class ModalPanel extends StatefulWidget {
     this.narrow = false,
     this.hints = const [],
     this.footer,
+    this.blurBackdrop = true,
   });
 
   /// Key of the panel container itself (tests look it up).
@@ -137,6 +138,9 @@ class ModalPanel extends StatefulWidget {
   /// Replaces the [ModalHintFooter] of [hints], for hints that follow the
   /// cursor on their own.
   final Widget? footer;
+
+  /// Whether a centred dialog blurs what sits behind its scrim.
+  final bool blurBackdrop;
 
   @override
   State<ModalPanel> createState() => _ModalPanelState();
@@ -290,7 +294,7 @@ class _ModalPanelState extends State<ModalPanel>
     final modal = style.modal;
     return ModalScrim(
       entrance: _entrance,
-      blur: true,
+      blur: widget.blurBackdrop,
       child: _enter(
         Container(
           key: widget.panelKey,

@@ -33,7 +33,7 @@ class TileRow extends StatefulWidget {
   final ResponsiveMetrics metrics;
   final bool focused;
 
-  /// Ids pinned into the favourites row, told in the title band.
+  /// Ids pinned into the favourites row: those tiles wear a star.
   final Set<String> favorites;
 
   /// Id of the session kept at the launcher: its tile wears the indicator.
@@ -157,7 +157,7 @@ class _TileRowState extends State<TileRow> {
       height: m.tileHeight,
       radius: m.tileRadius,
       focused: selected && widget.focused,
-      favorite: false,
+      favorite: widget.favorites.contains(entry.id),
       session: entry.id == widget.sessionId,
     );
   }

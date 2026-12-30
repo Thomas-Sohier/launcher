@@ -300,7 +300,7 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   `SIGCONT NOT delivered to tree` (l'arbre s'est arrêté quand même).
 - [ ] **Lancement direct par scope systemd, protection mémoire & auto `umu-run` (Legion Go)** :
   valider le lancement synchrone des jeux locaux via `systemd-run --user --scope`
-  (`Delegate=yes`, `OOMPolicy=kill`, `TimeoutStopUSec=5s`), la limite
+  (`Delegate=yes`, `OOMPolicy=kill`, `TimeoutStopSec=5s`), la limite
   `MemoryHigh` (~85 % de la RAM), la fermeture forcée (`cgroup.kill` →
   `StopUnit` → `SIGKILL`), et la détection automatique de `umu-run` (avec repli
   `wine`) pour les jeux `.exe` quand `exe_runner` est vide.
