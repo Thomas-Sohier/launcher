@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_network/launcher_network.dart';
 import 'package:logging/logging.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
@@ -31,10 +32,17 @@ import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_pr
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
+import 'package:switch_launcher/src/features/settings/application/connection_actions.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_row_draft.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_saver.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/connectivity_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
+import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/pad_sensors_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
@@ -86,6 +94,33 @@ class _Radios extends UnsupportedConnectivity {
   Future<ConnectivityStatus> read() async {
     await _gate.pass();
     return const ConnectivityStatus(wifi: true);
+  }
+
+  @override
+  Future<void> setWifi({required bool on}) => _gate.pass();
+}
+
+class _GatedActions extends SettingsActions {
+  _GatedActions(super.ref);
+
+  @override
+  Future<void> saveEdit(RowDef row, int position) => _gate.pass();
+}
+
+class _GatedTextEntry extends TextEntryNotifier {
+  @override
+  Future<String?> open(TextEntryRequest request) async {
+    await _gate.pass();
+    return 'Renamed';
+  }
+}
+
+class _RecordingInput extends ManualInputService {
+  int setBindingsCalls = 0;
+
+  @override
+  void setBindings(List<Binding> bindings) {
+    setBindingsCalls++;
   }
 }
 
@@ -489,6 +524,101 @@ void main() {
             notifier.reloadIfChanged(),
             notifier.reloadIfChanged(),
           ]),
+          error: error,
+        );
+      });
+    }
+  });
+
+  group('settings actions', () {
+    for (final MapEntry(key: name, value: error) in endings.entries) {
+      test('SettingsSaver.save ($name)', () async {
+        final loader = _Loader();
+        final c = open([configLoaderProvider.overrideWithValue(loader)]);
+        final config = await c.read(configProvider.future);
+        final saver = c.read(settingsSaverProvider);
+        await goneDuring(
+          c,
+          () => saver.save(
+            config.settings.copyWith(language: 'fr'),
+            'Language: French',
+          ),
+          error: error,
+        );
+      });
+
+      test('SettingsRowDraftNotifier.flush ($name)', () async {
+        final row = [
+          for (final category in kSettingsSchema)
+            for (final r in category.rows) ...[r, ...r.subRows],
+        ].firstWhere((r) => r.look == RowLook.slider && r.machine == null);
+        final c = open([
+          settingsActionsProvider.overrideWith(_GatedActions.new),
+        ]);
+        final draft = c.read(settingsRowDraftProvider.notifier);
+        draft.put(row, 1);
+        await goneDuring(c, draft.flush, error: error);
+      });
+
+      test('SettingsActions.removeApplication ($name)', () async {
+        final loader = _Loader();
+        final c = open([configLoaderProvider.overrideWithValue(loader)]);
+        await c.read(configProvider.future);
+        final actions = c.read(settingsActionsProvider);
+        await goneDuring(
+          c,
+          () => actions.removeApplication('missing'),
+          error: error,
+        );
+      });
+
+      test('SettingsActions.learnGuide ($name)', () async {
+        final loader = _Loader();
+        final input = _RecordingInput();
+        final c = open([
+          configLoaderProvider.overrideWithValue(loader),
+          inputServiceProvider.overrideWithValue(input),
+        ]);
+        await c.read(configProvider.future);
+        final actions = c.read(settingsActionsProvider);
+        await goneDuring(
+          c,
+          () => actions.learnGuide(
+            Binding(kind: BindingKind.simple, codes: const [316]),
+          ),
+          error: error,
+        );
+        expect(input.setBindingsCalls, 0);
+      });
+    }
+
+    test('SettingsActions editUserName', () async {
+      final loader = _Loader();
+      final c = open([
+        configLoaderProvider.overrideWithValue(loader),
+        textEntryProvider.overrideWith(_GatedTextEntry.new),
+      ]);
+      await c.read(configProvider.future);
+      final actions = c.read(settingsActionsProvider);
+      await goneDuring(
+        c,
+        () => actions.execute(SettingsRowAction.editUserName),
+      );
+    });
+
+    for (final (name, error) in <(String, Object?)>[
+      ('ok', null),
+      (
+        'ConnectivityException',
+        const ConnectivityException(RadioKind.wifi, 'Failed'),
+      ),
+    ]) {
+      test('ConnectionActions.switchRadio ($name)', () async {
+        final c = open([connectivityPortProvider.overrideWithValue(_Radios())]);
+        final actions = c.read(connectionActionsProvider);
+        await goneDuring(
+          c,
+          () => actions.switchRadio(QuickRow.wifi),
           error: error,
         );
       });

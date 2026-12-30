@@ -145,7 +145,13 @@ mixin _SettingsNavMovement on _SettingsNavBase {
   void moveTo(int index) {
     final rows = _selectable();
     if (rows.isEmpty) return;
-    state = state.onRow(index.clamp(rows.first, rows.last));
+    if (rows.contains(index)) {
+      state = state.onRow(index);
+      return;
+    }
+    state = state.onRow(
+      rows.lastWhere((i) => i <= index, orElse: () => rows.first),
+    );
   }
 
   bool nextCategory() => _turnCategory(1);
@@ -173,6 +179,16 @@ mixin _SettingsNavMovement on _SettingsNavBase {
     if (_busy || !_visibleCategoryIndexes().contains(index)) return false;
     if (!state.onContent && state.categoryIndex == index) return false;
     _keepRow();
+    if (state.subPage != null) {
+      if (state.subPage is GameConfigSubPage &&
+          !state.category.embedsGameConfig) {
+        ref.read(gameConfigNavProvider.notifier).openGlobal();
+      }
+      if (state.subPage is WifiNetworkSubPage) {
+        ref.read(wifiHelpOpenProvider.notifier).close();
+      }
+      dismissPrompt();
+    }
     state = SettingsNavState(categoryIndex: index);
     return true;
   }

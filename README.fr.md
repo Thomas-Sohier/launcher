@@ -260,9 +260,7 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   **L/R** changent de catégorie, **→/A** entrent dans le contenu, **←/→**
   ajustent, **Y** épingle (global) ou réinitialise la ligne (par jeu), **+**
   ouvre l'aide et **B** revient à la barre latérale ou ferme la page. **↑** depuis
-  la première catégorie ou la première ligne mène aux profils, **↓** y revient. La ligne
-  *Paramètres › Bibliothèque › Configuration globale des jeux* affiche le nombre
-  de réglages du profil global.
+  la première catégorie ou la première ligne mène aux profils, **↓** y revient.
 - **Réglages matériels & limite VRAM (*Configuration de jeu › Performance*)** :
   - *Auto-TDP* (avec *Puissance min Auto-TDP*, 8 W par défaut) : ajuste le TDP
     en direct pendant le jeu pour tenir la limite d'images (montée rapide en
@@ -484,9 +482,9 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   secours à la manette (*Réinitialiser la manette*, *Relancer le Wi-Fi*,
   *Forcer l'arrêt de Steam*, *Sauvegarder la configuration* / restauration via
   `ConfigBackupService`). *Extinction de l’écran*, *Veille automatique*,
-  *Minuterie de veille* (compte à rebours avant mise en veille), *Calibrage de
-  l’overscan* (repères aux coins interactifs), *Mode dock intelligent*, *Limite
-  de charge*, *Alerte batterie faible*, *Mode éco automatique* (qui passe aussi
+  *Minuterie de veille* (compte à rebours avant mise en veille), *Mode dock
+  intelligent*, *Limite de charge*, *Alerte batterie faible*, *Mode éco
+  automatique* (qui passe aussi
   l'EPP en `power` si disponible) et *Profil secteur / batterie* sont dans
   *Paramètres › Énergie & écran* (catégorie masquée automatiquement si la
   machine n'expose aucune de ces capacités). Le profil secteur / batterie fixe
@@ -789,7 +787,6 @@ ssh <cible> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log"
 | Clé | Défaut | Effet |
 |---|---|---|
 | `background` / `wallpaper_dim` / `wallpaper_blur` | — / `0.0` / `0.0` | Chemin du fond d'écran, assombrissement (`0.0`–`0.8`) et flou gaussien (`0.0`–`24.0`) ; assombrissement et flou omis à `0.0` |
-| `overscan_safe_area_fraction` | `0.05` | Marge de sécurité écran (`0.0`–`0.10`), réglable via *Paramètres › Énergie et écran › Calibrage de l’overscan* |
 | `accent` | `"#38BDF8"` | Couleur d'accentuation / focus (prédéfinies dans *Paramètres › Apparence* : Cyan Bazzite, Bleu Steam, Émeraude, Ambre, Corail, Violet) |
 | `ui_scale` | `1.0` | Échelle globale (`0.75` à `1.5`) |
 | `animations` | `true` | Micro-animations de l'interface (*Paramètres › Apparence › Animations de l'interface*) ; `false` : tout est instantané |

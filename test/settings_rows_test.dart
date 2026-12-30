@@ -183,10 +183,12 @@ void main() {
     );
     world.select('Home', 'Tile shape');
     await tester.pumpAndSettle();
-    expect(find.text('3:2'), findsOneWidget);
+    // Both the header value readout and the selected custom segment show '3:2'.
+    expect(find.text('3:2'), findsNWidgets(2));
     await tester.tap(find.text('Portrait'));
     await tester.pumpAndSettle();
     expect(world.config.saved.single.home.tileAspectRatio, 3 / 4);
+    expect(find.text('3:2'), findsNothing);
 
     world.select('Appearance', 'Accent colour');
     await tester.pumpAndSettle();

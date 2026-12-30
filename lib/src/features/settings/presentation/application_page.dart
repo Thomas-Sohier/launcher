@@ -17,6 +17,7 @@ import 'package:switch_launcher/src/features/settings/presentation/library_pages
 import 'package:switch_launcher/src/features/settings/presentation/settings_frame.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_row_tile.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_sections.dart';
+import 'package:switch_launcher/src/shared/navigation/focus_scroll_tracker.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 class ApplicationPage extends ConsumerStatefulWidget {
@@ -39,8 +40,7 @@ class ApplicationPage extends ConsumerStatefulWidget {
 }
 
 class _ApplicationPageState extends ConsumerState<ApplicationPage> {
-  final ScrollController _scroll = ScrollController();
-  final _keys = [for (final _ in kApplicationRows) GlobalKey()];
+  final FocusScrollTracker _scroll = FocusScrollTracker();
 
   @override
   void initState() {
@@ -55,29 +55,29 @@ class _ApplicationPageState extends ConsumerState<ApplicationPage> {
     }
   }
 
+  @override
+  void didUpdateWidget(covariant ApplicationPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.entry.id != oldWidget.entry.id) {
+      _scroll.resetKeys();
+      WidgetsBinding.instance.addPostFrameCallback((_) => _follow(false));
+    } else if (widget.fixedNav?.rowIndex != oldWidget.fixedNav?.rowIndex) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _follow(false));
+    }
+  }
+
   /// Scrolls to the focused row; the first one goes back to the top so the
   /// header stays visible.
   void _follow(bool animate) {
-    if (!mounted || !_scroll.hasClients) return;
+    if (!mounted) return;
     final SettingsNavState nav =
         widget.fixedNav ?? ref.read(settingsNavProvider);
-    final row = nav.rowIndex;
-    if (row == null || nav.subPage == null) return;
-    // Without animation: opened there, not scrolled there.
-    final motion = animate
-        ? context.motion
-        : const LauncherMotion(enabled: false);
-    if (row == 0) {
-      _scroll.scrollTo(0, motion: motion);
-      return;
-    }
-    final target = _keys.elementAtOrNull(row)?.currentContext;
-    if (target == null) return;
-    Scrollable.ensureVisible(
-      target,
+    if (nav.subPage == null) return;
+    _scroll.scrollTo(
+      nav.rowIndex,
+      context: context,
+      animate: animate,
       alignment: .5,
-      duration: motion.medium,
-      curve: motion.standard,
     );
   }
 
@@ -98,10 +98,11 @@ class _ApplicationPageState extends ConsumerState<ApplicationPage> {
         ? ref.watch(playTimeProvider.select((t) => (t.value ?? const {})[tile]))
         : (widget.fixedPlayTimes ?? const {})[tile];
     final sectionGap = SizedBox(height: surfaces.consoleSectionGap);
+    _scroll.pruneTo(kApplicationRows.length);
     return LauncherScrollbar(
-      controller: _scroll,
+      controller: _scroll.controller,
       child: SingleChildScrollView(
-        controller: _scroll,
+        controller: _scroll.controller,
         padding: style.settings.contentPadding,
         child: SettingsColumn(
           child: Column(
@@ -123,7 +124,7 @@ class _ApplicationPageState extends ConsumerState<ApplicationPage> {
                 ],
                 SizedBox(height: surfaces.consoleRowGap),
                 KeyedSubtree(
-                  key: _keys[index],
+                  key: _scroll.keyFor(index),
                   child: _ApplicationRowHost(
                     fixedNav: widget.fixedNav,
                     entry: entry,

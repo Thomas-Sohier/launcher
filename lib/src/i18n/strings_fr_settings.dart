@@ -230,12 +230,12 @@ const _frSettings = <String, String>{
       'Liste visuelle des applications, jaquettes et réglages de lancement individuels',
   'Wi-Fi networks, band selection, access point pinning (BSSID), WireGuard and Bluetooth':
       'Réseaux Wi-Fi, choix de bande, verrouillage de borne (BSSID), WireGuard et Bluetooth',
-  'Language, updates, service health, hardware info and Bazzite troubleshooting':
-      'Langue, mises à jour, santé des services, informations matérielles et dépannage Bazzite',
-  '8.8″ 60/144 Hz panel, smart dock, 80 % limit, AC/Battery profile and Auto Eco mode':
-      'Dalle 8,8″ 60/144 Hz, dock intelligent, limite 80 %, profil Secteur/Batterie et mode Éco auto',
-  'TrueStrike controllers, InputPlumber, Guide button, vibration and joystick LED rings':
-      'Manettes TrueStrike, InputPlumber, bouton Guide, vibrations et anneaux LED joysticks',
+  'Language, updates, service health, hardware info and troubleshooting':
+      'Langue, mises à jour, santé des services, informations matérielles et dépannage',
+  'Display, smart dock, charge limit, AC/Battery profile and Auto Eco mode':
+      'Écran, dock intelligent, limite de charge, profil Secteur/Batterie et mode Éco auto',
+  'Controllers, InputPlumber, Guide button, vibration and joystick LED rings':
+      'Manettes, InputPlumber, bouton Guide, vibrations et anneaux LED joysticks',
   'System accent colour': 'Couleur d’accent du système',
   'Applies uniformly to active tiles, segments, sliders, icons and LED rings.':
       'S’applique de manière uniforme aux tuiles actives, segments, jauges, icônes et anneaux LED.',
@@ -275,11 +275,10 @@ const _frSettings = <String, String>{
   'Clock in the status bar': 'Horloge dans la barre d’état',
   'Show date': 'Afficher la date',
   'Show console battery': 'Afficher la batterie console',
-  'Show TrueStrike controller battery':
-      'Afficher la batterie des manettes TrueStrike',
+  'Show controller battery': 'Afficher la batterie des manettes',
   'Desktop mode button in the dock': 'Bouton Mode Bureau dans le dock',
-  'Adds quick access to the KDE Plasma desktop':
-      'Ajoute un accès rapide vers le bureau KDE Plasma',
+  'Adds quick access to the desktop session':
+      'Ajoute un accès rapide vers la session Bureau',
   'Airplane mode is turned on. Turn it off to show Wi-Fi networks.':
       'Le mode avion est activé. Désactivez-le pour afficher les réseaux Wi-Fi.',
   'No Wi-Fi adapter detected or NetworkManager inactive.':
@@ -321,7 +320,6 @@ const _frSettings = <String, String>{
       'Inutile : Windows les démarre lui-même',
   'Refresh the catalogue': 'Actualiser le catalogue',
   'Scanning the sources…': 'Analyse des sources en cours…',
-  'Global game configuration': 'Configuration globale des jeux',
   'microSD card': 'Carte microSD',
   'All of them': 'Toutes',
   'Filter': 'Filtre',
@@ -387,16 +385,14 @@ const _frSettings = <String, String>{
   'Automatically scans Linux executables, AppImages and .exe files':
       'Scanne automatiquement les exécutables Linux, AppImage et .exe',
   'Windows executable runner (.exe)': 'Lanceur d’exécutables Windows (.exe)',
-  'Used to launch games from local folders on Bazzite':
-      'Utilisé pour lancer les jeux des dossiers locaux sous Bazzite',
+  'Used to launch Windows games from local folders':
+      'Utilisé pour lancer les jeux Windows des dossiers locaux',
   'Close Steam after exiting a game': 'Fermer Steam après la sortie du jeu',
   'Frees RAM as soon as a Steam title closes':
       'Libère la RAM dès qu’un titre Steam est quitté',
   'Re-indexes Steam, Flatpak, emulation and local folders':
       'Réindexe Steam, Flatpak, l’émulation et vos dossiers locaux',
   'Performance & game profiles': 'Perfs & profils jeux',
-  'TDP, frequency, OptiScaler, MAKO and per-game profiles':
-      'TDP, fréquence, OptiScaler, MAKO et profils par titre',
   'By default': 'Par défaut',
   // Controllers hub.
   'Rings off': 'Anneaux éteints',
@@ -411,21 +407,11 @@ const _frSettings = <String, String>{
   'Launcher Guide button': 'Bouton Guide du launcher',
   'Short press to open the in-game overlay':
       'Appui court pour ouvrir l’overlay en jeu',
-  'Right touchpad active in launcher':
-      'Pavé tactile droit actif dans le launcher',
-  'Moves the cursor in menus and desktop windows':
-      'Déplace le curseur dans les menus et fenêtres bureau',
-  'Gyroscope enabled by default': 'Gyroscope actif par défaut',
+  'Right touchpad': 'Pavé tactile droit',
+  'Moves the cursor in menus and desktop windows · synced with the quick menu':
+      'Déplace le curseur dans les menus et fenêtres bureau · synchronisé avec le menu rapide',
   'Vibration intensity': 'Intensité des vibrations',
   'Strong': 'Fort',
   'Joystick LEDs (RGB rings)': 'LEDs des joysticks (anneaux RGB)',
   'Accent color': 'Couleur d’accent',
-  // Overscan calibration.
-  'Overscan calibration': 'Calibrage de l’overscan',
-  'Align corner markers to the visible edges of the screen':
-      'Alignez les repères aux coins sur les bords visibles de l’écran',
-  'Adjust the margin until the corner brackets touch the visible edges of your screen.':
-      'Ajustez la marge jusqu’à ce que les repères aux coins touchent les bords visibles de votre écran.',
-  'Overscan margin': 'Marge d’overscan',
-  'Save': 'Enregistrer',
 };

@@ -36,7 +36,9 @@ class PhoneImportLink extends Notifier<String?> {
         .read(phoneImportPortProvider)
         .open(texts: _texts(), submit: _receive)
         .listen(
-          (link) => state = link,
+          (link) {
+            if (ref.mounted) state = link;
+          },
           onError: (Object e) => _giveUp(
             e is NetworkException
                 ? e.message

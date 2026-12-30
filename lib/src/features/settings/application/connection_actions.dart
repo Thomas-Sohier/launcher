@@ -41,7 +41,7 @@ class ConnectionActions {
     try {
       await _ref.read(connectivityProvider.notifier).set(radio, on: on);
     } on ConnectivityException catch (e) {
-      _toasts.error(_strings.text(e.message));
+      if (_ref.mounted) _toasts.error(_strings.text(e.message));
     }
   }
 
@@ -95,7 +95,7 @@ class ConnectionActions {
               maxLength: _maxPassword,
             ),
           );
-      if (password == null) return;
+      if (!_ref.mounted || password == null) return;
       if (password.length < _minPassword) {
         _toasts.error(
           _strings.text('A Wi-Fi password has 8 characters or more'),
@@ -199,9 +199,9 @@ class ConnectionActions {
   Future<void> _run(Future<void> Function() action, {String? done}) async {
     try {
       await action();
-      if (done != null) _toasts.show(done);
+      if (done != null && _ref.mounted) _toasts.show(done);
     } on NetworkException catch (e) {
-      _toasts.error(_strings.text(e.message));
+      if (_ref.mounted) _toasts.error(_strings.text(e.message));
     }
   }
 }

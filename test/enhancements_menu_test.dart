@@ -20,8 +20,6 @@ import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_p
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_values.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
-import 'package:switch_launcher/src/features/settings/models/settings_nav_state.dart';
-import 'package:switch_launcher/src/features/settings/models/settings_row_action.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_schema.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -125,16 +123,16 @@ void main() {
   void Function(NavKey) keys(ProviderContainer c) =>
       c.read(shellControllerProvider.notifier).navigate;
 
-  /// Settings › Library › Game configuration, then A.
+  /// Settings › Performance & game profiles, then enter content.
   void openFromSettings(ProviderContainer c) {
     c.read(shellControllerProvider.notifier).openSettings();
-    bool opensIt(RowDef row) => row.action == SettingsRowAction.openGameConfig;
-    final category = kSettingsSchema.indexWhere((d) => d.rows.any(opensIt));
+    final category = kSettingsSchema.indexWhere((d) => d.embedsGameConfig);
     c.read(settingsNavProvider.notifier)
       ..selectCategory(category)
-      ..selectRow(kSettingsSchema[category].rows.indexWhere(opensIt));
-    keys(c)(NavKey.a);
-    expect(c.read(settingsNavProvider).subPage, isA<GameConfigSubPage>());
+      ..intoContent();
+    c.read(gameConfigNavProvider.notifier)
+      ..openGlobal()
+      ..enterContent();
   }
 
   int selectItem(

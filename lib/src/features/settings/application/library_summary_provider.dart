@@ -44,22 +44,20 @@ class LibraryScanNotifier extends Notifier<LibraryScan> {
 }
 
 final librarySummaryProvider = Provider.autoDispose<LibrarySummary>((ref) {
-  final settings = ref.watch(settingsProvider.select((s) => s.sources));
   final sources = <CatalogSourceKind, List<String>>{};
   for (final kind in installedSourceKinds) {
-    final enabled = switch (kind) {
-      CatalogSourceKind.steam => settings.steam,
-      CatalogSourceKind.flatpak => settings.flatpak,
-      CatalogSourceKind.desktop => settings.desktop,
-      CatalogSourceKind.emulation => settings.emulation,
-      _ => false,
-    };
+    final enabled = ref.watch(
+      settingsProvider.select((settings) => appSourceEnabled(settings, kind)),
+    );
     if (!enabled) continue;
     if (ref.watch(appSourceTilesProvider(kind)) case AsyncValue(
       isLoading: false,
+      hasError: false,
       :final value?,
     )) {
-      sources[kind] = [for (final tile in value) tile.application.title];
+      sources[kind] = List.unmodifiable([
+        for (final tile in value) tile.application.title,
+      ]);
     }
   }
   final games = switch (ref.watch(gameExecutablesProvider)) {
@@ -67,13 +65,13 @@ final librarySummaryProvider = Provider.autoDispose<LibrarySummary>((ref) {
     _ => null,
   };
   return LibrarySummary(
-    sources: sources,
+    sources: Map.unmodifiable(sources),
     localGames: games?.length,
-    folderGames: {
+    folderGames: Map.unmodifiable({
       if (games != null)
         for (final folder in ref.watch(gameFoldersProvider))
           folder: games.where((game) => p.isWithin(folder, game.path)).length,
-    },
+    }),
     scan: ref.watch(libraryScanProvider),
   );
 });

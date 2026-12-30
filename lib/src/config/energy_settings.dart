@@ -55,7 +55,10 @@ class EnergySettings extends ConfigValue {
     autoSleepMinutes: _autoSleepFrom(m['auto_sleep_minutes']),
     smartDock: (m['smart_dock_enabled'] as bool?) ?? false,
     panelSavingLevel: switch (m['panel_saving_level']) {
-      final num level => level.round().clamp(0, maxPanelSavingLevel),
+      final num level when level.isFinite => level.round().clamp(
+        0,
+        maxPanelSavingLevel,
+      ),
       _ => 0,
     },
     lowBatteryWarningPercent: _lowBatteryWarningFrom(
@@ -69,19 +72,23 @@ class EnergySettings extends ConfigValue {
   );
 
   static int _screenOffFrom(Object? value) {
-    if (value is! num || value < 0) return defaultScreenOffMinutes;
+    if (value is! num || !value.isFinite || value < 0) {
+      return defaultScreenOffMinutes;
+    }
     if (value == 0) return 0;
     return nearestChoice(screenOffChoices.skip(1), value);
   }
 
   static int _autoSleepFrom(Object? value) {
-    if (value is! num || value < 0) return defaultAutoSleepMinutes;
+    if (value is! num || !value.isFinite || value < 0) {
+      return defaultAutoSleepMinutes;
+    }
     if (value == 0) return 0;
     return nearestChoice(autoSleepChoices.skip(1), value);
   }
 
   static int _lowBatteryWarningFrom(Object? value, {required int fallback}) {
-    if (value is! num || value < 0) return fallback;
+    if (value is! num || !value.isFinite || value < 0) return fallback;
     if (value == 0) return 0;
     return nearestChoice(lowBatteryWarningChoices.skip(1), value);
   }
@@ -167,7 +174,10 @@ class BatteryEcoSettings extends ConfigValue {
           maxThresholdPercent,
         ),
         tdpWatts: switch (m['battery_eco_tdp_watts']) {
-          final num w => w.round().clamp(minTdpWatts, maxTdpWatts),
+          final num w when w.isFinite => w.round().clamp(
+            minTdpWatts,
+            maxTdpWatts,
+          ),
           _ => defaultTdpWatts,
         },
         fpsLimit: _fpsFrom(m['battery_eco_fps_limit']),
@@ -181,12 +191,12 @@ class BatteryEcoSettings extends ConfigValue {
 
   /// [value] to the nearest step of 5, between [min] and [max].
   static int _stepFrom(Object? value, int fallback, int min, int max) {
-    if (value is! num) return fallback;
+    if (value is! num || !value.isFinite) return fallback;
     return ((value.clamp(min, max) / 5).round() * 5).clamp(min, max);
   }
 
   static int _fpsFrom(Object? value) {
-    if (value is! num || value <= 0) return defaultFpsLimit;
+    if (value is! num || !value.isFinite || value <= 0) return defaultFpsLimit;
     return nearestChoice(fpsChoices, value);
   }
 
@@ -264,10 +274,12 @@ class PowerProfileSettings extends ConfigValue {
       );
 
   static int _tdpFrom(Object? value, int fallback) =>
-      value is num ? value.round().clamp(minTdpWatts, maxTdpWatts) : fallback;
+      value is num && value.isFinite
+      ? value.round().clamp(minTdpWatts, maxTdpWatts)
+      : fallback;
 
   static int _refreshFrom(Object? value, int fallback) {
-    if (value is! num || value <= 0) return fallback;
+    if (value is! num || !value.isFinite || value <= 0) return fallback;
     return nearestChoice(refreshChoices, value);
   }
 

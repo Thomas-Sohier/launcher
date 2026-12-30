@@ -136,7 +136,7 @@ void main() {
   });
 
   group('Settings row', () {
-    /// Opens Settings › Home and selects "Tiles per row".
+    /// Opens Settings › Home and selects "Home row limit".
     Future<(ProviderContainer, _Config, void Function(NavKey))> open() async {
       final (container, config) = await _setUp(const Settings());
       final shell = container.read(shellControllerProvider.notifier);
@@ -147,7 +147,7 @@ void main() {
       for (var i = 0; i < 4; i++) {
         shell.navigate(NavKey.down);
       }
-      expect(container.read(settingsNavProvider).row!.label, 'Tiles per row');
+      expect(container.read(settingsNavProvider).row!.label, 'Home row limit');
       return (container, config, shell.navigate);
     }
 
@@ -167,7 +167,7 @@ void main() {
       // Up, down and the category keys stay on the row.
       press(NavKey.up);
       press(NavKey.down);
-      expect(container.read(settingsNavProvider).row!.label, 'Tiles per row');
+      expect(container.read(settingsNavProvider).row!.label, 'Home row limit');
       press(NavKey.r);
       expect(editValue(container), 24);
       expect(container.read(settingsNavProvider).category.title, 'Home');

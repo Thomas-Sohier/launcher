@@ -7,7 +7,6 @@ class HomeSettings extends ConfigValue {
     this.background,
     this.cornerRadiusFraction = 0.012,
     this.tileAspectRatio = 1.0,
-    this.overscanSafeAreaFraction = 0.05,
     this.showDesktopButton = true,
     Set<String> folderSources = const {},
     Set<String> hiddenEntryIds = const {},
@@ -24,8 +23,11 @@ class HomeSettings extends ConfigValue {
 
   final String? background;
   final double cornerRadiusFraction;
+  static const double minCornerRadiusFraction = 0.0;
+  static const double maxCornerRadiusFraction = 0.5;
   final double tileAspectRatio;
-  final double overscanSafeAreaFraction;
+  static const double minTileAspectRatio = 0.25;
+  static const double maxTileAspectRatio = 4.0;
 
   /// Dark scrim opacity drawn over the wallpaper (`wallpaper_dim`), clamped
   /// to `[minWallpaperDim, maxWallpaperDim]`.
@@ -83,11 +85,18 @@ class HomeSettings extends ConfigValue {
 
   factory HomeSettings.fromMap(Map<String, dynamic> m) => HomeSettings(
     background: m['background'] as String?,
-    cornerRadiusFraction:
-        (m['corner_radius_fraction'] as num?)?.toDouble() ?? 0.012,
-    tileAspectRatio: (m['tile_aspect_ratio'] as num?)?.toDouble() ?? 1.0,
-    overscanSafeAreaFraction:
-        (m['overscan_safe_area_fraction'] as num?)?.toDouble() ?? 0.05,
+    cornerRadiusFraction: clampFinite(
+      m['corner_radius_fraction'] as num?,
+      0.012,
+      minCornerRadiusFraction,
+      maxCornerRadiusFraction,
+    ),
+    tileAspectRatio: clampFinite(
+      m['tile_aspect_ratio'] as num?,
+      1.0,
+      minTileAspectRatio,
+      maxTileAspectRatio,
+    ),
     showDesktopButton: (m['show_desktop_button'] as bool?) ?? true,
     folderSources: Set<String>.unmodifiable(
       (m['folder_sources'] as List? ?? const []).map((value) => '$value'),
@@ -108,19 +117,25 @@ class HomeSettings extends ConfigValue {
       final int columns => columns.clamp(minGridColumns, maxGridColumns),
       _ => defaultGridColumns,
     },
-    wallpaperDim: ((m['wallpaper_dim'] as num?)?.toDouble() ?? 0.0)
-        .clamp(minWallpaperDim, maxWallpaperDim)
-        .toDouble(),
-    wallpaperBlur: ((m['wallpaper_blur'] as num?)?.toDouble() ?? 0.0)
-        .clamp(minWallpaperBlur, maxWallpaperBlur)
-        .toDouble(),
+    wallpaperDim: clampFinite(
+      m['wallpaper_dim'],
+      0.0,
+      minWallpaperDim,
+      maxWallpaperDim,
+    ),
+    wallpaperBlur: clampFinite(
+      m['wallpaper_blur'],
+      0.0,
+      minWallpaperBlur,
+      maxWallpaperBlur,
+    ),
   );
 
   HomeSettings copyWith({
     String? background,
+    bool clearBackground = false,
     double? cornerRadiusFraction,
     double? tileAspectRatio,
-    double? overscanSafeAreaFraction,
     bool? showDesktopButton,
     Set<String>? folderSources,
     Set<String>? hiddenEntryIds,
@@ -132,11 +147,9 @@ class HomeSettings extends ConfigValue {
     double? wallpaperDim,
     double? wallpaperBlur,
   }) => HomeSettings(
-    background: background ?? this.background,
+    background: clearBackground ? null : (background ?? this.background),
     cornerRadiusFraction: cornerRadiusFraction ?? this.cornerRadiusFraction,
     tileAspectRatio: tileAspectRatio ?? this.tileAspectRatio,
-    overscanSafeAreaFraction:
-        overscanSafeAreaFraction ?? this.overscanSafeAreaFraction,
     showDesktopButton: showDesktopButton ?? this.showDesktopButton,
     folderSources: folderSources ?? this.folderSources,
     hiddenEntryIds: hiddenEntryIds ?? this.hiddenEntryIds,
@@ -154,7 +167,6 @@ class HomeSettings extends ConfigValue {
     background,
     cornerRadiusFraction,
     tileAspectRatio,
-    overscanSafeAreaFraction,
     showDesktopButton,
     _folderSources,
     _hiddenEntryIds,

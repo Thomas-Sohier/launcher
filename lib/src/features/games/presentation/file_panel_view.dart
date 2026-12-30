@@ -42,86 +42,115 @@ class FilePanelView extends StatelessWidget {
     final subtitle = panel.path ?? strings.text('Locations');
 
     final aLabel = switch (panel) {
+      FilePanel(loading: true) => null,
       FilePanel(selectedFile: _?) => 'Choose',
       FilePanel(selectedFolder: _?) => 'Open',
-      _ => 'Select',
+      FilePanel(path: _?) when !panel.picksFile => 'Select',
+      _ => null,
     };
 
     return ColoredBox(
       color: style.colors.scrimLearning,
       child: Center(
-        child: Container(
-          width: tokens.folderPanelWidth,
-          padding: tokens.learningCardPadding,
-          decoration: style.surfaces.panel,
-          foregroundDecoration: style.surfaces.panelOutline,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
+        child: Padding(
+          padding: EdgeInsets.all(tokens.rowHorizontalPadding),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Container(
+              width: tokens.folderPanelWidth,
+              padding: tokens.learningCardPadding,
+              decoration: style.surfaces.panel,
+              foregroundDecoration: style.surfaces.panelOutline,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
-                    LucideIcons.folderOpen,
-                    color: style.colors.accent,
-                    size: tokens.headingIconSize,
+                  Row(
+                    children: [
+                      Icon(
+                        LucideIcons.folderOpen,
+                        color: style.colors.accent,
+                        size: tokens.headingIconSize,
+                      ),
+                      SizedBox(width: tokens.headingGap),
+                      Expanded(
+                        child: Text(title, style: style.text.dialogTitle),
+                      ),
+                    ],
                   ),
-                  SizedBox(width: tokens.headingGap),
-                  Expanded(child: Text(title, style: style.text.dialogTitle)),
-                ],
-              ),
-              SizedBox(height: tokens.learningBodyGap),
-              Text(
-                subtitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: style.text.bodyMuted,
-              ),
-              SizedBox(height: tokens.learningTitleGap),
-              for (var i = first; i < count && i < first + visible; i++)
-                _FolderRow(row: rows[i], selected: i == selected),
-              if (panel.loading ||
-                  (!panel.atRoots &&
-                      panel.folders.isEmpty &&
-                      panel.files.isEmpty))
-                Padding(
-                  padding: EdgeInsets.all(tokens.rowHorizontalPadding),
-                  child: Text(
-                    strings.text(
-                      panel.loading
-                          ? 'Loading…'
-                          : switch (picker) {
-                              FolderPicker.avatar ||
-                              FolderPicker.applicationImage => 'No pictures',
-                              FolderPicker.application ||
-                              FolderPicker.applicationFile => 'No applications',
-                              FolderPicker.wireGuardConfig => 'No .conf file',
-                              FolderPicker.gameFolder ||
-                              FolderPicker.applicationFolder => 'No subfolders',
-                            },
-                    ),
+                  SizedBox(height: tokens.learningBodyGap),
+                  Text(
+                    subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: style.text.bodyMuted,
                   ),
-                ),
-              SizedBox(height: tokens.learningHintGap),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  ControllerHint(button: 'A', label: strings.text(aLabel)),
-                  SizedBox(width: tokens.footerHintGap),
-                  ControllerHint(
-                    button: 'Y',
-                    label: strings.text(
-                      panel.showHidden
-                          ? 'Hide hidden folders'
-                          : 'Show hidden folders',
+                  SizedBox(height: tokens.learningTitleGap),
+                  for (var i = first; i < count && i < first + visible; i++)
+                    Touchable(
+                      target: TouchItem(TouchArea.filePanel, i),
+                      child: _FolderRow(row: rows[i], selected: i == selected),
+                    ),
+                  if (panel.loading ||
+                      (!panel.atRoots &&
+                          panel.folders.isEmpty &&
+                          panel.files.isEmpty))
+                    Padding(
+                      padding: EdgeInsets.all(tokens.rowHorizontalPadding),
+                      child: Text(
+                        strings.text(
+                          panel.loading
+                              ? 'Loading…'
+                              : switch (picker) {
+                                  FolderPicker.avatar ||
+                                  FolderPicker.applicationImage =>
+                                    'No pictures',
+                                  FolderPicker.application ||
+                                  FolderPicker.applicationFile =>
+                                    'No applications',
+                                  FolderPicker.wireGuardConfig =>
+                                    'No .conf file',
+                                  FolderPicker.gameFolder ||
+                                  FolderPicker.applicationFolder =>
+                                    'No subfolders',
+                                },
+                        ),
+                        style: style.text.bodyMuted,
+                      ),
+                    ),
+                  SizedBox(height: tokens.learningHintGap),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (aLabel != null) ...[
+                          ControllerHint(
+                            button: 'A',
+                            label: strings.text(aLabel),
+                          ),
+                          SizedBox(width: tokens.footerHintGap),
+                        ],
+                        ControllerHint(
+                          button: 'Y',
+                          label: strings.text(
+                            panel.showHidden
+                                ? 'Hide hidden folders'
+                                : 'Show hidden folders',
+                          ),
+                        ),
+                        SizedBox(width: tokens.footerHintGap),
+                        ControllerHint(
+                          button: 'B',
+                          label: strings.text('Back'),
+                        ),
+                      ],
                     ),
                   ),
-                  SizedBox(width: tokens.footerHintGap),
-                  ControllerHint(button: 'B', label: strings.text('Back')),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),

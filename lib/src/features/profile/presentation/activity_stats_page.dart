@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/profile/application/activity_stats_provider.dart';
 import 'package:switch_launcher/src/features/settings/presentation/grouped_list.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_frame.dart';
+import 'package:switch_launcher/src/shared/navigation/focus_scroll_tracker.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
@@ -35,8 +36,17 @@ class ActivityStatsPage extends ConsumerStatefulWidget {
 int activityStatsRowCount(ActivityStats stats) => stats.displayRowCount;
 
 class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
-  final ScrollController _scrollController = ScrollController();
-  List<GlobalKey> _rowKeys = const [];
+  final FocusScrollTracker _scroll = FocusScrollTracker();
+
+  @override
+  void initState() {
+    super.initState();
+    if ((widget.selectedIndex ?? 0) > 0) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _scrollToSelected(animate: false),
+      );
+    }
+  }
 
   @override
   void didUpdateWidget(covariant ActivityStatsPage oldWidget) {
@@ -46,29 +56,14 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
     }
   }
 
-  void _scrollToSelected() {
-    if (!mounted || !_scrollController.hasClients) return;
-    final index = widget.selectedIndex;
-    if (index == null) return;
-    if (index == 0) {
-      _scrollController.scrollTo(0, motion: context.motion);
-      return;
-    }
-    final target = index < _rowKeys.length
-        ? _rowKeys[index].currentContext
-        : null;
-    if (target == null) return;
-    Scrollable.ensureVisible(
-      target,
-      alignment: .35,
-      duration: context.motion.medium,
-      curve: context.motion.standard,
-    );
+  void _scrollToSelected({bool animate = true}) {
+    if (!mounted) return;
+    _scroll.scrollTo(widget.selectedIndex, context: context, animate: animate);
   }
 
   @override
   void dispose() {
-    _scrollController.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -114,9 +109,7 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
     final strings = context.launcher.strings;
     final style = context.style;
     final surfaces = style.surfaces;
-    if (_rowKeys.length != totalRows) {
-      _rowKeys = List.generate(totalRows, (_) => GlobalKey());
-    }
+    _scroll.pruneTo(totalRows);
     var row = 0;
 
     Widget section(String label, List<(String, String)> lines) => Column(
@@ -171,9 +164,9 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
     ];
 
     return LauncherScrollbar(
-      controller: _scrollController,
+      controller: _scroll.controller,
       child: SingleChildScrollView(
-        controller: _scrollController,
+        controller: _scroll.controller,
         padding: style.settings.listPadding,
         child: SettingsColumn(
           child: Column(
@@ -197,7 +190,7 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
     required bool first,
     required bool last,
   }) => KeyedSubtree(
-    key: _rowKeys[index],
+    key: _scroll.keyFor(index),
     child: Touchable(
       target: TouchItem(TouchArea.settingsRow, index),
       child: _StatLine(

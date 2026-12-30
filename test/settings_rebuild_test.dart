@@ -53,8 +53,8 @@ void main() {
     debugOnRebuildDirtyWidget = null;
 
     expect(page.builds, builds);
-    expect(rebuilt['_SettingsSidebar'], isNull);
-    expect(rebuilt['_SettingsContentPane'], isNull);
+    expect(rebuilt['SettingsSidebar'], isNull);
+    expect(rebuilt['SettingsContentPane'], isNull);
     expect(rebuilt['SettingRowTile'], 1);
   });
 
@@ -64,7 +64,7 @@ void main() {
     final container = await _open(tester);
     final nav = container.read(settingsNavProvider.notifier);
     final rebuilt = await _rebuiltBy(tester, nav.down);
-    expect(rebuilt['_SettingsSidebar'], isNull);
+    expect(rebuilt['SettingsSidebar'], isNull);
     expect(rebuilt['SidebarItem'], 2);
     // Same hints for both categories.
     expect(rebuilt['_SettingsHintHost'], isNull);
@@ -80,14 +80,15 @@ void main() {
   ) async {
     final container = await _open(tester);
     final nav = container.read(settingsNavProvider.notifier);
-    // "Appearance": after the block of colours, which has its own hint, rows
-    // that are adjusted one under the other.
+    // "Appearance": after the block of colours and the stepper, two switches
+    // one under the other share the same hint.
     final appearance = kSettingsSchema.indexWhere(
       (c) => c.title == 'Appearance',
     );
     nav.selectCategory(appearance);
     nav.intoContent();
-    nav.down();
+    nav.down(); // Interface size (stepper)
+    nav.down(); // Interface animations (switch)
     await tester.pumpAndSettle();
     final hints = container.read(settingsHintsProvider);
     final rebuilt = await _rebuiltBy(tester, nav.down);
@@ -107,7 +108,7 @@ void main() {
       () => reading.complete(const SystemInfo(machine: 'console-test')),
     );
     expect(rebuilt['SettingsPage'], isNull);
-    expect(rebuilt['_SettingsContentPane'], isNull);
+    expect(rebuilt['SettingsContentPane'], isNull);
     expect(rebuilt['SettingRowTile'], isNull);
     expect(rebuilt['ControllerHint'], isNull);
 

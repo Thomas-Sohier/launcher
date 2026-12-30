@@ -101,18 +101,26 @@ mixin _SettingsActionsLibrary on _SettingsActionsBase {
         icons: ref.read(iconResolverProvider),
       );
     } catch (error) {
-      _fail(_strings.labelled('Could not add the application', _detail(error)));
+      if (ref.mounted) {
+        _fail(
+          _strings.labelled('Could not add the application', _detail(error)),
+        );
+      }
       return;
     }
+    if (!ref.mounted) return;
     await _addEntry(entry);
   }
 
   /// Adds an application picked in the list of those installed.
   Future<void> addInstalledApplication(InstalledApplication installed) async {
     final configPath = ref.read(configLoaderProvider).configPath;
-    await _addEntry(
-      await installedEntry(installed, configDir: p.dirname(configPath)),
+    final entry = await installedEntry(
+      installed,
+      configDir: p.dirname(configPath),
     );
+    if (!ref.mounted) return;
+    await _addEntry(entry);
   }
 
   /// Puts [entry] at the end of the first menu section (created when the
@@ -175,17 +183,21 @@ mixin _SettingsActionsLibrary on _SettingsActionsBase {
                 row.field == ApplicationField.arguments,
           ),
         );
-    if (answer == null || answer == initial) return;
+    if (!ref.mounted || answer == null) return;
     final text = row.field == ApplicationField.arguments
         ? answer
         : answer.trim();
+    if (text == initial) return;
     final List<String> arguments;
     try {
       arguments = row.field == ApplicationField.arguments
           ? parseArguments(text)
           : const [];
-    } on FormatException {
-      _fail(_strings.text('Unclosed quote: nothing was saved'));
+    } on FormatException catch (error) {
+      final key = error.message == 'Nothing after the backslash'
+          ? 'Nothing after the backslash: nothing was saved'
+          : 'Unclosed quote: nothing was saved';
+      _fail(_strings.text(key));
       return;
     }
     await changeApplication(
@@ -272,9 +284,14 @@ mixin _SettingsActionsLibrary on _SettingsActionsBase {
         id: id,
       );
     } catch (error) {
-      _fail(_strings.labelled('Could not add the application', _detail(error)));
+      if (ref.mounted) {
+        _fail(
+          _strings.labelled('Could not add the application', _detail(error)),
+        );
+      }
       return;
     }
+    if (!ref.mounted) return;
     await updateApplication(
       id,
       (old) => MenuEntry(
@@ -345,9 +362,11 @@ mixin _SettingsActionsLibrary on _SettingsActionsBase {
               ),
             ),
           );
-      _toast(_strings.labelled('Application removed', title));
+      if (ref.mounted) _toast(_strings.labelled('Application removed', title));
     } catch (error) {
-      _fail(_strings.labelled('Could not save setting', error));
+      if (ref.mounted) {
+        _fail(_strings.labelled('Could not save setting', error));
+      }
     }
   }
 

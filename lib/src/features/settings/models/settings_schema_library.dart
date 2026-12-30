@@ -90,7 +90,7 @@ final List<CatDef> _libraryCategories = [
       const RowDef('Launch and synchronisation', isSectionHeading: true),
       RowDef(
         'Windows executable runner (.exe)',
-        description: 'Used to launch games from local folders on Bazzite',
+        description: 'Used to launch Windows games from local folders',
         editor: _runnerEditor,
         unavailable: _noRunner,
       ),
@@ -111,16 +111,6 @@ final List<CatDef> _libraryCategories = [
         description: 'Re-indexes Steam, Flatpak, emulation and local folders',
         action: SettingsRowAction.rescanLibrary,
         isCommand: true,
-      ),
-      RowDef(
-        'Global game configuration',
-        icon: LucideIcons.gauge,
-        description: 'TDP, frequency, OptiScaler, MAKO and per-game profiles',
-        value: (v, s, strings) => v.globalProfileSettings == 0
-            ? ''
-            : strings.settingCount(v.globalProfileSettings),
-        action: SettingsRowAction.openGameConfig,
-        navigates: true,
       ),
     ],
   ),

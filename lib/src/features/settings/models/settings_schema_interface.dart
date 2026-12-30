@@ -131,7 +131,8 @@ final List<CatDef> _interfaceCategories = [
       ),
       const RowDef('Grid density', isSectionHeading: true),
       RowDef(
-        'Tiles per row',
+        'Home row limit',
+        description: 'Maximum games on the home row before "All software"',
         editor: NumberEditor<Settings>(
           minimum: HomeSettings.minRowLimit,
           maximum: HomeSettings.maxRowLimit,
@@ -174,7 +175,7 @@ final List<CatDef> _interfaceCategories = [
         ),
       ),
       RowDef(
-        'Show TrueStrike controller battery',
+        'Show controller battery',
         description: 'Shows the left / right level in the top bar',
         toggle: RowToggle(
           read: (s) => s.statusBar.showControllerBattery,
@@ -193,7 +194,7 @@ final List<CatDef> _interfaceCategories = [
       ),
       RowDef(
         'Desktop mode button in the dock',
-        description: 'Adds quick access to the KDE Plasma desktop',
+        description: 'Adds quick access to the desktop session',
         toggle: RowToggle(
           read: (s) => s.home.showDesktopButton,
           apply: (s, {required on}) =>

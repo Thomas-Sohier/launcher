@@ -293,6 +293,10 @@ class _Reading {
       final position = shown ?? editor.position(source);
       final min = editor.min(source);
       final max = editor.max(source);
+      final firstSegment =
+          min < 0 && (max < 0 || editor.label(source, min, strings).isEmpty)
+          ? 0
+          : min;
       return _Reading(
         value: editor.label(source, position, strings),
         on: null,
@@ -300,8 +304,11 @@ class _Reading {
         min: min,
         max: max,
         reason: def.unavailable?.call(view),
-        labels: def.look == RowLook.segments
-            ? [for (var i = 0; i <= max; i++) editor.label(source, i, strings)]
+        labels: def.look == RowLook.segments && max >= 0
+            ? [
+                for (var i = firstSegment; i <= max; i++)
+                  editor.label(source, i, strings),
+              ]
             : const [],
         forecast: def.forecast?.call(view, settings, position, strings) ?? '',
       );
@@ -350,7 +357,7 @@ class _Reading {
     max,
     reason,
     forecast,
-    labels.length,
+    Object.hashAll(labels),
   );
 }
 
@@ -402,7 +409,7 @@ class SettingsRowState {
   final int min;
   final int max;
 
-  /// Texts of the choices of a [RowLook.segments] row, by position.
+  /// Texts of the choices of a [RowLook.segments] row, starting at [min].
   final List<String> options;
 
   /// What the value leads to ([RowDef.forecast]); empty when unknown.
@@ -470,15 +477,18 @@ class SettingsRow extends ConsumerWidget {
     final settings = scope.settings;
     // The System information rows report the display the kiosk runs on: only
     // the screen knows its size.
-    final screenSize =
-        MediaQuery.sizeOf(context) * MediaQuery.devicePixelRatioOf(context);
+    final needsScreenSize =
+        def.id == SettingsRowId.systemInformation || def.label == 'Display';
+    final screenSize = needsScreenSize && preview == null
+        ? MediaQuery.sizeOf(context) * MediaQuery.devicePixelRatioOf(context)
+        : null;
     _Reading read(SettingsView view) =>
         _Reading.of(def, view, settings, strings, editValue ?? draft);
     final reading = preview != null
         ? read(preview.view)
         : ref.watch(
             settingsViewProvider.select(
-              (v) => read(v.withScreenSize(screenSize)),
+              (v) => read(needsScreenSize ? v.withScreenSize(screenSize) : v),
             ),
           );
     final enabled = def.isEnabled(settings);

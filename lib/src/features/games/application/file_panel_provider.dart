@@ -56,6 +56,21 @@ class FilePanelNotifier extends Notifier<FilePanel?> {
     return true;
   }
 
+  /// Moves the cursor directly to [index]; `false` while loading, out of
+  /// range, or already there.
+  bool select(int index) {
+    final panel = state;
+    if (panel == null ||
+        panel.loading ||
+        index < 0 ||
+        index >= panel.rowCount) {
+      return false;
+    }
+    if (panel.selected == index) return false;
+    state = panel.copyWith(selected: index);
+    return true;
+  }
+
   /// A jump of [step] rows, stopping on the last one of that side.
   bool page(int direction, {int step = 5}) {
     final panel = state;

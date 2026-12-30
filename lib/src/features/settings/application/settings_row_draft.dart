@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 @immutable
 class SettingsRowDraft {
@@ -74,13 +75,21 @@ class SettingsRowDraftNotifier extends Notifier<SettingsRowDraft?> {
     if (draft == null || draft == _writing) return _writes;
     _writing = draft;
     final actions = ref.read(settingsActionsProvider);
-    return _writes = _writes.then((_) async {
-      await actions.saveEdit(draft.row, draft.position);
-      if (!ref.mounted) return;
-      if (_writing == draft) _writing = null;
-      // Written or refused: the row shows the real value again.
-      if (state == draft && _timer == null) state = null;
+    final next = _writes.then((_) async {
+      try {
+        await actions.saveEdit(draft.row, draft.position);
+      } catch (e, st) {
+        Log.settings.warning('settings row draft save failed', e, st);
+      } finally {
+        if (ref.mounted) {
+          if (_writing == draft) _writing = null;
+          // Written or refused: the row shows the real value again.
+          if (state == draft && _timer == null) state = null;
+        }
+      }
     });
+    _writes = next.then<void>((_) {}, onError: (_, _) {});
+    return _writes;
   }
 
   SettingsRowDraft? _writing;

@@ -70,7 +70,16 @@ class LibrarySummary {
       scan == other.scan;
 
   @override
-  int get hashCode => Object.hash(total, folderGames.length, localGames, scan);
+  int get hashCode => Object.hash(
+    Object.hashAllUnordered(
+      sources.entries.map((e) => Object.hash(e.key, Object.hashAll(e.value))),
+    ),
+    Object.hashAllUnordered(
+      folderGames.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
+    localGames,
+    scan,
+  );
 }
 
 /// What a folder lies on, as far as its path tells.

@@ -135,7 +135,7 @@ final List<CatDef> _systemCategories = [
     'System',
     LucideIcons.cpu,
     subtitle:
-        'Language, updates, service health, hardware info and Bazzite troubleshooting',
+        'Language, updates, service health, hardware info and troubleshooting',
     label: 'System & device',
     [
       const RowDef('General and updates', isSectionHeading: true),

@@ -10,8 +10,8 @@ import 'package:switch_launcher/src/domain/connection_link.dart';
 import 'package:switch_launcher/src/features/bluetooth/presentation/bluetooth_device_icon.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/settings/presentation/console_list_card_row.dart';
 import 'package:switch_launcher/src/features/settings/presentation/grouped_list.dart';
-import 'package:switch_launcher/src/features/settings/presentation/library_pages.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
@@ -55,21 +55,38 @@ class ConnectionsList extends ConsumerWidget {
         final (:icon, :accent, :title, :subtitle) = _describe(entry, strings);
         if (entry case TunnelEntry(:final tunnel)) {
           final isActive = tunnel.link == ConnectionLink.connected;
-          return Padding(
-            padding: EdgeInsets.only(
-              bottom: context.style.surfaces.consoleRowGap,
-            ),
-            child: ConsoleWireGuardRow(
-              icon: LucideIcons.shield,
-              title: tunnel.name,
-              statusLabel:
-                  strings.connectionLink(tunnel.link) ??
-                  strings.text('Turned off'),
-              subtitle: subtitle ?? tunnel.name,
-              tunnelLabel: tunnel.name,
+          final actionLabel = connectionActionLabel(entry);
+          final statusText =
+              strings.connectionLink(tunnel.link) ?? strings.text('Turned off');
+          return ConsoleListCardRow(
+            leading: _ConnectionIconBadge(
+              icon: isActive ? LucideIcons.shieldCheck : LucideIcons.shield,
               active: isActive,
-              focused: focused,
             ),
+            title: tunnel.name,
+            subtitle: [if (!isActive) statusText, ?tunnel.address].join(' · '),
+            badgeText: isActive ? statusText : null,
+            trailing: focused
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (actionLabel != null)
+                        ControllerHint(
+                          button: 'A',
+                          label: strings.text(actionLabel),
+                        ),
+                      if (entry.canForget) ...[
+                        SizedBox(width: context.style.settings.footerHintGap),
+                        ControllerHint(
+                          button: 'Y',
+                          label: strings.text('Forget'),
+                        ),
+                      ],
+                    ],
+                  )
+                : null,
+            active: isActive,
+            selected: focused,
           );
         }
         final isWifiActive =

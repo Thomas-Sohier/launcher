@@ -87,11 +87,6 @@ class ModalStyle {
   /// screen, and short enough for a 720p one.
   double get qrCodeSize => 320 * unit;
 
-  // --- Overscan calibration brackets ----------------------------------------
-
-  double get overscanBracketLength => 48 * _px;
-  double get overscanBracketThickness => 4 * _px;
-
   // --- Items ----------------------------------------------------------------
 
   double get itemIconSize => 16 * _px;

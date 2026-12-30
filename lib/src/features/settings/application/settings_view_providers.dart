@@ -116,7 +116,7 @@ final _screenRatesProvider = Provider.autoDispose<List<int>>((ref) {
       (p) => (p.display.refreshRate, p.display.screenRates),
     ),
   );
-  return rate == null ? const [] : ([...rates]..sort());
+  return rate == null ? const [] : List<int>.unmodifiable([...rates]..sort());
 });
 
 /// What the machine itself keeps, from the providers the quick menu uses.
@@ -154,11 +154,45 @@ final _machineValuesProvider = Provider.autoDispose<MachineValues>((ref) {
   );
 });
 
+final _energyForecastProvider = Provider.autoDispose<EnergyForecast>(
+  (ref) => EnergyForecast.from(
+    ref.watch(energyLogProvider).value ?? const {},
+    fullWattHours: ref.watch(
+      batteryStatusProvider.select((battery) => battery?.fullWattHours),
+    ),
+  ),
+);
+
+final _activityStatsSummaryProvider = Provider.autoDispose<ActivityStats>((
+  ref,
+) {
+  final playTimes = ref.watch(playTimeProvider).value ?? const {};
+  final launchHistory = ref.watch(launchHistoryProvider).value ?? const [];
+  final activityIds = <String>{
+    ...playTimes.keys,
+    for (final record in launchHistory) record.id,
+  };
+  final catalogTitles = activityIds.isEmpty
+      ? const <String, String>{}
+      : ref.watch(
+          catalogApplicationsProvider.select(
+            (apps) => ValueMap({
+              for (final app in apps)
+                if (activityIds.contains(app.id)) app.id: app.title,
+            }),
+          ),
+        );
+  return computeActivityStats(
+    playTimes: playTimes,
+    launchHistory: launchHistory,
+    catalogTitles: catalogTitles,
+  );
+});
+
 /// Valeurs dynamiques pour l'écran de réglages.
 /// Filtré par .select() : ignore les modifications des autres réglages.
 /// autoDispose : ne garde pas le flux réseau ouvert hors des Paramètres.
 final settingsViewProvider = Provider.autoDispose<SettingsView>((ref) {
-  final strings = ref.watch(stringsProvider);
   final rawGuide = ref.watch(settingsProvider.select((s) => s.guideBinding));
   final gamepadCount = ref.watch(gamepadCountProvider);
 
@@ -172,7 +206,6 @@ final settingsViewProvider = Provider.autoDispose<SettingsView>((ref) {
     guideBinding = Binding.defaultGuide;
   }
 
-  final games = ref.watch(gameExecutablesProvider);
   final system = ref.watch(systemInfoProvider);
   // Only the address matters here: Wi-Fi signal bars must not rebuild Settings.
   final address = ref.watch(
@@ -192,14 +225,6 @@ final settingsViewProvider = Provider.autoDispose<SettingsView>((ref) {
   return SettingsView(
     guideBinding: guideBinding,
     gamepadCount: gamepadCount,
-    detectedGames: switch (games) {
-      _ when games.isLoading => strings.text('Scanning…'),
-      AsyncError(error: GameLibraryException(:final message)) => strings.text(
-        message,
-      ),
-      AsyncError() => strings.text('Unavailable'),
-      _ => strings.gameCount(games.value?.length ?? 0),
-    },
     windowsGames: ref.watch(gameLibraryPortProvider).windowsGamesLabel,
     applications: ref.watch(
       configProvider.select((c) => c.value?.allEntries ?? const <MenuEntry>[]),
@@ -209,33 +234,13 @@ final settingsViewProvider = Provider.autoDispose<SettingsView>((ref) {
     address: address,
     capabilities: ref.watch(machineCapabilitiesProvider),
     chargeLimit: ref.watch(chargeLimitProvider),
-    energyForecast: EnergyForecast.from(
-      ref.watch(energyLogProvider).value ?? const {},
-      fullWattHours: ref.watch(
-        batteryStatusProvider.select((battery) => battery?.fullWattHours),
-      ),
-    ),
+    energyForecast: ref.watch(_energyForecastProvider),
     radios: ref.watch(connectivityProvider),
     wifi: ref.watch(wifiStateProvider),
     bluetooth: ref.watch(bluetoothStateProvider),
     wireGuard: ref.watch(wireGuardProvider),
     appUpdate: ref.watch(appUpdateProvider),
-    // Summary row only displays totals and game count; computing without the
-    // full catalogue avoids flushing catalogProviders while Settings mounts.
-    activityStats: computeActivityStats(
-      playTimes: ref.watch(playTimeProvider).value ?? const {},
-      launchHistory: ref.watch(launchHistoryProvider).value ?? const [],
-      catalogTitles: const {},
-    ),
+    activityStats: ref.watch(_activityStatsSummaryProvider),
     machine: ref.watch(_machineValuesProvider),
-    // Already read by the perf menu the machine values come from.
-    globalProfileSettings: ref.watch(
-      perfProfilesProvider.select((profiles) {
-        final global = profiles.value?.global;
-        return global == null
-            ? 0
-            : global.fields.length + global.enhancements.length;
-      }),
-    ),
   );
 });

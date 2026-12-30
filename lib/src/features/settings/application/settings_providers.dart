@@ -23,15 +23,12 @@ import 'package:switch_launcher/src/features/energy/application/energy_log.dart'
 import 'package:switch_launcher/src/features/energy/models/energy_forecast.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
-import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
-import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/features/pad_sensors/application/pad_sensors_provider.dart';
 import 'package:switch_launcher/src/features/power/models/sleep_timer_state.dart';
 import 'package:switch_launcher/src/features/profile/application/activity_stats_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/machine_readings.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
-import 'package:switch_launcher/src/features/settings/models/overscan_calibration_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/models/wifi_band_state.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
@@ -50,12 +47,12 @@ import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/led_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/panel_saving_providers.dart';
-import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/providers/power_providers.dart';
 import 'package:switch_launcher/src/providers/rumble_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/providers/system_providers.dart';
 import 'package:switch_launcher/src/providers/update_providers.dart';
+import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/navigation/kept_place.dart';
@@ -264,7 +261,8 @@ class SettingsNavNotifier extends _SettingsNavBase
     GameConfigSubPage() => const [],
     LogViewerSubPage() => const [],
     HealthSubPage() => List.generate(
-      ref.read(systemHealthProvider).value?.length ?? 0,
+      (ref.read(systemHealthProvider).value?.length ?? 0) +
+          (ref.read(moduleStatusesProvider).value?.length ?? 0),
       (i) => i,
     ),
     ActivityStatsSubPage() => List.generate(
@@ -332,10 +330,7 @@ class SettingsNavNotifier extends _SettingsNavBase
   /// Closes the removal prompt or the band choice of Settings if it is up.
   @override
   void dismissPrompt() {
-    if (ref.read(modalProvider)
-        case RemoveConfirmState() ||
-            WifiBandState() ||
-            OverscanCalibrationState()) {
+    if (ref.read(modalProvider) case RemoveConfirmState() || WifiBandState()) {
       ref.read(modalProvider.notifier).hide();
     }
   }

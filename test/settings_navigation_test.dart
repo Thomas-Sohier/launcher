@@ -627,12 +627,7 @@ void main() {
       ))
         power.rows[index].label,
     ];
-    const everywhere = [
-      'Controller low battery warning',
-      'Performance profiles',
-      'Sleep timer',
-      'Overscan calibration',
-    ];
+    const everywhere = ['Controller low battery warning', 'Sleep timer'];
     const console = MachineCapabilities(
       screenBlanking: true,
       chargeLimit: true,
@@ -677,9 +672,7 @@ void main() {
       ...battery,
       ...sourceDetails,
       ...eco,
-      'Performance profiles',
       'Sleep timer',
-      'Overscan calibration',
     ]);
     // The details of a switch come and go with it.
     expect(
@@ -687,15 +680,7 @@ void main() {
         console,
         const Settings(powerProfile: PowerProfileSettings(enabled: false)),
       ),
-      [
-        'Energy preset',
-        ...screen,
-        ...battery,
-        ...eco,
-        'Performance profiles',
-        'Sleep timer',
-        'Overscan calibration',
-      ],
+      ['Energy preset', ...screen, ...battery, ...eco, 'Sleep timer'],
     );
   });
 
@@ -721,12 +706,12 @@ void main() {
       (2, 'Tile order'),
       (3, 'Tile shape'),
       (4, 'Home filters'),
-      (6, 'Tiles per row'),
+      (6, 'Home row limit'),
       (7, 'Grid columns'),
       (9, 'Clock in the status bar'),
       (10, 'Show date'),
       (11, 'Show console battery'),
-      (12, 'Show TrueStrike controller battery'),
+      (12, 'Show controller battery'),
       (13, 'Show the network'),
       (14, 'Desktop mode button in the dock'),
     ]) {
@@ -786,7 +771,6 @@ void main() {
       'Windows executable runner (.exe)',
       'Close Steam after exiting a game',
       'Refresh the catalogue',
-      'Global game configuration',
     ]);
     final commands = {
       for (final row in library.rows)
@@ -808,8 +792,6 @@ void main() {
         'Connected controllers',
         'Game folders',
         'Add a game folder…',
-        'Global game configuration',
-        'Performance profiles',
         'System information',
       ]) {
         expect(row(label).navigates, isTrue, reason: label);

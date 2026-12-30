@@ -287,7 +287,9 @@ const _frGeneral = <String, String>{
   'Home': 'Accueil',
   'Folder organisation': 'Organisation des dossiers',
   'Tile order': 'Ordre des tuiles',
-  'Tiles per row': 'Tuiles par ligne',
+  'Home row limit': 'Limite sur l’accueil',
+  'Maximum games on the home row before "All software"':
+      'Nombre maximal de jeux sur l’accueil avant « Tous les logiciels »',
   'Interface size': 'Taille de l’interface',
   'Adjust': 'Ajuster',
   'Launching': 'Lancement',

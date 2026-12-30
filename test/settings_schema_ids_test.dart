@@ -68,24 +68,6 @@ void main() {
     expect(tester.takeException(), isA<AssertionError>());
   });
 
-  test('the global game configuration counts what its profile holds', () {
-    final row = rows.lastWhere(
-      (row) => row.label == 'Global game configuration',
-    );
-    String value(int count) => row.value!(
-      SettingsView(
-        guideBinding: Binding.guideButton(),
-        gamepadCount: 0,
-        globalProfileSettings: count,
-      ),
-      const Settings(),
-      const AppStrings('fr'),
-    );
-    expect(value(0), isEmpty);
-    expect(value(1), '1 réglage');
-    expect(value(3), '3 réglages');
-  });
-
   test('the brightness is greyed on an external screen', () {
     final row = rows.firstWhere(
       (row) => row.machine == MachineSetting.brightness,

@@ -1,6 +1,5 @@
 // Layer 5 — Settings page (§5.5, §7), Nintendo Switch-inspired layout.
 
-import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,18 +16,14 @@ import 'package:switch_launcher/src/features/settings/application/settings_provi
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/presentation/application_page.dart';
 import 'package:switch_launcher/src/features/settings/presentation/connection_pages.dart';
-import 'package:switch_launcher/src/features/settings/presentation/connections_hub_section.dart';
-import 'package:switch_launcher/src/features/settings/presentation/controllers_hub_section.dart';
-import 'package:switch_launcher/src/features/settings/presentation/library_hub_section.dart';
 import 'package:switch_launcher/src/features/settings/presentation/library_pages.dart';
+import 'package:switch_launcher/src/features/settings/presentation/settings_content_pane.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_frame.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_preview.dart';
-import 'package:switch_launcher/src/features/settings/presentation/settings_rows.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_sections.dart';
-import 'package:switch_launcher/src/features/settings/presentation/system_hub_section.dart';
+import 'package:switch_launcher/src/features/settings/presentation/settings_sidebar.dart';
 import 'package:switch_launcher/src/features/settings/presentation/wifi_network_page.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
-import 'package:switch_launcher/src/providers/update_providers.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
@@ -46,50 +41,45 @@ class SettingsPage extends StatelessWidget {
     child: Builder(
       builder: (context) {
         final style = context.style;
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final sidebarWidth = style.settings.sidebarWidth;
-            return ColoredBox(
-              color: style.colors.background,
-              child: SafeArea(
-                child: Column(
-                  children: [
-                    SettingsTopBar(
-                      title: context.launcher.strings.text('System Settings'),
-                      fixedStatus: preview?.status,
-                    ),
-                    Expanded(
-                      // Stretched: the content pane fills the height and its
-                      // rows start at the top, however few they are.
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          SizedBox(
-                            width: sidebarWidth,
-                            child: _SettingsSidebar(
-                              fixedNav: preview?.nav,
-                              fixedStructure: preview?.view.structure,
-                            ),
-                          ),
-                          Container(
-                            width: style.settings.hairline,
-                            color: style.colors.divider,
-                          ),
-                          Expanded(
-                            child: ColoredBox(
-                              color: style.settings.detailPane,
-                              child: _SettingsContentHost(preview: preview),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    _SettingsHintHost(preview: preview),
-                  ],
+        return ColoredBox(
+          color: style.colors.background,
+          child: SafeArea(
+            child: Column(
+              children: [
+                SettingsTopBar(
+                  title: context.launcher.strings.text('System Settings'),
+                  fixedStatus: preview?.status,
                 ),
-              ),
-            );
-          },
+                Expanded(
+                  // Stretched: the content pane fills the height and its
+                  // rows start at the top, however few they are.
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        width: style.settings.sidebarWidth,
+                        child: SettingsSidebar(
+                          fixedNav: preview?.nav,
+                          fixedStructure: preview?.view.structure,
+                        ),
+                      ),
+                      Container(
+                        width: style.settings.hairline,
+                        color: style.colors.divider,
+                      ),
+                      Expanded(
+                        child: ColoredBox(
+                          color: style.settings.detailPane,
+                          child: _SettingsContentHost(preview: preview),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                _SettingsHintHost(preview: preview),
+              ],
+            ),
+          ),
         );
       },
     ),
@@ -196,7 +186,7 @@ class _SettingsContentHost extends ConsumerWidget {
                     fixed?.rowIndex ??
                     ref.watch(settingsNavProvider.select((n) => n.rowIndex)),
               ),
-              SubMenuSubPage(:final returnRow) => _SettingsContentPane(
+              SubMenuSubPage(:final returnRow) => SettingsContentPane(
                 preview: preview,
                 categoryIndex: category,
                 parentRowIndex: returnRow,
@@ -216,7 +206,7 @@ class _SettingsContentHost extends ConsumerWidget {
                   home: settings.home,
                   fixedPlayTimes: preview?.playTimes,
                 ),
-              null => _SettingsContentPane(
+              null => SettingsContentPane(
                 preview: preview,
                 categoryIndex: category,
                 structure: structure,
@@ -256,7 +246,14 @@ class _SettingsHintHost extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final readOnly = switch (preview) {
+      final preview? => _isReadOnlySubPage(preview.nav),
+      null => ref.watch(settingsNavProvider.select(_isReadOnlySubPage)),
+    };
     return SettingsFooterBar(
+      note: readOnly
+          ? null
+          : 'Changes apply live to the home screen and the quick menu',
       hints: switch (preview) {
         SettingsPreview(browser: _?) => ValueList(const []),
         final preview? when !onGameConfig(preview.nav) => settingsHints(
@@ -287,373 +284,15 @@ class _SettingsHintHost extends ConsumerWidget {
   }
 }
 
-/// The categories may not all fit (large interface on a small screen): the
-/// open one is kept in view.
-class _SettingsSidebar extends ConsumerStatefulWidget {
-  const _SettingsSidebar({
-    required this.fixedNav,
-    required this.fixedStructure,
-  });
-
-  /// Navigation frozen for previews; null follows [settingsNavProvider].
-  final SettingsNavState? fixedNav;
-
-  /// Structure frozen for previews; null follows [settingsViewProvider].
-  final SettingsStructure? fixedStructure;
-
-  @override
-  ConsumerState<_SettingsSidebar> createState() => _SettingsSidebarState();
-}
-
-class _SettingsSidebarState extends ConsumerState<_SettingsSidebar> {
-  final _keys = [for (final _ in kSettingsSchema) GlobalKey()];
-
-  @override
-  void initState() {
-    super.initState();
-    final fixed = widget.fixedNav;
-    _reveal(
-      fixed?.categoryIndex ?? ref.read(settingsNavProvider).categoryIndex,
-    );
-    // The list does not rebuild when another category opens (each entry
-    // does), so the scroll follows through a listener.
-    if (fixed == null) {
-      ref.listenManual(
-        settingsNavProvider.select((n) => n.categoryIndex),
-        (_, category) => _reveal(category),
-      );
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant _SettingsSidebar old) {
-    super.didUpdateWidget(old);
-    final category = widget.fixedNav?.categoryIndex;
-    if (category != null && category != old.fixedNav?.categoryIndex) {
-      _reveal(category);
-    }
-  }
-
-  void _reveal(int category) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final target = _keys[category].currentContext;
-      if (target == null) return;
-      final position = Scrollable.of(target).position;
-      final box = target.findRenderObject()!;
-      // Only as far as needed: nothing moves while everything fits.
-      position.ensureVisible(
-        box,
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-      );
-      position.ensureVisible(
-        box,
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      );
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final style = context.style;
-    final strings = context.launcher.strings;
-    final SettingsStructure structure =
-        widget.fixedStructure ??
-        ref.watch(settingsViewProvider.select((v) => v.structure));
-    final items = <Widget>[];
-    String? lastZone;
-    for (var i = 0; i < kSettingsSchema.length; i++) {
-      final category = kSettingsSchema[i];
-      if (!category.isShown(structure.capabilities)) {
-        continue;
-      }
-      if (category.zone != lastZone) {
-        items.add(
-          SidebarSectionHeading(
-            label: strings.text(category.zone),
-            first: lastZone == null,
-          ),
-        );
-        lastZone = category.zone;
-      }
-      items.add(
-        KeyedSubtree(
-          key: _keys[i],
-          child: _SidebarCategory(fixedNav: widget.fixedNav, index: i),
-        ),
-      );
-    }
-    return ColoredBox(
-      color: style.colors.chrome,
-      child: SingleChildScrollView(
-        padding: style.settings.sidebarPadding,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: items,
-        ),
-      ),
-    );
-  }
-}
-
-/// One category: subscribes only to whether it is the open one, so changing
-/// category rebuilds the two concerned.
-class _SidebarCategory extends ConsumerWidget {
-  const _SidebarCategory({required this.fixedNav, required this.index});
-
-  final SettingsNavState? fixedNav;
-  final int index;
-
-  (bool, bool) _state(SettingsNavState nav) {
-    final current = nav.categoryIndex == index;
-    return (current, current && nav.onContent);
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final fixed = fixedNav;
-    final (current, dimmed) = fixed != null
-        ? _state(fixed)
-        : ref.watch(settingsNavProvider.select(_state));
-    final category = kSettingsSchema[index];
-    final hasBadge =
-        fixed == null &&
-        category.id == SettingsCategoryId.system &&
-        ref.watch(hasUpdateAvailableProvider);
-    return Touchable(
-      target: TouchItem(TouchArea.settingsCategory, index),
-      child: SidebarItem(
-        title: context.launcher.strings.text(category.label),
-        icon: category.icon,
-        isCurrent: current,
-        dimmed: dimmed,
-        hasBadge: hasBadge,
-      ),
-    );
-  }
-}
-
-class _SettingsContentPane extends ConsumerStatefulWidget {
-  const _SettingsContentPane({
-    required this.preview,
-    required this.categoryIndex,
-    this.parentRowIndex,
-    required this.structure,
-    required this.settings,
-  });
-
-  /// Page frozen for previews; null follows the providers.
-  final SettingsPreview? preview;
-  final int categoryIndex;
-
-  /// Non-null when rendering a declarative sub-menu owned by this row of the
-  /// category.
-  final int? parentRowIndex;
-  final SettingsStructure structure;
-  final Settings settings;
-
-  @override
-  ConsumerState<_SettingsContentPane> createState() =>
-      _SettingsContentPaneState();
-}
-
-class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
-  final ScrollController _scrollController = ScrollController();
-
-  CatDef get _cat => kSettingsSchema[widget.categoryIndex];
-
-  RowDef? get _parentRow => switch (widget.parentRowIndex) {
-    final index? => _cat.rows.elementAtOrNull(index),
-    null => null,
-  };
-
-  List<RowDef> get _rows => _parentRow?.subRows ?? _cat.rows;
-
-  bool get _browsable => _parentRow?.browsableSubPage ?? false;
-
-  SettingsNavState get _nav =>
-      widget.preview?.nav ?? ref.read(settingsNavProvider);
-
-  @override
-  void initState() {
-    super.initState();
-    // Opened on a low row: start there instead of off screen.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _nav.onContent) {
-        _scrollToRow(animate: false);
-      }
-    });
-    // The pane does not rebuild when the cursor moves between rows (each row
-    // host does), so the scroll follows the cursor through a listener.
-    if (widget.preview == null) {
-      ref.listenManual(
-        settingsNavProvider.select(
-          (n) => (n.rowIndex, n.categoryIndex, n.subPage),
-        ),
-        (previous, next) {
-          if (next.$1 != null && next != previous) _scrollAfterFrame();
-        },
-      );
-    }
-  }
-
-  void _scrollAfterFrame() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _scrollToRow(animate: true);
-    });
-  }
-
-  /// One key per row of the open pane, to bring the focused one into view.
-  List<GlobalKey> _rowKeys = const [];
-
-  /// Scrolls to the focused row; the first one goes back to the top so the
-  /// category heading stays visible.
-  void _scrollToRow({required bool animate}) {
-    if (!_scrollController.hasClients) return;
-    final nav = _nav;
-    final rowIndex = nav.rowIndex;
-    if (rowIndex == null) return;
-    final selectable = selectableRowIndexesIn(
-      _rows,
-      widget.settings,
-      widget.structure.capabilities,
-      browsable: _browsable,
-    );
-    // Without animation: opened there, not scrolled there.
-    final motion = animate
-        ? context.motion
-        : const LauncherMotion(enabled: false);
-    if (selectable.isEmpty || rowIndex == selectable.first) {
-      _scrollController.scrollTo(0, motion: motion);
-      return;
-    }
-    final target = rowIndex < _rowKeys.length
-        ? _rowKeys[rowIndex].currentContext
-        : null;
-    if (target == null) return;
-    Scrollable.ensureVisible(
-      target,
-      alignment: .35,
-      duration: motion.medium,
-      curve: motion.standard,
-    );
-  }
-
-  double? _contentExtent;
-
-  /// The page changed height: something above the cursor was read after it
-  /// opened (the health of the services) and may have pushed its row away.
-  bool _onMetrics(ScrollMetricsNotification notification) {
-    final extent = notification.metrics.maxScrollExtent;
-    if (extent == _contentExtent) return false;
-    _contentExtent = extent;
-    final row = _nav.rowIndex;
-    final target = row != null && row < _rowKeys.length
-        ? _rowKeys[row].currentContext?.findRenderObject()
-        : null;
-    if (widget.preview != null || target == null || !target.attached) {
-      return false;
-    }
-    final viewport = RenderAbstractViewport.of(target);
-    final offset = notification.metrics.pixels;
-    final hidden =
-        viewport.getOffsetToReveal(target, 0).offset < offset ||
-        viewport.getOffsetToReveal(target, 1).offset > offset;
-    if (hidden) _scrollToRow(animate: false);
-    return false;
-  }
-
-  @override
-  void didUpdateWidget(covariant _SettingsContentPane oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final nav = widget.preview?.nav;
-    final old = oldWidget.preview?.nav;
-    if (nav != null &&
-        old != null &&
-        nav.onContent &&
-        (nav.rowIndex != old.rowIndex ||
-            nav.categoryIndex != old.categoryIndex ||
-            nav.subPage != old.subPage)) {
-      _scrollAfterFrame();
-    }
-  }
-
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cat = _cat;
-    final parentRow = _parentRow;
-    final rows = _rows;
-    final strings = context.launcher.strings;
-    if (_rowKeys.length != rows.length) {
-      _rowKeys = List.generate(rows.length, (_) => GlobalKey());
-    }
-    final storageKey = parentRow == null
-        ? 'settings-category-${widget.categoryIndex}'
-        : 'settings-submenu-${widget.categoryIndex}-${widget.parentRowIndex}';
-    return LauncherScrollbar(
-      controller: _scrollController,
-      child: NotificationListener<ScrollMetricsNotification>(
-        onNotification: _onMetrics,
-        child: SingleChildScrollView(
-          // Where the category or sub-menu was scrolled to survives navigation.
-          key: PageStorageKey(storageKey),
-          controller: _scrollController,
-          padding: context.style.settings.contentPadding,
-          child: SettingsRowsScope(
-            rows: rows,
-            rowKeys: _rowKeys,
-            structure: widget.structure,
-            settings: widget.settings,
-            preview: widget.preview,
-            child: SettingsColumn(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ConsoleCategoryHeading(
-                    icon: cat.icon,
-                    parent: parentRow == null ? null : strings.text(cat.label),
-                    title: strings.text(parentRow?.label ?? cat.label),
-                    subtitle: parentRow == null ? cat.subtitle : null,
-                  ),
-                  _section(cat, parentRow),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// What the pane shows under its heading: most categories are plain rows.
-Widget _section(CatDef category, RowDef? parentRow) {
-  if (parentRow != null) {
-    return parentRow.id == SettingsRowId.systemInformation
-        ? const SystemInfoSubMenuSection()
-        : const SettingsRows();
-  }
-  return switch (category.id) {
-    SettingsCategoryId.profile => const ProfileSection(),
-    SettingsCategoryId.library => const LibraryHubSection(),
-    SettingsCategoryId.controllers => const ControllersHubSection(),
-    SettingsCategoryId.connections => const ConnectionsHubSection(),
-    SettingsCategoryId.system => const SystemHubSection(),
-    // The last two have their own pane.
-    SettingsCategoryId.appearance ||
-    SettingsCategoryId.home ||
-    SettingsCategoryId.audio ||
-    SettingsCategoryId.power ||
-    SettingsCategoryId.performance ||
-    SettingsCategoryId.applications => const SettingsRows(),
-  };
-}
+bool _isReadOnlySubPage(SettingsNavState nav) => switch (nav.subPage) {
+  ActivityStatsSubPage() ||
+  HealthSubPage() ||
+  LogViewerSubPage() ||
+  WifiNetworkSubPage() => true,
+  SubMenuSubPage(:final returnRow) =>
+    nav.category.rows.elementAtOrNull(returnRow)?.browsableSubPage ?? false,
+  _ => false,
+};
 
 class _LearningOverlay extends StatelessWidget {
   const _LearningOverlay();

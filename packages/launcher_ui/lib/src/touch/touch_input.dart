@@ -25,6 +25,9 @@ enum TouchArea {
 
   /// An entry of the Controllers page.
   controllers,
+
+  /// A row of the file browser panel in Settings.
+  filePanel,
   choice,
 
   /// A key of the virtual keyboard; the value is its `(row, column)`.

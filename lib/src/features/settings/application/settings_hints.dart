@@ -18,54 +18,72 @@ typedef SettingsHint = ({String button, String label});
 
 final settingsHintsProvider = Provider.autoDispose<ValueList<SettingsHint>>(
   // The file browser covers the page and words its own hints.
-  (ref) => ref.watch(filePanelProvider.select((panel) => panel != null))
-      ? ValueList(const [])
-      : ref.watch(settingsNavProvider.select(onGameConfig))
-      ? ref.watch(gameConfigHintsProvider)
-      : settingsHints(
-          ref.watch(settingsNavProvider),
-          ref.watch(settingsViewProvider.select((v) => v.structure)),
-          ref.watch(settingsProvider),
-          ref.watch(stringsProvider),
-          connection: switch (ref.watch(settingsNavProvider)) {
-            SettingsNavState(
-              subPage: ConnectionsSubPage(:final list),
-              :final rowIndex?,
-            ) =>
-              ref
-                  .watch(connectionEntriesProvider(list))
-                  .elementAtOrNull(rowIndex),
-            SettingsNavState(subPage: null, row: RowDef(:final slot?)) =>
-              ref.watch(connectionsHubProvider)[slot],
-            _ => null,
-          },
-          wifiPage: switch (ref.watch(settingsNavProvider)) {
-            SettingsNavState(subPage: WifiNetworkSubPage(:final ssid)) =>
-              ref.watch(wifiPageProvider(ssid)),
-            _ => null,
-          },
-          installed: switch (ref.watch(settingsNavProvider)) {
-            SettingsNavState(
-              subPage: AddApplicationSubPage(),
-              :final rowIndex?,
-            ) =>
-              ref
-                  .watch(installedApplicationsProvider)
-                  .value
-                  ?.elementAtOrNull(rowIndex),
-            _ => null,
-          },
-          unavailable: switch (ref
-              .watch(settingsNavProvider)
-              .row
-              ?.unavailable) {
-            final reason? => ref.watch(
-              settingsViewProvider.select((view) => reason(view) != null),
-            ),
-            null => false,
-          },
+  (ref) {
+    if (ref.watch(filePanelProvider.select((panel) => panel != null))) {
+      return ValueList(const []);
+    }
+    final nav = ref.watch(settingsNavProvider);
+    if (onGameConfig(nav)) return ref.watch(gameConfigHintsProvider);
+    final settings = _needsSettings(nav)
+        ? ref.watch(settingsProvider)
+        : const Settings();
+    return settingsHints(
+      nav,
+      ref.watch(settingsViewProvider.select((v) => v.structure)),
+      settings,
+      ref.watch(stringsProvider),
+      connection: switch (nav) {
+        SettingsNavState(
+          subPage: ConnectionsSubPage(:final list),
+          :final rowIndex?,
+        ) =>
+          ref.watch(connectionEntriesProvider(list)).elementAtOrNull(rowIndex),
+        SettingsNavState(subPage: null, row: RowDef(:final slot?)) => ref.watch(
+          connectionsHubProvider,
+        )[slot],
+        _ => null,
+      },
+      wifiPage: switch (nav) {
+        SettingsNavState(subPage: WifiNetworkSubPage(:final ssid)) => ref.watch(
+          wifiPageProvider(ssid),
         ),
+        _ => null,
+      },
+      installed: switch (nav) {
+        SettingsNavState(subPage: AddApplicationSubPage(), :final rowIndex?) =>
+          ref
+              .watch(installedApplicationsProvider)
+              .value
+              ?.elementAtOrNull(rowIndex),
+        _ => null,
+      },
+      unavailable: switch (nav.row?.unavailable) {
+        final reason? => ref.watch(
+          settingsViewProvider.select((view) => reason(view) != null),
+        ),
+        null => false,
+      },
+    );
+  },
 );
+
+bool _needsSettings(SettingsNavState nav) => switch (nav.subPage) {
+  AddApplicationSubPage() ||
+  WifiNetworkSubPage() ||
+  ConnectionsSubPage() ||
+  LogViewerSubPage() ||
+  HealthSubPage() ||
+  ActivityStatsSubPage() ||
+  GameConfigSubPage() => false,
+  _ when nav.row?.slot != null => false,
+  _ => switch (nav.activity) {
+    EditingValue() => (nav.row?.editor?.largeStep ?? 0) > 0,
+    Browsing() || LearningButton() =>
+      nav.rowIndex == null &&
+          !nav.category.listsApplications &&
+          !nav.category.embedsGameConfig,
+  },
+};
 
 /// The game configuration has its own cursor, and its own hints.
 bool onGameConfig(SettingsNavState nav) =>
@@ -161,11 +179,8 @@ ValueList<SettingsHint> _editingHints(
 ) {
   // Only numbers have a large step, and only settings have numbers.
   final large = switch (nav.row) {
-    RowDef(editor: final editor?) when editor.largeStep > 0 => editor.label(
-      settings,
-      editor.largeStep,
-      strings,
-    ),
+    RowDef(editor: final editor?) when editor.largeStep > 0 =>
+      editor.largeStepLabel(settings, strings),
     // Every number of the machine is a percentage.
     RowDef(machineEditor: final editor?) when editor.largeStep > 0 =>
       percentLabel(editor.largeStep, strings),
@@ -228,7 +243,9 @@ String? _actionLabel(
   }
   switch (nav.subPage) {
     case ApplicationSubPage():
-      return switch (kApplicationRows[rowIndex].kind) {
+      final row = kApplicationRows.elementAtOrNull(rowIndex);
+      if (row == null) return null;
+      return switch (row.kind) {
         ApplicationRowKind.text => 'Edit',
         ApplicationRowKind.browse => 'Choose',
         ApplicationRowKind.choice => 'Adjust',
@@ -259,6 +276,9 @@ String? _actionLabel(
   if (row.isCommand) return 'Run';
   if (row.opensKeyboard) return 'Edit';
   if (row.look == RowLook.swatches) return 'Choose';
+  if (row.isSwitch || row.action == SettingsRowAction.reassignGuide) {
+    return 'Change';
+  }
   return 'Adjust';
 }
 
@@ -271,7 +291,7 @@ String? _clearLabel(SettingsNavState nav, SettingsStructure structure) {
   };
   final rowIndex = nav.rowIndex;
   if (entry == null || rowIndex == null) return null;
-  final row = kApplicationRows[rowIndex];
-  if (row.canClear?.call(entry) != true) return null;
-  return row.field == ApplicationField.image ? 'No image' : 'Clear';
+  final row = kApplicationRows.elementAtOrNull(rowIndex);
+  if (row?.canClear?.call(entry) != true) return null;
+  return row!.field == ApplicationField.image ? 'No image' : 'Clear';
 }

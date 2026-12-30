@@ -49,11 +49,6 @@ final _fields =
         set: (s) => s.copyWith(home: s.home.copyWith(tileAspectRatio: 1.5)),
         get: (s) => s.home.tileAspectRatio,
       ),
-      'home.overscanSafeAreaFraction': (
-        set: (s) =>
-            s.copyWith(home: s.home.copyWith(overscanSafeAreaFraction: .1)),
-        get: (s) => s.home.overscanSafeAreaFraction,
-      ),
       'home.showDesktopButton': (
         set: (s) => s.copyWith(home: s.home.copyWith(showDesktopButton: false)),
         get: (s) => s.home.showDesktopButton,

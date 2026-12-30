@@ -47,7 +47,6 @@ class HomeScreen extends StatelessWidget {
       builder: (context, constraints) {
         final metrics = ResponsiveMetrics.of(
           Size(constraints.maxWidth, constraints.maxHeight),
-          overscanFraction: layout.overscanSafeAreaFraction,
           tileAspectRatio: layout.tileAspectRatio,
           cornerRadiusFraction: layout.cornerRadiusFraction,
           uiScale: layout.uiScale,

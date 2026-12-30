@@ -4,7 +4,6 @@ enum SettingsRowAction {
   pickAvatarPicture,
   openActivityStats,
   openControllers,
-  openGameConfig,
   manageGameFolders,
   addGameFolder,
   rescanLibrary,
@@ -31,5 +30,4 @@ enum SettingsRowAction {
   forceStopSteam,
   exportConfigBackup,
   resetInterface,
-  calibrateOverscan,
 }

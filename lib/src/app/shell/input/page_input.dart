@@ -15,7 +15,6 @@ import 'package:switch_launcher/src/features/connectivity/application/connectivi
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
 import 'package:switch_launcher/src/features/diagnostics/application/log_viewer_provider.dart';
-import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/help/help_bubble_state.dart';
@@ -179,6 +178,7 @@ class SettingsInput extends ShellInput {
           case ContentCursor(subPage: HealthSubPage()):
             sfx(SoundEffect.select);
             run(ref.read(systemHealthProvider.notifier).refresh());
+            ref.invalidate(moduleStatusesProvider);
           case ContentCursor(:final rowIndex, subPage: null)
               when nav.category.listsApplications:
             final entry = _application(rowIndex);
@@ -283,12 +283,6 @@ class SettingsInput extends ShellInput {
       case SettingsRowAction.openControllers:
         sfx(SoundEffect.select);
         _routes.openControllers();
-      case SettingsRowAction.openGameConfig:
-        sfx(SoundEffect.select);
-        ref.read(gameConfigNavProvider.notifier)
-          ..openGlobal()
-          ..enterContent();
-        ref.read(settingsNavProvider.notifier).openGameConfig();
       case SettingsRowAction.toggleAirplane when !_airplaneConfirmed():
         break;
       case final action?:
@@ -615,7 +609,7 @@ class FileBrowserInput extends ShellInput {
       case FilePanel(:final selectedFolder?):
         sfx(SoundEffect.select);
         run(notifier.browse(selectedFolder));
-      case FilePanel(:final path?):
+      case FilePanel(:final path?) when !panel.picksFile:
         sfx(SoundEffect.select);
         run(_pick(path, panel));
       case FilePanel():

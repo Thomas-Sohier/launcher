@@ -2,12 +2,14 @@
 // recent launcher logs with level & domain filter chips.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_input/launcher_input.dart' show NavKey;
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/diagnostics/application/log_viewer_provider.dart';
 import 'package:switch_launcher/src/features/diagnostics/models/log_entry.dart';
 import 'package:switch_launcher/src/features/settings/presentation/grouped_list.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/shared/navigation/focus_scroll_tracker.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 class LogViewerPage extends ConsumerStatefulWidget {
@@ -24,12 +26,21 @@ class LogViewerPage extends ConsumerStatefulWidget {
 }
 
 class _LogViewerPageState extends ConsumerState<LogViewerPage> {
-  final ScrollController _scrollController = ScrollController();
-  final Map<int, GlobalKey> _itemKeys = {};
+  final FocusScrollTracker _scroll = FocusScrollTracker();
+  LogLoadState? _cachedLoad;
+  LogLevelFilter? _cachedLevelFilter;
+  String? _cachedDomainFilter;
+  List<LogEntry>? _cachedFiltered;
 
   @override
   void initState() {
     super.initState();
+    final initialIndex =
+        widget.fixedState?.selectedIndex ??
+        ref.read(logViewerProvider).selectedIndex;
+    if (initialIndex > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _follow(false));
+    }
     if (widget.fixedState == null) {
       ref.listenManual(
         logViewerProvider.select(
@@ -44,42 +55,77 @@ class _LogViewerPageState extends ConsumerState<LogViewerPage> {
     }
   }
 
+  @override
+  void didUpdateWidget(covariant LogViewerPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final fixed = widget.fixedState;
+    final oldFixed = oldWidget.fixedState;
+    if (fixed != null &&
+        oldFixed != null &&
+        (fixed.selectedIndex != oldFixed.selectedIndex ||
+            fixed.levelFilter != oldFixed.levelFilter ||
+            fixed.domainFilter != oldFixed.domainFilter)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _follow(false));
+    }
+  }
+
+  List<LogEntry> _filteredEntries(
+    LogLoadState load,
+    LogLevelFilter levelFilter,
+    String? domainFilter,
+  ) {
+    if (_cachedLoad == load &&
+        _cachedLevelFilter == levelFilter &&
+        _cachedDomainFilter == domainFilter &&
+        _cachedFiltered != null) {
+      return _cachedFiltered!;
+    }
+    final filtersChanged =
+        _cachedLevelFilter != levelFilter ||
+        _cachedDomainFilter != domainFilter;
+    final entries = switch (load) {
+      LogLoadReady(:final entries) => entries,
+      LogLoadLoading() || LogLoadError() => const <LogEntry>[],
+    };
+    final filtered = List<LogEntry>.unmodifiable([
+      for (final entry in entries)
+        if (levelFilter.matches(entry.level) &&
+            (domainFilter == null || entry.domain == domainFilter))
+          entry,
+    ]);
+    if (filtersChanged) {
+      _scroll.resetKeys();
+    } else {
+      _scroll.pruneTo(filtered.length);
+    }
+    _cachedLoad = load;
+    _cachedLevelFilter = levelFilter;
+    _cachedDomainFilter = domainFilter;
+    _cachedFiltered = filtered;
+    return filtered;
+  }
+
   void _follow(bool animate) {
-    if (!mounted || !_scrollController.hasClients) return;
+    if (!mounted) return;
     final LogViewerState state =
         widget.fixedState ?? ref.read(logViewerProvider);
-    final count = state.filteredEntries.length;
-    if (count == 0) return;
-    final index = state.selectedIndex.clamp(0, count - 1);
-    final motion = animate
-        ? context.motion
-        : const LauncherMotion(enabled: false);
-    if (index == 0) {
-      _scrollController.scrollTo(0, motion: motion);
-      return;
-    }
-    final target = _itemKeys[index]?.currentContext;
-    if (target != null) {
-      Scrollable.ensureVisible(
-        target,
-        alignment: .35,
-        duration: motion.medium,
-        curve: motion.standard,
-      );
-      return;
-    }
-    final maxScroll = _scrollController.position.maxScrollExtent;
-    if (maxScroll <= 0 || count <= 1) return;
-    final targetOffset = (maxScroll * (index / (count - 1))).clamp(
-      0.0,
-      maxScroll,
+    final filtered = _filteredEntries(
+      state.load,
+      state.levelFilter,
+      state.domainFilter,
     );
-    _scrollController.scrollTo(targetOffset, motion: motion);
+    if (filtered.isEmpty) return;
+    _scroll.scrollTo(
+      state.selectedIndex.clamp(0, filtered.length - 1),
+      context: context,
+      animate: animate,
+      fallbackItemCount: filtered.length,
+    );
   }
 
   @override
   void dispose() {
-    _scrollController.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -88,9 +134,19 @@ class _LogViewerPageState extends ConsumerState<LogViewerPage> {
     final style = context.style;
     final metrics = style.settings;
     final strings = context.launcher.strings;
-    final LogViewerState state =
-        widget.fixedState ?? ref.watch(logViewerProvider);
-    final filtered = state.filteredEntries;
+    final fixed = widget.fixedState;
+    final (load, levelFilter, domainFilter) = fixed != null
+        ? (fixed.load, fixed.levelFilter, fixed.domainFilter)
+        : ref.watch(
+            logViewerProvider.select(
+              (s) => (s.load, s.levelFilter, s.domainFilter),
+            ),
+          );
+    final totalEntries = switch (load) {
+      LogLoadReady(:final entries) => entries,
+      LogLoadLoading() || LogLoadError() => const <LogEntry>[],
+    };
+    final filtered = _filteredEntries(load, levelFilter, domainFilter);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -108,14 +164,16 @@ class _LogViewerPageState extends ConsumerState<LogViewerPage> {
             horizontal: metrics.contentHorizontalPadding,
           ),
           child: _FilterBar(
-            state: state,
+            levelFilter: levelFilter,
+            domainFilter: domainFilter,
             filteredCount: filtered.length,
+            totalCount: totalEntries.length,
             strings: strings,
           ),
         ),
         SizedBox(height: metrics.rowBottomMargin),
         Expanded(
-          child: switch (state.load) {
+          child: switch (load) {
             LogLoadLoading() => Center(
               child: EmptyState(
                 icon: LucideIcons.fileText,
@@ -130,7 +188,7 @@ class _LogViewerPageState extends ConsumerState<LogViewerPage> {
                 message: message,
               ),
             ),
-            LogLoadReady() when state.entries.isEmpty => Center(
+            LogLoadReady() when totalEntries.isEmpty => Center(
               child: EmptyState(
                 icon: LucideIcons.fileText,
                 title: strings.text('No log entries'),
@@ -149,23 +207,20 @@ class _LogViewerPageState extends ConsumerState<LogViewerPage> {
               ),
             ),
             LogLoadReady() => LauncherScrollbar(
-              controller: _scrollController,
+              controller: _scroll.controller,
               child: ListView.builder(
-                controller: _scrollController,
+                controller: _scroll.controller,
                 padding: metrics.listPadding,
                 itemCount: filtered.length,
-                itemBuilder: (context, index) {
-                  final key = _itemKeys.putIfAbsent(index, GlobalKey.new);
-                  return Touchable(
-                    key: key,
-                    target: TouchItem(TouchArea.settingsRow, index),
-                    child: _LogEntryRow(
-                      entry: filtered[index],
-                      selected: index == state.selectedIndex,
-                      showRule: index < filtered.length - 1,
-                    ),
-                  );
-                },
+                itemBuilder: (context, index) => _LogEntryRowHost(
+                  key: _scroll.keyFor(index),
+                  index: index,
+                  entry: filtered[index],
+                  fixedSelected: fixed == null
+                      ? null
+                      : index == fixed.selectedIndex,
+                  showRule: index < filtered.length - 1,
+                ),
               ),
             ),
           },
@@ -177,13 +232,17 @@ class _LogViewerPageState extends ConsumerState<LogViewerPage> {
 
 class _FilterBar extends StatelessWidget {
   const _FilterBar({
-    required this.state,
+    required this.levelFilter,
+    required this.domainFilter,
     required this.filteredCount,
+    required this.totalCount,
     required this.strings,
   });
 
-  final LogViewerState state;
+  final LogLevelFilter levelFilter;
+  final String? domainFilter;
   final int filteredCount;
+  final int totalCount;
   final AppStrings strings;
 
   @override
@@ -192,28 +251,31 @@ class _FilterBar extends StatelessWidget {
     final metrics = style.settings;
     final levelText = strings.labelled(
       'Level',
-      strings.text(_levelFilterLabel(state.levelFilter)),
+      strings.text(_levelFilterLabel(levelFilter)),
     );
     final domainText = strings.labelled(
       'Domain',
-      state.domainFilter ?? strings.text('All'),
+      domainFilter ?? strings.text('All'),
     );
     return Container(
       padding: metrics.rowPadding,
       decoration: style.surfaces.quickPipelineBar,
       child: Row(
         children: [
-          StatusChip(
-            label: levelText,
-            muted: state.levelFilter == LogLevelFilter.all,
+          Touchable(
+            target: const TouchKey(NavKey.r),
+            child: StatusChip(
+              label: levelText,
+              muted: levelFilter == LogLevelFilter.all,
+            ),
           ),
           SizedBox(width: metrics.rowActionGap),
-          StatusChip(label: domainText, muted: state.domainFilter == null),
-          const Spacer(),
-          Text(
-            '$filteredCount / ${state.entries.length}',
-            style: style.text.captionMono,
+          Touchable(
+            target: const TouchKey(NavKey.right),
+            child: StatusChip(label: domainText, muted: domainFilter == null),
           ),
+          const Spacer(),
+          Text('$filteredCount / $totalCount', style: style.text.captionMono),
         ],
       ),
     );
@@ -226,6 +288,35 @@ class _FilterBar extends StatelessWidget {
     LogLevelFilter.warning => 'Warning',
     LogLevelFilter.error => 'Error',
   };
+}
+
+class _LogEntryRowHost extends ConsumerWidget {
+  const _LogEntryRowHost({
+    super.key,
+    required this.index,
+    required this.entry,
+    required this.fixedSelected,
+    required this.showRule,
+  });
+
+  final int index;
+  final LogEntry entry;
+  final bool? fixedSelected;
+  final bool showRule;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bool selected = switch (fixedSelected) {
+      final value? => value,
+      null => ref.watch(
+        logViewerProvider.select((s) => s.selectedIndex == index),
+      ),
+    };
+    return Touchable(
+      target: TouchItem(TouchArea.settingsRow, index),
+      child: _LogEntryRow(entry: entry, selected: selected, showRule: showRule),
+    );
+  }
 }
 
 class _LogEntryRow extends StatelessWidget {

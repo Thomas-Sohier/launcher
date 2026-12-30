@@ -245,9 +245,7 @@ their respective publishers; no game is provided with this project.</sub>
   frame generation). Use **L/R** to switch categories, **→/A** to enter a
   category, **←/→** to adjust, **Y** to pin (global) or reset a row
   (per-game), **+** for help, and **B** to return to the sidebar or close. **↑** from the
-  first category or the first row goes to the profiles, **↓** comes back to it. The *Settings ›
-  Library › Global game configuration* row shows how many settings the global
-  profile holds.
+  first category or the first row goes to the profiles, **↓** comes back to it.
 - **Hardware tuning & VRAM limits (*Game configuration › Performance*)**:
   - *Auto-TDP* (with configurable *Auto-TDP min power*, 8 W by default):
     adjusts TDP live during gameplay to hold the FPS limit (fast ramp-up on
@@ -456,9 +454,9 @@ their respective publishers; no game is provided with this project.</sub>
   summary of detected features and backends; a running service shows *Active*),
   and controller-driven rescue actions (*Reset controller*, *Restart the Wi-Fi*,
   *Force stop Steam*, *Export config backup* / restore via `ConfigBackupService`).
-  *Screen off*, *Auto sleep*, *Sleep timer* (countdown to sleep), *Overscan
-  calibration* (interactive corner-bracket modal), *Smart dock mode*, *Charge
-  limit*, *Low battery warning*, *Auto eco mode* (which also switches EPP to
+  *Screen off*, *Auto sleep*, *Sleep timer* (countdown to sleep), *Smart dock
+  mode*, *Charge limit*, *Low battery warning*, *Auto eco mode* (which also
+  switches EPP to
   `power` when available) and *AC / Battery profile* live in
   *Settings › Power & display* (hidden automatically when none of those
   capabilities exist on the machine). The AC / Battery profile sets the TDP and
@@ -751,7 +749,6 @@ ssh <target> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log
 | Key | Default | Effect |
 |---|---|---|
 | `background` / `wallpaper_dim` / `wallpaper_blur` | — / `0.0` / `0.0` | Custom wallpaper path, scrim opacity (`0.0`–`0.8`) and Gaussian blur sigma (`0.0`–`24.0`); dim and blur are omitted when `0.0` |
-| `overscan_safe_area_fraction` | `0.05` | Screen safe-area inset (`0.0`–`0.10`), adjustable via *Settings › Power & display › Overscan calibration* |
 | `accent` | `"#38BDF8"` | Accent / focus color (presets in *Settings › Appearance*: Cyan Bazzite, Steam Blue, Emerald, Amber, Coral, Violet) |
 | `ui_scale` | `1.0` | Global scale (`0.75` to `1.5`) |
 | `animations` | `true` | Interface micro-animations (*Settings › Appearance › Interface animations*); `false`: everything is instant |

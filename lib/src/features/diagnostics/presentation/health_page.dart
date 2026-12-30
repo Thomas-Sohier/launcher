@@ -12,6 +12,7 @@ import 'package:switch_launcher/src/features/settings/presentation/grouped_list.
 import 'package:switch_launcher/src/features/settings/presentation/settings_frame.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/diagnostics_providers.dart';
+import 'package:switch_launcher/src/shared/navigation/focus_scroll_tracker.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 class HealthPage extends ConsumerStatefulWidget {
@@ -40,8 +41,17 @@ class HealthPage extends ConsumerStatefulWidget {
 }
 
 class _HealthPageState extends ConsumerState<HealthPage> {
-  final ScrollController _scrollController = ScrollController();
-  List<GlobalKey> _rowKeys = const [];
+  final FocusScrollTracker _scroll = FocusScrollTracker();
+
+  @override
+  void initState() {
+    super.initState();
+    if ((widget.selectedIndex ?? 0) > 0) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _scrollToSelected(animate: false),
+      );
+    }
+  }
 
   @override
   void didUpdateWidget(covariant HealthPage oldWidget) {
@@ -51,29 +61,14 @@ class _HealthPageState extends ConsumerState<HealthPage> {
     }
   }
 
-  void _scrollToSelected() {
-    if (!mounted || !_scrollController.hasClients) return;
-    final index = widget.selectedIndex;
-    if (index == null) return;
-    if (index == 0) {
-      _scrollController.scrollTo(0, motion: context.motion);
-      return;
-    }
-    final target = index < _rowKeys.length
-        ? _rowKeys[index].currentContext
-        : null;
-    if (target == null) return;
-    Scrollable.ensureVisible(
-      target,
-      alignment: .35,
-      duration: context.motion.medium,
-      curve: context.motion.standard,
-    );
+  void _scrollToSelected({bool animate = true}) {
+    if (!mounted) return;
+    _scroll.scrollTo(widget.selectedIndex, context: context, animate: animate);
   }
 
   @override
   void dispose() {
-    _scrollController.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -138,15 +133,14 @@ class _HealthPageState extends ConsumerState<HealthPage> {
   }
 
   Widget _buildList(List<HealthCheckItem> items, List<ModuleStatus> modules) {
-    if (_rowKeys.length != items.length) {
-      _rowKeys = List<GlobalKey>.generate(items.length, (_) => GlobalKey());
-    }
+    final totalCount = items.length + modules.length;
+    _scroll.pruneTo(totalCount);
     final style = context.style;
     final strings = context.launcher.strings;
     return LauncherScrollbar(
-      controller: _scrollController,
+      controller: _scroll.controller,
       child: SingleChildScrollView(
-        controller: _scrollController,
+        controller: _scroll.controller,
         padding: style.settings.listPadding,
         child: SettingsColumn(
           child: Column(
@@ -160,7 +154,7 @@ class _HealthPageState extends ConsumerState<HealthPage> {
                   children: [
                     for (final (index, item) in items.indexed)
                       KeyedSubtree(
-                        key: _rowKeys[index],
+                        key: _scroll.keyFor(index),
                         child: Touchable(
                           target: TouchItem(TouchArea.settingsRow, index),
                           child: GroupedLine(
@@ -191,11 +185,22 @@ class _HealthPageState extends ConsumerState<HealthPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       for (final (index, module) in modules.indexed)
-                        GroupedLine(
-                          padding: style.connections.tableLinePadding,
-                          first: index == 0,
-                          last: index == modules.length - 1,
-                          child: _ModuleStatusLine(module, strings),
+                        KeyedSubtree(
+                          key: _scroll.keyFor(items.length + index),
+                          child: Touchable(
+                            target: TouchItem(
+                              TouchArea.settingsRow,
+                              items.length + index,
+                            ),
+                            child: GroupedLine(
+                              padding: style.connections.tableLinePadding,
+                              first: index == 0,
+                              last: index == modules.length - 1,
+                              focused:
+                                  widget.selectedIndex == items.length + index,
+                              child: _ModuleStatusLine(module, strings),
+                            ),
+                          ),
                         ),
                     ],
                   ),

@@ -14,6 +14,7 @@ import 'package:switch_launcher/src/features/controllers/application/controllers
 import 'package:switch_launcher/src/features/controllers/models/controllers_touch.dart';
 import 'package:switch_launcher/src/features/diagnostics/application/log_viewer_provider.dart';
 import 'package:switch_launcher/src/features/game_config/models/game_config_touch.dart';
+import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
@@ -35,6 +36,7 @@ import 'package:switch_launcher/src/features/settings/models/remove_confirm_stat
 import 'package:switch_launcher/src/features/settings/models/settings_nav_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_row_touch.dart';
 import 'package:switch_launcher/src/features/settings/models/wifi_band_state.dart';
+import 'package:switch_launcher/src/features/settings/models/wifi_page.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 class TouchRouter extends ShellInput {
@@ -156,6 +158,23 @@ class TouchRouter extends ShellInput {
 
   _TouchAction _selectRoute(ShellMode mode, TouchItem item) {
     final value = item.value;
+    // While the file browser sits over Settings, it owns every touch: clicks
+    // on the sidebar, underlying rows or embedded game config are ignored.
+    if (mode == ShellMode.settings) {
+      if (ref.read(filePanelProvider) case final panel?) {
+        if (item.area != TouchArea.filePanel ||
+            value is! int ||
+            panel.loading ||
+            value < 0 ||
+            value >= panel.rowCount) {
+          return _TouchAction.ignore;
+        }
+        if (panel.selected == value) return _TouchAction.activate;
+        return ref.read(filePanelProvider.notifier).select(value)
+            ? _TouchAction.selected
+            : _TouchAction.ignore;
+      }
+    }
     if (value is GameConfigTouch) {
       if (mode == ShellMode.settings &&
           !ref.read(settingsNavProvider.notifier).focusGameConfig()) {
@@ -244,9 +263,18 @@ class TouchRouter extends ShellInput {
           return _TouchAction.ignore;
         }
         // A switch is flipped by the tap that reaches it.
-        final isSwitch = nav.subPage is ApplicationSubPage
-            ? kApplicationRows[value].kind == ApplicationRowKind.toggle
-            : ref.read(settingsNavProvider).row?.isSwitch ?? false;
+        final isSwitch = switch (nav.subPage) {
+          ApplicationSubPage() =>
+            kApplicationRows[value].kind == ApplicationRowKind.toggle,
+          WifiNetworkSubPage(:final ssid) => switch (ref
+              .read(wifiPageProvider(ssid))
+              ?.items
+              .elementAtOrNull(value)) {
+            WifiPageItem.stays || WifiPageItem.autoConnect => true,
+            _ => false,
+          },
+          _ => ref.read(settingsNavProvider).row?.isSwitch ?? false,
+        };
         return isSwitch
             ? _TouchAction.selectAndActivate
             : _TouchAction.selected;

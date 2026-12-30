@@ -28,6 +28,10 @@ abstract class RowEditor<S> {
   /// How the value at [position] reads, on the row and in the toast.
   String label(S source, int position, AppStrings strings);
 
+  /// How the large step (`L`/`R`) reads in the button hints.
+  String largeStepLabel(S source, AppStrings strings) =>
+      label(source, largeStep, strings);
+
   /// Labels among which the widest sets the room kept on the row.
   List<String> labels(S source, AppStrings strings);
 
@@ -58,6 +62,7 @@ class NumberEditor<S> extends RowEditor<S> {
     this.step = 1,
     this.largeStep = 10,
     this.format = _plain,
+    this.stepLabel,
   });
 
   final int minimum;
@@ -65,6 +70,7 @@ class NumberEditor<S> extends RowEditor<S> {
   final int Function(S source) read;
   final S Function(S source, int value) apply;
   final String Function(int value, AppStrings strings) format;
+  final String Function(int step, AppStrings strings)? stepLabel;
 
   @override
   final int step;
@@ -84,6 +90,9 @@ class NumberEditor<S> extends RowEditor<S> {
   @override
   String label(S source, int position, AppStrings strings) =>
       format(position, strings);
+  @override
+  String largeStepLabel(S source, AppStrings strings) =>
+      (stepLabel ?? format)(largeStep, strings);
   @override
   List<String> labels(S source, AppStrings strings) => [
     format(min(source), strings),

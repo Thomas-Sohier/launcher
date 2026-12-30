@@ -48,3 +48,12 @@ abstract class ConfigValue {
 /// offered one.
 int nearestChoice(Iterable<int> choices, num value) =>
     choices.reduce((a, b) => (a - value).abs() <= (b - value).abs() ? a : b);
+
+/// Clamps a numeric [raw] value to `[min, max]`, returning [fallback] when
+/// missing, not a number, NaN, or infinite.
+double clampFinite(Object? raw, double fallback, double min, double max) {
+  if (raw is! num) return fallback;
+  final value = raw.toDouble();
+  if (!value.isFinite) return fallback;
+  return value.clamp(min, max).toDouble();
+}

@@ -39,7 +39,6 @@ class SettingsView {
   const SettingsView({
     required this.guideBinding,
     required this.gamepadCount,
-    this.detectedGames = '',
     this.windowsGames = 'Disabled',
     this.applications = const [],
     this.system = const SystemInfo(),
@@ -55,14 +54,10 @@ class SettingsView {
     this.appUpdate = const AppUpdateIdle(),
     this.activityStats = ActivityStats.empty,
     this.machine = const MachineValues(),
-    this.globalProfileSettings = 0,
   });
 
   final Binding guideBinding;
   final int gamepadCount;
-
-  /// Outcome of the last game-folder scan, already worded for display.
-  final String detectedGames;
 
   /// What runs Windows executables (`Native`, `wine`, `Disabled`),
   /// untranslated.
@@ -104,9 +99,6 @@ class SettingsView {
   /// Levels, audio output and switches the machine keeps.
   final MachineValues machine;
 
-  /// How many settings the global performance profile holds.
-  final int globalProfileSettings;
-
   SettingsStructure get structure =>
       SettingsStructure(applications: applications, capabilities: capabilities);
 
@@ -115,7 +107,6 @@ class SettingsView {
       other is SettingsView &&
       guideBinding == other.guideBinding &&
       gamepadCount == other.gamepadCount &&
-      detectedGames == other.detectedGames &&
       windowsGames == other.windowsGames &&
       listEquals(applications, other.applications) &&
       system == other.system &&
@@ -130,14 +121,12 @@ class SettingsView {
       wireGuard == other.wireGuard &&
       appUpdate == other.appUpdate &&
       activityStats == other.activityStats &&
-      machine == other.machine &&
-      globalProfileSettings == other.globalProfileSettings;
+      machine == other.machine;
 
   @override
   int get hashCode => Object.hash(
     guideBinding,
     gamepadCount,
-    detectedGames,
     windowsGames,
     Object.hashAll(applications),
     system,
@@ -153,14 +142,12 @@ class SettingsView {
     appUpdate,
     activityStats,
     machine,
-    globalProfileSettings,
   );
 
   /// Same view, told the screen it is drawn on.
   SettingsView withScreenSize(Size? size) => SettingsView(
     guideBinding: guideBinding,
     gamepadCount: gamepadCount,
-    detectedGames: detectedGames,
     windowsGames: windowsGames,
     applications: applications,
     system: system,
@@ -176,6 +163,5 @@ class SettingsView {
     appUpdate: appUpdate,
     activityStats: activityStats,
     machine: machine,
-    globalProfileSettings: globalProfileSettings,
   );
 }

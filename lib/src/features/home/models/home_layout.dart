@@ -7,7 +7,6 @@ class HomeLayout {
   const HomeLayout({
     this.background,
     this.cornerRadiusFraction = 0.012,
-    this.overscanSafeAreaFraction = 0.05,
     this.tileAspectRatio = 1.0,
     this.uiScale = 1.0,
     this.gridColumns = HomeSettings.defaultGridColumns,
@@ -18,7 +17,6 @@ class HomeLayout {
   factory HomeLayout.fromSettings(Settings s) => HomeLayout(
     background: s.home.background,
     cornerRadiusFraction: s.home.cornerRadiusFraction,
-    overscanSafeAreaFraction: s.home.overscanSafeAreaFraction,
     tileAspectRatio: s.home.tileAspectRatio,
     uiScale: s.uiScale,
     gridColumns: s.home.gridColumns,
@@ -28,7 +26,6 @@ class HomeLayout {
 
   final String? background;
   final double cornerRadiusFraction;
-  final double overscanSafeAreaFraction;
   final double tileAspectRatio;
   final double uiScale;
   final int gridColumns;
@@ -40,7 +37,6 @@ class HomeLayout {
       other is HomeLayout &&
       other.background == background &&
       other.cornerRadiusFraction == cornerRadiusFraction &&
-      other.overscanSafeAreaFraction == overscanSafeAreaFraction &&
       other.tileAspectRatio == tileAspectRatio &&
       other.uiScale == uiScale &&
       other.gridColumns == gridColumns &&
@@ -51,7 +47,6 @@ class HomeLayout {
   int get hashCode => Object.hash(
     background,
     cornerRadiusFraction,
-    overscanSafeAreaFraction,
     tileAspectRatio,
     uiScale,
     gridColumns,

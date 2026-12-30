@@ -308,6 +308,8 @@ const _frShell = <String, String>{
       'Sway seulement : la session de jeu est toujours en plein écran',
   'Unclosed quote: nothing was saved':
       'Guillemet non fermé : rien n’a été enregistré',
+  'Nothing after the backslash: nothing was saved':
+      'Rien après la barre oblique inverse : rien n’a été enregistré',
   'No application added yet': 'Aucune application ajoutée',
   'Pick a program or a .desktop file: it gets its own tile on the home screen.':
       'Choisissez un programme ou un fichier .desktop : il aura sa tuile à l’accueil.',

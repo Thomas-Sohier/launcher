@@ -7,7 +7,7 @@ final List<CatDef> _hardwareCategories = [
     'Controllers',
     LucideIcons.layoutGrid,
     subtitle:
-        'TrueStrike controllers, InputPlumber, Guide button, vibration and joystick LED rings',
+        'Controllers, InputPlumber, Guide button, vibration and joystick LED rings',
     zone: 'Hardware & power',
     [
       const RowDef(
@@ -48,14 +48,15 @@ final List<CatDef> _hardwareCategories = [
       ),
       RowDef(
         'Touchpad',
-        title: 'Right touchpad active in launcher',
+        title: 'Right touchpad',
         action: SettingsRowAction.toggleTouchpad,
         unavailable: (v) => _sensorReason(v, PadSensor.touchpad),
-        description: 'Moves the cursor in menus and desktop windows',
+        description:
+            'Moves the cursor in menus and desktop windows · synced with the quick menu',
       ),
       RowDef(
         'Gyroscope',
-        title: 'Gyroscope enabled by default',
+        title: 'Gyroscope',
         action: SettingsRowAction.toggleGyroscope,
         unavailable: (v) => _sensorReason(v, PadSensor.gyroscope),
         description: 'Synced with the quick menu',
@@ -88,7 +89,7 @@ final List<CatDef> _hardwareCategories = [
     'Power & display',
     LucideIcons.zap,
     subtitle:
-        '8.8″ 60/144 Hz panel, smart dock, 80 % limit, AC/Battery profile and Auto Eco mode',
+        'Display, smart dock, charge limit, AC/Battery profile and Auto Eco mode',
     zone: 'Hardware & power',
     [
       const RowDef('Battery life', isSectionHeading: true, divided: false),
@@ -172,7 +173,7 @@ final List<CatDef> _hardwareCategories = [
       ),
       RowDef(
         'Controller low battery warning',
-        title: 'Low battery warning (TrueStrike controllers)',
+        title: 'Low battery warning (controllers)',
         editor: _lowControllerBatteryWarningEditor,
         description: 'Monitors the left and right controllers separately',
       ),
@@ -280,6 +281,7 @@ final List<CatDef> _hardwareCategories = [
           maximum: BatteryEcoSettings.maxThresholdPercent,
           step: 5,
           format: _ecoThresholdLabel,
+          stepLabel: percentLabel,
           read: (s) => s.eco.thresholdPercent,
           apply: (s, percent) =>
               s.copyWith(eco: s.eco.copyWith(thresholdPercent: percent)),
@@ -332,16 +334,6 @@ final List<CatDef> _hardwareCategories = [
               s.copyWith(eco: s.eco.copyWith(brightnessPercent: percent)),
         ),
       ),
-      const RowDef('Performance', title: '', isSectionHeading: true),
-      const RowDef(
-        'Performance profiles',
-        title: 'Open performance & game profiles',
-        icon: LucideIcons.gauge,
-        action: SettingsRowAction.openGameConfig,
-        navigates: true,
-        description:
-            'Manual TDP settings, GPU clock, OptiScaler, MAKO and per-game profiles',
-      ),
       const RowDef('Sleep timer', isSectionHeading: true),
       const RowDef(
         'Sleep timer',
@@ -349,13 +341,6 @@ final List<CatDef> _hardwareCategories = [
         machine: MachineSetting.sleepTimer,
         machineEditor: SleepTimerEditor(_machineOf),
         description: 'Puts the console to sleep after a countdown',
-      ),
-      const RowDef(
-        'Overscan calibration',
-        title: 'Overscan calibration',
-        icon: LucideIcons.maximize,
-        action: SettingsRowAction.calibrateOverscan,
-        description: 'Align corner markers to the visible edges of the screen',
       ),
     ],
   ),

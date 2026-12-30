@@ -40,7 +40,6 @@ constatés sont dans [`BUGS.md`](BUGS.md).
 - [ ] **Fond vidéo** (M7, *roadmap*).
 - [ ] **Plusieurs utilisateurs** : un seul profil aujourd'hui.
 - [x] **Icônes automatiques** : sans `icon`, recherche dans le thème freedesktop et le `Icon=` du `.desktop` correspondant à `exec` (avant repli sur une lettre sur dégradé).
-- [x] **Overscan** : `overscan_safe_area_fraction` réglable via l'écran interactif *Calibrage de l'overscan* (*Paramètres › Énergie et écran*, repères aux coins).
 - [x] **Catégorie Réseau** : *Paramètres › Connexions* (Wi-Fi, Bluetooth,
   WireGuard). L'adresse IP reste dans *Informations système*.
 - [x] **Gestion des applications (vague 3)** : `CatalogSourceKind.local`
@@ -58,9 +57,9 @@ constatés sont dans [`BUGS.md`](BUGS.md).
 - [x] **Page Santé en français** : le backend rend des valeurs typées, que
   `HealthServiceLine` met en mots dans la langue choisie (« 3,2 Go libres
   (8 %) »).
-- [ ] **Pied de page des Paramètres** : « Modifications appliquées en direct… »
-  s'affiche aussi sur les pages en lecture seule (Journal, État du système,
-  Statistiques d'activité).
+- [x] **Pied de page des Paramètres** : « Modifications appliquées en direct… »
+  désormais masqué sur les pages en lecture seule (Journal, État du système,
+  Statistiques d'activité, Informations système, page d'un réseau Wi-Fi).
 - [ ] **Connexions, limites** : pas de réseau Wi-Fi masqué, WEP ou à identifiant
   (802.1X) ; pas d'implémentation hors Linux ni sans NetworkManager.
 - [ ] **Fond d'écran** : couleur unie ou image en config seulement (assombrissement `wallpaper_dim` et flou `wallpaper_blur` gérés dans `config.toml`) ; pas encore de choix dans l'interface.
@@ -69,10 +68,9 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   butée des touches sans effet, **B** depuis *Manettes* ouverte par les
   Paramètres, puis **Y** (oublier, avec confirmation) et **X** (rechercher) sur
   un appareil Bluetooth réel.
-- [ ] **Rouvrir la configuration d'un jeu** : en mode debug seulement, Riverpod
-  signale `setState() called during build` à la deuxième ouverture de la page
-  (`gameConfigHintsProvider` lu dans un `LayoutBuilder`). Sans effet visible
-  relevé ; le test d'audit l'évite en repartant d'une application neuve.
+- [x] **Rouvrir la configuration d'un jeu** : `_GameConfigFooter` extrait en
+  `ConsumerWidget` dédié dans `game_config_view.dart` (plus de `ref.watch` dans
+  le `Builder` sous `LayoutBuilder`).
 - [ ] **Options sur les tuiles dossier** : `X` y sonne la butée. Les dossiers
   restent retirables par leur propre tuile.
 - [ ] **Dossiers imbriqués** : un seul niveau aujourd'hui.

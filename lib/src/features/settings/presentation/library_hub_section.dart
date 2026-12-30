@@ -146,10 +146,16 @@ class _CatalogueLine extends StatelessWidget {
             style: style.text.consoleScreenSubtitle,
           ),
         ),
-        Text(
-          '${strings.text('Last scan')} · '
-          '${last == null ? strings.text('At startup') : strings.sentence(strings.ago(last, now()))}',
-          style: style.text.consoleFooterNote,
+        SizedBox(width: style.surfaces.consoleRowGap),
+        Flexible(
+          child: Text(
+            '${strings.text('Last scan')} · '
+            '${last == null ? strings.text('At startup') : strings.sentence(strings.ago(last, now()))}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.end,
+            style: style.text.consoleFooterNote,
+          ),
         ),
       ],
     );

@@ -31,7 +31,6 @@ show_desktop_button = false
 clock_format = "12h"
 show_date = true
 show_controller_battery = false
-overscan_safe_area_fraction = 0.1
 ui_scale = 1.25
 folder_sources = ["steam", "local"]
 hidden_entries = ["local:h", "local:i"]
@@ -174,7 +173,6 @@ const _everyKeyLoaded = <String, dynamic>{
     r'''clock_format''': r'''12h''',
     r'''show_date''': true,
     r'''show_controller_battery''': false,
-    r'''overscan_safe_area_fraction''': 0.1,
     r'''ui_scale''': 1.25,
     r'''folder_sources''': [r'''steam''', r'''local'''],
     r'''hidden_entries''': [r'''local:h''', r'''local:i'''],
@@ -244,7 +242,6 @@ show_desktop_button = false
 clock_format = '12h'
 show_date = true
 show_controller_battery = false
-overscan_safe_area_fraction = 0.1
 ui_scale = 1.25
 folder_sources = ['steam', 'local']
 hidden_entries = ['local:h', 'local:i']
@@ -307,7 +304,6 @@ const _invalidLoaded = <String, dynamic>{
     r'''clock_format''': r'''24h''',
     r'''show_date''': false,
     r'''show_controller_battery''': true,
-    r'''overscan_safe_area_fraction''': 0.05,
     r'''ui_scale''': 1.5,
     r'''folder_sources''': <String>[],
     r'''hidden_entries''': <String>[],
@@ -375,7 +371,6 @@ show_desktop_button = true
 clock_format = '24h'
 show_date = false
 show_controller_battery = true
-overscan_safe_area_fraction = 0.05
 ui_scale = 1.5
 folder_sources = []
 hidden_entries = []
@@ -438,7 +433,6 @@ const _emptyLoaded = <String, dynamic>{
     r'''clock_format''': r'''24h''',
     r'''show_date''': false,
     r'''show_controller_battery''': true,
-    r'''overscan_safe_area_fraction''': 0.05,
     r'''ui_scale''': 1.0,
     r'''folder_sources''': <String>[],
     r'''hidden_entries''': <String>[],
@@ -506,7 +500,6 @@ show_desktop_button = true
 clock_format = '24h'
 show_date = false
 show_controller_battery = true
-overscan_safe_area_fraction = 0.05
 ui_scale = 1.0
 folder_sources = []
 hidden_entries = []
@@ -559,11 +552,13 @@ const _badValueOutcomes = <String, String>{
   r'''accent''':
       r'''#38BDF8 | throws | throws | throws | throws | throws | throws''',
   r'''corner_radius_fraction''':
-      r'''throws | throws | -5.0 | 13.0 | 999999.0 | 2.6 | throws''',
+      r'''throws | throws | 0.0 | 0.5 | 0.5 | 0.5 | throws''',
   r'''tile_aspect_ratio''':
-      r'''throws | throws | -5.0 | 13.0 | 999999.0 | 2.6 | throws''',
-  r'''launch_timeout_ms''': r'''8000 | 8000 | -5 | 13 | 999999 | 8000 | 8000''',
-  r'''close_timeout_ms''': r'''5000 | 5000 | -5 | 13 | 999999 | 5000 | 5000''',
+      r'''throws | throws | 0.25 | 4.0 | 4.0 | 2.6 | throws''',
+  r'''launch_timeout_ms''':
+      r'''8000 | 8000 | 8000 | 13 | 999999 | 8000 | 8000''',
+  r'''close_timeout_ms''':
+      r'''5000 | 5000 | 5000 | 13 | 999999 | 5000 | 5000''',
   r'''launcher_workspace''':
       r'''throws | throws | -5 | 13 | 999999 | throws | throws''',
   r'''app_workspace''':
@@ -586,8 +581,6 @@ const _badValueOutcomes = <String, String>{
       r'''throws | true | throws | throws | throws | throws | throws''',
   r'''show_controller_battery''':
       r'''throws | true | throws | throws | throws | throws | throws''',
-  r'''overscan_safe_area_fraction''':
-      r'''throws | throws | -5.0 | 13.0 | 999999.0 | 2.6 | throws''',
   r'''ui_scale''': r'''throws | throws | 0.75 | 1.5 | 1.5 | 1.5 | throws''',
   r'''folder_sources''':
       r'''throws | throws | throws | throws | throws | throws | [a, 1]''',

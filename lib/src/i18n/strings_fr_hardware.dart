@@ -15,8 +15,7 @@ const _frHardware = <String, String>{
   'Preserves battery health while the console stays plugged in or docked':
       'Préserve la batterie lorsque la console reste branchée ou sur dock',
   'Low battery warning (console)': 'Alerte batterie faible (console)',
-  'Low battery warning (TrueStrike controllers)':
-      'Alerte batterie faible (manettes TrueStrike)',
+  'Low battery warning (controllers)': 'Alerte batterie faible (manettes)',
   'Monitors the left and right controllers separately':
       'Surveille séparément les contrôleurs gauche et droit',
   'Automatic AC / Battery switching': 'Bascule automatique Secteur / Batterie',
@@ -110,9 +109,6 @@ const _frHardware = <String, String>{
   'Trigger threshold': 'Seuil de déclenchement',
   'TDP cap in Eco mode': 'Plafond TDP en mode Éco',
   'Frame rate limit in Eco mode': 'Limite d’images en mode Éco',
-  'Open performance & game profiles': 'Ouvrir Perfs & profils jeux',
-  'Manual TDP settings, GPU clock, OptiScaler, MAKO and per-game profiles':
-      'Réglages TDP manuels, horloge GPU, OptiScaler, MAKO et profils par titre',
   // System hub.
   'Launcher settings reset': 'Paramètres du launcher réinitialisés',
   'Interface language': 'Langue de l’interface',
@@ -227,6 +223,7 @@ const _frHardware = <String, String>{
   'Left paddle (L5)': 'Palette gauche (L5)',
   'Right paddle (R4)': 'Palette droite (R4)',
   'Right paddle (R5)': 'Palette droite (R5)',
+  'Right paddle 3': 'Palette droite 3',
   'Stats hidden': 'Masquées',
   'Unpin': 'Désépingler',
   'Turn MAKO on first': 'Activez d’abord MAKO',

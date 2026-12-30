@@ -692,7 +692,6 @@ void main() {
         if (file.existsSync()) {
           final metrics = ResponsiveMetrics.of(
             Size(w, h),
-            overscanFraction: home.overscanSafeAreaFraction,
             tileAspectRatio: home.tileAspectRatio,
             cornerRadiusFraction: home.cornerRadiusFraction,
             uiScale: uiScale,
@@ -1184,7 +1183,6 @@ void main() {
     bool rumbleControl = false,
     bool hasControllerProfile = true,
     bool hasDesktopMode = true,
-    EnhancementGaps missingEnhancements = const {},
     Map<String, String> enhancements = const {},
     String language = 'en',
     List<ConnectionEntry>? connections,
@@ -1224,7 +1222,6 @@ void main() {
           view: SettingsView(
             guideBinding: Binding.guideButton(),
             gamepadCount: gamepadCount,
-            detectedGames: '12 games',
             system: system,
             address: address,
             screenSize: screenSize,
@@ -1237,7 +1234,6 @@ void main() {
               rumbleControl: rumbleControl,
               hasControllerProfile: hasControllerProfile,
               hasDesktopMode: hasDesktopMode,
-              missingEnhancements: missingEnhancements,
             ),
             chargeLimit: chargeLimit,
             radios: radios,
@@ -2880,7 +2876,7 @@ void main() {
     ),
   );
   testWidgets(
-    'Tiles per row being set 1920x1080',
+    'Home row limit being set 1920x1080',
     (t) => capture(
       t,
       'settings_row_limit_1920x1080',
@@ -2888,7 +2884,7 @@ void main() {
       1080,
       settings(
         categoryIndex: catIndex('Home'),
-        rowIndex: rowIndexOf('Home', 'Tiles per row'),
+        rowIndex: rowIndexOf('Home', 'Home row limit'),
         onContent: true,
         editValue: 24,
       ),
@@ -3773,7 +3769,7 @@ void main() {
       'mockup_17_library_bottom',
       mockLibraryPage(
         'Library',
-        rowIndex: rowIndexOf('Library', 'Global game configuration'),
+        rowIndex: rowIndexOf('Library', 'Refresh the catalogue'),
         library: mockLibrary,
       ),
     ),

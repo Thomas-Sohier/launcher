@@ -185,13 +185,13 @@ class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
   /// Met à jour uniquement les paramètres globaux (Settings) et persiste sur le disque.
   Future<void> saveSettings(Settings newSettings) {
     final requested = state.value;
-    if (requested == null) return Future<void>.value();
     final loader = _loader;
     return _enqueue(() async {
-      final current = _current(requested);
-      if (current == null) return;
+      if (requested == null && !ref.mounted) return;
+      final loaded = requested ?? await future;
+      final current = _current(loaded) ?? loaded;
       final settings = Settings.merge(
-        requested.settings,
+        requested?.settings ?? const Settings(),
         current.settings,
         newSettings,
       );

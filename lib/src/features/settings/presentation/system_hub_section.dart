@@ -13,6 +13,7 @@ import 'package:switch_launcher/src/features/settings/models/settings_model.dart
 import 'package:switch_launcher/src/features/settings/presentation/connection_widgets.dart';
 import 'package:switch_launcher/src/features/settings/presentation/grouped_list.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_rows.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/diagnostics_providers.dart';
 import 'package:switch_launcher/src/providers/system_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
@@ -185,9 +186,13 @@ class _StorageCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (SettingsRowsScope.of(context).preview != null) {
+      return const SizedBox.shrink();
+    }
+    final volumes = ref.watch(storageVolumesProvider).value ?? const [];
+    if (volumes.isEmpty) return const SizedBox.shrink();
     final style = context.style.connections;
     final strings = context.launcher.strings;
-    final volumes = ref.watch(storageVolumesProvider).value ?? const [];
     return DecoratedBox(
       decoration: style.tableCard(focused: focused),
       child: Column(
@@ -198,45 +203,69 @@ class _StorageCard extends ConsumerWidget {
               padding: style.tableLinePadding,
               first: index == 0,
               last: index == volumes.length - 1,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          volume.label == 'Internal'
-                              ? strings.text('Internal')
-                              : volume.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: style.tableValue,
-                        ),
-                        Text(
-                          strings.text(switch (volume.kind) {
-                            hw.StorageVolumeKind.internal => 'Internal',
-                            hw.StorageVolumeKind.sdCard => 'SD card',
-                            hw.StorageVolumeKind.usb => 'USB drive',
-                            hw.StorageVolumeKind.other => 'Other',
-                          }),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: style.serviceDetail,
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(width: style.tableGap),
-                  if (volume.totalBytes > 0)
-                    Text(
-                      strings.diskFree(volume.freeBytes, volume.totalBytes),
-                      style: style.serviceState,
-                    ),
-                ],
+              child: _StorageVolumeLine(
+                volume: volume,
+                style: style,
+                strings: strings,
               ),
             ),
         ],
       ),
+    );
+  }
+}
+
+class _StorageVolumeLine extends StatelessWidget {
+  const _StorageVolumeLine({
+    required this.volume,
+    required this.style,
+    required this.strings,
+  });
+
+  final hw.StorageVolume volume;
+  final ConnectionsStyle style;
+  final AppStrings strings;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = volume.label == 'Internal'
+        ? strings.text('Internal')
+        : volume.label;
+    final kindLabel = strings.text(switch (volume.kind) {
+      hw.StorageVolumeKind.internal => 'Internal',
+      hw.StorageVolumeKind.sdCard => 'SD card',
+      hw.StorageVolumeKind.usb => 'USB drive',
+      hw.StorageVolumeKind.other => 'Other',
+    });
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style.tableValue,
+              ),
+              if (kindLabel != title)
+                Text(
+                  kindLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: style.serviceDetail,
+                ),
+            ],
+          ),
+        ),
+        SizedBox(width: style.tableGap),
+        if (volume.totalBytes > 0)
+          Text(
+            strings.diskFree(volume.freeBytes, volume.totalBytes),
+            style: style.serviceState,
+          ),
+      ],
     );
   }
 }

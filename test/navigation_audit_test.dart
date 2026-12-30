@@ -889,7 +889,13 @@ void main() {
       'health': () => page('System', 'System health'),
       'logs': () => page('System', 'Logs'),
       'information': () => page('System', 'System information'),
-      'embedded profile': () => page('Library', 'Global game configuration'),
+      'embedded profile': () {
+        a.shell.openSettings();
+        final index = kSettingsSchema.indexWhere((c) => c.embedsGameConfig);
+        a.settings
+          ..selectCategory(index)
+          ..intoContent();
+      },
       'controllers': () => a.shell.openControllers(),
       'profile': () => a.shell.openGameConfig(
         game: a.container.read(catalogApplicationsProvider).first,
@@ -1045,7 +1051,6 @@ void main() {
           await page('Profile', 'Activity statistics');
           await page('Library', 'Game folders');
           await page('Library', 'Add a game folder…');
-          await page('Library', 'Global game configuration');
           await page('Connections', 'Wi-Fi networks');
           await page('Connections', 'Bluetooth devices');
           await page('Connections', 'WireGuard tunnels');

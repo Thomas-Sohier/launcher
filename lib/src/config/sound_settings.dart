@@ -19,7 +19,7 @@ class SoundSettings extends ConfigValue {
 
   factory SoundSettings.fromMap(Map<String, dynamic> m) => SoundSettings(
     effects: (m['sound_effects'] as bool?) ?? true,
-    volume: ((m['sound_volume'] as num?)?.toDouble() ?? 0.7).clamp(0.0, 1.0),
+    volume: clampFinite(m['sound_volume'] as num?, 0.7, 0.0, 1.0),
     device: switch (m['sound_device']) {
       final String device when device.trim().isNotEmpty => device.trim(),
       _ => 'default',

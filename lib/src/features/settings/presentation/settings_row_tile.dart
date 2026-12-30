@@ -86,18 +86,21 @@ class SettingRowTile extends StatelessWidget {
     },
   );
 
-  Widget _segments(int position) => ConsoleSegmentedControl<int>(
-    label: row.label,
-    value: position,
-    valueLabel: row.value,
-    focused: row.focused,
-    disabledReason: row.disabledReason,
-    options: [
-      for (final (index, label) in row.options.indexed)
-        ConsoleSegmentedOption(value: index, label: label),
-    ],
-    onChanged: row.onChanged,
-  );
+  Widget _segments(int position) {
+    final start = row.max - row.options.length + 1;
+    return ConsoleSegmentedControl<int>(
+      label: row.label,
+      value: position,
+      valueLabel: row.value,
+      focused: row.focused,
+      disabledReason: row.disabledReason,
+      options: [
+        for (final (index, label) in row.options.indexed)
+          ConsoleSegmentedOption(value: start + index, label: label),
+      ],
+      onChanged: row.onChanged,
+    );
+  }
 
   Widget _stepper() => RowControl(
     label: row.label,

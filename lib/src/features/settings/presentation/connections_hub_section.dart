@@ -463,7 +463,10 @@ class _NearbyNetwork extends StatelessWidget {
             ],
           ),
         ),
-        if (!entry.isBlocked) _Pill(strings.text('Connect')),
+        if (!entry.isBlocked) ...[
+          SizedBox(width: connections.columnGap),
+          _Pill(strings.text('Connect')),
+        ],
         if (entry.hasPage) ...[
           SizedBox(width: connections.pillGap),
           SizedBox.square(
@@ -539,6 +542,7 @@ class _Device extends StatelessWidget {
             ],
           ),
         ),
+        SizedBox(width: connections.columnGap),
         _Pill(
           entry.busy
               ? '…'

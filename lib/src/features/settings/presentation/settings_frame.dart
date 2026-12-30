@@ -123,7 +123,15 @@ class _BarReadings extends StatelessWidget {
             color: colors.accent,
           ),
           inner,
-          Text(tunnel, style: figure.copyWith(color: colors.accent)),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: settings.sidebarWidth),
+            child: Text(
+              tunnel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: figure.copyWith(color: colors.accent),
+            ),
+          ),
           gap,
         ],
         NetworkStatusIcon(
@@ -168,13 +176,14 @@ class SettingsFooterBar extends StatelessWidget {
 
   final List<SettingsHint> hints;
 
-  /// Remark at the left (an AppStrings key).
-  final String note;
+  /// Remark at the left (an AppStrings key); null hides it on read-only pages.
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
     final style = context.style;
     final settings = style.settings;
+    final note = this.note;
     return Container(
       height: settings.footerHeight,
       padding: EdgeInsets.symmetric(
@@ -183,14 +192,17 @@ class SettingsFooterBar extends StatelessWidget {
       decoration: style.surfaces.footerBar,
       child: Row(
         children: [
-          Expanded(
-            child: Text(
-              context.launcher.strings.text(note),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: style.text.consoleFooterNote,
-            ),
-          ),
+          if (note != null && note.isNotEmpty)
+            Expanded(
+              child: Text(
+                context.launcher.strings.text(note),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style.text.consoleFooterNote,
+              ),
+            )
+          else
+            const Spacer(),
           for (final hint in hints) ...[
             SizedBox(width: settings.footerHintGap),
             Padding(

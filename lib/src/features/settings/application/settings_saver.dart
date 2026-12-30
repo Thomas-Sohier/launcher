@@ -18,16 +18,18 @@ class SettingsSaver {
   Future<bool> save(Settings settings, String confirmation) async {
     try {
       await _ref.read(configProvider.notifier).saveSettings(settings);
-      _ref.read(toastProvider.notifier).show(confirmation);
+      if (_ref.mounted) _ref.read(toastProvider.notifier).show(confirmation);
       return true;
     } catch (error) {
-      _ref
-          .read(toastProvider.notifier)
-          .error(
-            _ref
-                .read(stringsProvider)
-                .labelled('Could not save setting', error),
-          );
+      if (_ref.mounted) {
+        _ref
+            .read(toastProvider.notifier)
+            .error(
+              _ref
+                  .read(stringsProvider)
+                  .labelled('Could not save setting', error),
+            );
+      }
       return false;
     }
   }

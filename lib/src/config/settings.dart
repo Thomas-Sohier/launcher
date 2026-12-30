@@ -150,9 +150,7 @@ class Settings extends ConfigValue {
       guideBinding: (m['guide_binding'] as String?) ?? 'GAMEPAD_BTN_MODE',
       fallbackBindings: fallbacks,
       accent: parseColor(m['accent'] as String?, const Color(0xFF38BDF8)),
-      uiScale: ((m['ui_scale'] as num?)?.toDouble() ?? 1.0)
-          .clamp(minUiScale, maxUiScale)
-          .toDouble(),
+      uiScale: clampFinite(m['ui_scale'] as num?, 1.0, minUiScale, maxUiScale),
       animations: (m['animations'] as bool?) ?? true,
       language: const {'auto', 'fr', 'en'}.contains(m['language'])
           ? m['language'] as String
@@ -175,7 +173,10 @@ class Settings extends ConfigValue {
         _ => defaultQuickPins,
       },
       quickMenuComplete: (m['quick_menu_complete'] as bool?) ?? false,
-      trackPlayTime: (m['track_play_time'] as bool?) ?? true,
+      trackPlayTime: switch (m['track_play_time']) {
+        final bool v => v,
+        _ => true,
+      },
       ledMode: LedMode.values.asNameMap()[m['led_mode']] ?? LedMode.off,
       rumbleIntensity:
           RumbleIntensity.values.asNameMap()[m['rumble_intensity']] ??
@@ -298,7 +299,6 @@ class Settings extends ConfigValue {
       },
       'show_date': statusBar.showDate,
       'show_controller_battery': statusBar.showControllerBattery,
-      'overscan_safe_area_fraction': home.overscanSafeAreaFraction,
       'ui_scale': uiScale,
       'folder_sources': home.folderSources.toList(growable: false),
       'hidden_entries': home.hiddenEntryIds.toList(growable: false),

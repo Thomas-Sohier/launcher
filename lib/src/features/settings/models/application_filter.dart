@@ -4,6 +4,7 @@
 // An unknown program counts as an application, unless it is a Windows
 // executable, a Steam game or a file from a folder of games.
 
+import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
 
@@ -22,17 +23,20 @@ enum ApplicationFilter {
       this == all || applicationKind(entry) == this;
 }
 
-const _media = [
+const _media = {
   'kodi', 'plex', 'jellyfin', 'vlc', 'mpv', 'spotify', 'youtube', //
   'vacuumtube', 'freetube', 'stremio', 'moonlight', 'nightjar', 'chiaki',
   'netflix', 'twitch', 'tidal', 'deezer', 'celluloid',
-];
+};
 
-const _games = [
+const _games = {
   'retroarch', 'dolphin', 'ppsspp', 'mgba', 'pcsx2', 'rpcs3', 'cemu', //
   'ryujinx', 'duckstation', 'melonds', 'heroic', 'lutris', 'bottles',
   'steam', 'prismlauncher', 'emudeck', 'es-de', 'itch',
-];
+};
+
+final _wordSplit = RegExp(r'[^a-z0-9]+');
+final _esDePattern = RegExp(r'(?<![a-z0-9])es-de(?![a-z0-9])');
 
 /// [ApplicationFilter.games], `media` or `apps`.
 ApplicationFilter applicationKind(MenuEntry entry) {
@@ -41,12 +45,15 @@ ApplicationFilter applicationKind(MenuEntry entry) {
   }
   final words = [
     entry.title,
-    entry.exec.split('/').last,
+    p.basename(entry.exec),
     ...entry.args,
   ].join(' ').toLowerCase();
-  if (_media.any(words.contains)) return ApplicationFilter.media;
-  if (_games.any(words.contains)) return ApplicationFilter.games;
-  return entry.exec.split('/').any((part) => _gameFolders.contains(part))
+  final tokens = words.split(_wordSplit).where((t) => t.isNotEmpty).toSet();
+  bool matches(String name) =>
+      name == 'es-de' ? _esDePattern.hasMatch(words) : tokens.contains(name);
+  if (_media.any(matches)) return ApplicationFilter.media;
+  if (_games.any(matches)) return ApplicationFilter.games;
+  return p.split(entry.exec).any(_gameFolders.contains)
       ? ApplicationFilter.games
       : ApplicationFilter.apps;
 }

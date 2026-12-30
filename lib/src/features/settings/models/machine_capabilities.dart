@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 
 /// What this machine can do: which Settings rows exist on it.
 @immutable
@@ -15,7 +14,6 @@ class MachineCapabilities {
     this.hasControllerProfile = false,
     this.hasDesktopMode = false,
     this.hasStorageVolumes = false,
-    this.missingEnhancements = const {},
   });
 
   /// The launcher switches the idle screen off itself here.
@@ -48,9 +46,6 @@ class MachineCapabilities {
   /// At least one real storage volume was reported by the storage backend.
   final bool hasStorageVolumes;
 
-  /// What this machine lacks of the graphics enhancements.
-  final EnhancementGaps missingEnhancements;
-
   @override
   bool operator ==(Object other) =>
       other is MachineCapabilities &&
@@ -63,8 +58,7 @@ class MachineCapabilities {
       rumbleControl == other.rumbleControl &&
       hasControllerProfile == other.hasControllerProfile &&
       hasDesktopMode == other.hasDesktopMode &&
-      hasStorageVolumes == other.hasStorageVolumes &&
-      mapEquals(missingEnhancements, other.missingEnhancements);
+      hasStorageVolumes == other.hasStorageVolumes;
 
   @override
   int get hashCode => Object.hash(
@@ -78,6 +72,5 @@ class MachineCapabilities {
     hasControllerProfile,
     hasDesktopMode,
     hasStorageVolumes,
-    Object.hashAllUnordered(missingEnhancements.keys),
   );
 }

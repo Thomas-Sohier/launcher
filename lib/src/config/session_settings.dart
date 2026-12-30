@@ -22,7 +22,7 @@ class SessionSettings extends ConfigValue {
   factory SessionSettings.fromMap(Map<String, dynamic> m) {
     Duration ms(String key, Duration fallback) {
       final v = m[key];
-      return v is int ? Duration(milliseconds: v) : fallback;
+      return v is int && v > 0 ? Duration(milliseconds: v) : fallback;
     }
 
     return SessionSettings(

@@ -31,7 +31,6 @@ import 'package:switch_launcher/src/features/settings/application/connection_act
 import 'package:switch_launcher/src/features/settings/application/library_summary_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_saver.dart';
-import 'package:switch_launcher/src/features/settings/models/overscan_calibration_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_port.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_provider.dart';
@@ -90,9 +89,11 @@ abstract class _SettingsActionsBase {
   ) async {
     try {
       await ref.read(configProvider.notifier).saveSections(change);
-      _toast(confirmation);
+      if (ref.mounted) _toast(confirmation);
     } catch (error) {
-      _fail(_strings.labelled('Could not save setting', error));
+      if (ref.mounted) {
+        _fail(_strings.labelled('Could not save setting', error));
+      }
     }
   }
 }
@@ -114,7 +115,6 @@ class SettingsActions extends _SettingsActionsBase
       case SettingsRowAction.toggleChargeLimit:
         await _toggleChargeLimit();
       case SettingsRowAction.openControllers:
-      case SettingsRowAction.openGameConfig:
         // Leaving Settings is the shell's business: `SettingsInput` routes this
         // intent instead of running a side effect here.
         break;
@@ -183,19 +183,6 @@ class SettingsActions extends _SettingsActionsBase
                 RemoveTarget.interfaceSettings,
                 '',
                 name: '',
-              ),
-            );
-      case SettingsRowAction.calibrateOverscan:
-        final current = ref
-            .read(settingsProvider)
-            .home
-            .overscanSafeAreaFraction;
-        ref
-            .read(modalProvider.notifier)
-            .show(
-              OverscanCalibrationState(
-                initialFraction: current,
-                fraction: current,
               ),
             );
     }

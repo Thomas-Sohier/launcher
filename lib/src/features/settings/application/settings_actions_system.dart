@@ -151,7 +151,11 @@ mixin _SettingsActionsSystem on _SettingsActionsBase {
           await _saveVirtualController(position);
         case MachineSetting.sleepTimer:
           final minutes = sleepTimerMinutesChoices.elementAtOrNull(position);
-          if (minutes == null) return;
+          final current = switch (ref.read(sleepTimerProvider)) {
+            SleepTimerOff() => 0,
+            SleepTimerActive(:final total) => total.inMinutes,
+          };
+          if (minutes == null || minutes == current) return;
           ref.read(sleepTimerProvider.notifier).setMinutes(minutes);
         case MachineSetting.refreshRate:
           final machine = ref.read(settingsViewProvider).machine;
@@ -200,14 +204,29 @@ mixin _SettingsActionsSystem on _SettingsActionsBase {
       }
     }
     try {
-      await ref.read(configProvider.notifier).saveGuideBinding(learned);
-      _input.setBindings([learned, ...fallback]);
-      if (ref.mounted) {
-        _toast(_strings.labelled('Guide set to', learned.describe()));
+      try {
+        await ref.read(configProvider.notifier).saveGuideBinding(learned);
+      } catch (error) {
+        if (ref.mounted) {
+          _fail(
+            _strings.labelled('Guide learned but could not be saved', error),
+          );
+        }
+        return;
       }
-    } catch (error) {
-      if (ref.mounted) {
-        _fail(_strings.labelled('Guide learned but could not be saved', error));
+      if (!ref.mounted) return;
+      try {
+        _input.setBindings([learned, ...fallback]);
+        _toast(_strings.labelled('Guide set to', learned.describe()));
+      } catch (error, st) {
+        Log.settings.warning(
+          'Guide saved but could not update bindings',
+          error,
+          st,
+        );
+        if (ref.mounted) {
+          _fail(_strings.labelled('Could not change the setting', error));
+        }
       }
     } finally {
       if (clearSettingsLearning && ref.mounted) {
@@ -219,18 +238,27 @@ mixin _SettingsActionsSystem on _SettingsActionsBase {
   /// Saves the value set on [row], at [position] of its editor; an unchanged
   /// value writes nothing.
   Future<void> saveEdit(RowDef row, int position) async {
-    if (row.machine case final setting?) return _saveMachine(setting, position);
+    if (row.machine case final setting?) {
+      var clamped = position;
+      if (row.machineEditor case final editor?) {
+        final view = ref.read(settingsViewProvider);
+        clamped = position.clamp(editor.min(view), editor.max(view));
+      }
+      return _saveMachine(setting, clamped);
+    }
     final editor = row.editor;
     final settings = ref.read(settingsProvider);
-    if (editor == null || editor.position(settings) == position) return;
-    final next = editor.write(settings, position);
+    if (editor == null) return;
+    final clamped = position.clamp(editor.min(settings), editor.max(settings));
+    if (editor.position(settings) == clamped) return;
+    final next = editor.write(settings, clamped);
     // A new language confirms in that language.
     final strings = next.language == settings.language
         ? _strings
         : AppStrings(next.language);
     final confirmation = strings.labelled(
       row.displayLabel,
-      editor.label(settings, position, strings),
+      editor.label(settings, clamped, strings),
     );
     await _save(next, confirmation);
   }
@@ -269,32 +297,13 @@ mixin _SettingsActionsSystem on _SettingsActionsBase {
             maxLength: math.max(24, name.characters.length),
           ),
         );
+    if (!ref.mounted) return;
     final next = answer?.trim();
     if (next == null || next == name) return;
     final settings = ref.read(settingsProvider);
     await _save(
       settings.copyWith(user: settings.user.copyWith(name: next)),
       _strings.labelled('Name', next),
-    );
-  }
-
-  /// Saves the calibrated overscan safe-area fraction (`overscan_safe_area_fraction`).
-  Future<void> setOverscan(double fraction) {
-    final clamped =
-        ((fraction.clamp(
-                  OverscanCalibrationState.minFraction,
-                  OverscanCalibrationState.maxFraction,
-                ) *
-                1000)
-            .round()) /
-        1000;
-    final settings = ref.read(settingsProvider);
-    final label = '${(clamped * 100).toStringAsFixed(1)} %';
-    return _save(
-      settings.copyWith(
-        home: settings.home.copyWith(overscanSafeAreaFraction: clamped),
-      ),
-      _strings.labelled('Overscan margin', label),
     );
   }
 

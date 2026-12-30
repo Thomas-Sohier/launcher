@@ -14,7 +14,6 @@ import 'package:launcher_ui/launcher_ui.dart' show mockupPixel, screenUnit;
 
 @immutable
 class ResponsiveMetrics {
-  static const double _defaultOverscan = 0.05;
   static const double _defaultTileAspectRatio = 1; // Jaquettes carrées
   static const double _defaultCornerRadius = 0.012;
 
@@ -52,8 +51,7 @@ class ResponsiveMetrics {
   /// Responsive unit: 1.0 at the 1080p reference.
   final double scale;
 
-  /// Side margin of the top bar, from `overscan_safe_area_fraction`: the
-  /// mock-up's 28 px at the default 5 %.
+  /// Side margin of the top bar (28 px at the 720p mock-up scale).
   final double safeInset;
 
   /// Side margin of the footer.
@@ -151,7 +149,6 @@ class ResponsiveMetrics {
 
   factory ResponsiveMetrics.of(
     Size size, {
-    double overscanFraction = _defaultOverscan,
     double tileAspectRatio = _defaultTileAspectRatio,
     double cornerRadiusFraction = _defaultCornerRadius,
     double uiScale = 1.0,
@@ -163,9 +160,7 @@ class ResponsiveMetrics {
     final scale = screenUnit(size, uiScale);
     final px = mockupPixel * scale;
 
-    final safeInset = (_pxSafeInset * px * overscanFraction / _defaultOverscan)
-        .clamp(8.0, 96.0)
-        .toDouble();
+    final safeInset = (_pxSafeInset * px).clamp(8.0, 96.0).toDouble();
     final marginScale = safeInset / _pxSafeInset;
     final statusBarHeight = _pxStatusBar * px;
     final titleBandHeight = (_pxTitleLine + _pxTitleGap) * px;

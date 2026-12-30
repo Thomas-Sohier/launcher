@@ -208,8 +208,8 @@ class ConfigLoader {
   /// 2. Force l'écriture disque physique (flush: true)
   /// 3. Remplace la cible via l'appel système renameat(2) (atomique sur Linux)
   Future<void> _atomicWrite(File target, String content) async {
-    _lastText = content;
     await writeText(target, content);
+    _lastText = content;
   }
 
   /// L'écriture de [_atomicWrite] sur le disque.
@@ -220,7 +220,14 @@ class ConfigLoader {
         '${target.path}.tmp.${pid}_${DateTime.now().microsecondsSinceEpoch}';
     final tmpFile = File(tmpPath);
 
-    await tmpFile.writeAsString(content, flush: true);
-    await tmpFile.rename(target.path);
+    try {
+      await tmpFile.writeAsString(content, flush: true);
+      await tmpFile.rename(target.path);
+    } catch (_) {
+      try {
+        if (await tmpFile.exists()) await tmpFile.delete();
+      } catch (_) {}
+      rethrow;
+    }
   }
 }

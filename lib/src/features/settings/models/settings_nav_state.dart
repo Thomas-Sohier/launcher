@@ -170,11 +170,23 @@ sealed class SettingsActivity {
 
 final class Browsing extends SettingsActivity {
   const Browsing();
+
+  @override
+  bool operator ==(Object other) => other is Browsing;
+
+  @override
+  int get hashCode => runtimeType.hashCode;
 }
 
 /// Waiting for the gesture that becomes the Guide button.
 final class LearningButton extends SettingsActivity {
   const LearningButton();
+
+  @override
+  bool operator ==(Object other) => other is LearningButton;
+
+  @override
+  int get hashCode => runtimeType.hashCode;
 }
 
 /// Setting a value, not saved yet.
@@ -201,6 +213,12 @@ sealed class SettingsCursor {
 
 final class SidebarCursor extends SettingsCursor {
   const SidebarCursor();
+
+  @override
+  bool operator ==(Object other) => other is SidebarCursor;
+
+  @override
+  int get hashCode => runtimeType.hashCode;
 }
 
 final class ContentCursor extends SettingsCursor {

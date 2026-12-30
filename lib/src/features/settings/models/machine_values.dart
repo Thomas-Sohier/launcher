@@ -193,9 +193,18 @@ class RefreshRateEditor<S> extends RowEditor<S> {
   @override
   S write(S source, int position) => source;
   @override
-  String label(S source, int position, AppStrings strings) => position < 0
-      ? (machine(source).refreshRate == 0 ? strings.text('Dynamic') : '')
-      : '${machine(source).screenRates[position]} Hz';
+  String label(S source, int position, AppStrings strings) {
+    final values = machine(source);
+    if (position < 0) {
+      final refreshRate = values.refreshRate;
+      if (refreshRate == 0) return strings.text('Dynamic');
+      if (refreshRate != null && refreshRate > 0) return '$refreshRate Hz';
+      return '';
+    }
+    final rate = values.screenRates.elementAtOrNull(position);
+    return rate == null ? '' : '$rate Hz';
+  }
+
   @override
   List<String> labels(S source, AppStrings strings) => [
     for (final rate in machine(source).screenRates) '$rate Hz',

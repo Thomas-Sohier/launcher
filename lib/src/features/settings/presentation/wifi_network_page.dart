@@ -17,6 +17,7 @@ import 'package:switch_launcher/src/features/settings/presentation/settings_row_
 import 'package:switch_launcher/src/features/settings/presentation/settings_sections.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
+import 'package:switch_launcher/src/shared/navigation/focus_scroll_tracker.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 class WifiNetworkPage extends ConsumerStatefulWidget {
@@ -37,10 +38,7 @@ class WifiNetworkPage extends ConsumerStatefulWidget {
 }
 
 class _WifiNetworkPageState extends ConsumerState<WifiNetworkPage> {
-  final ScrollController _scrollController = ScrollController();
-  final Map<WifiPageItem, GlobalKey> _itemKeys = {
-    for (final item in WifiPageItem.values) item: GlobalKey(),
-  };
+  final FocusScrollTracker _scroll = FocusScrollTracker();
 
   @override
   void initState() {
@@ -61,8 +59,12 @@ class _WifiNetworkPageState extends ConsumerState<WifiNetworkPage> {
   @override
   void didUpdateWidget(covariant WifiNetworkPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.fixedNav?.rowIndex != oldWidget.fixedNav?.rowIndex ||
-        widget.ssid != oldWidget.ssid) {
+    if (widget.ssid != oldWidget.ssid) {
+      _scroll.resetKeys();
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _scrollToSelected(animate: false),
+      );
+    } else if (widget.fixedNav?.rowIndex != oldWidget.fixedNav?.rowIndex) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _scrollToSelected(animate: false),
       );
@@ -70,7 +72,7 @@ class _WifiNetworkPageState extends ConsumerState<WifiNetworkPage> {
   }
 
   void _scrollToSelected({required bool animate}) {
-    if (!mounted || !_scrollController.hasClients) return;
+    if (!mounted) return;
     final page =
         widget.fixedPage ??
         (widget.fixedNav != null
@@ -83,26 +85,17 @@ class _WifiNetworkPageState extends ConsumerState<WifiNetworkPage> {
             : ref.read(settingsNavProvider).rowIndex);
     if (page == null || rowIndex == null) return;
     final item = page.items.elementAtOrNull(rowIndex);
-    final motion = animate
-        ? context.motion
-        : const LauncherMotion(enabled: false);
-    if (item == null || rowIndex <= 1) {
-      _scrollController.scrollTo(0, motion: motion);
-      return;
-    }
-    final target = _itemKeys[item]?.currentContext;
-    if (target == null) return;
-    Scrollable.ensureVisible(
-      target,
-      alignment: .35,
-      duration: motion.medium,
-      curve: motion.standard,
+    _scroll.scrollTo(
+      item == null ? 0 : rowIndex,
+      context: context,
+      animate: animate,
+      firstIndex: 1,
     );
   }
 
   @override
   void dispose() {
-    _scrollController.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -124,6 +117,7 @@ class _WifiNetworkPageState extends ConsumerState<WifiNetworkPage> {
     final strings = context.launcher.strings;
     final network = page.network;
     final items = page.items;
+    _scroll.pruneTo(items.length);
     final sectionGap = SizedBox(height: surfaces.consoleSectionGap);
     final rowGap = SizedBox(height: surfaces.consoleRowGap);
     final controlGap = SizedBox(height: style.controlGap);
@@ -132,7 +126,7 @@ class _WifiNetworkPageState extends ConsumerState<WifiNetworkPage> {
     Widget row(WifiPageItem item, Widget Function({bool focused}) builder) {
       final index = items.indexOf(item);
       return KeyedSubtree(
-        key: _itemKeys[item],
+        key: _scroll.keyFor(index),
         child: Touchable(
           target: TouchItem(TouchArea.settingsRow, index),
           child: builder(focused: rowIndex == index),
@@ -143,10 +137,10 @@ class _WifiNetworkPageState extends ConsumerState<WifiNetworkPage> {
     final readings = items.where((item) => item.isReading).toList();
     final unavailable = page.unavailable(WifiPageItem.reconnect);
     return LauncherScrollbar(
-      controller: _scrollController,
+      controller: _scroll.controller,
       child: SingleChildScrollView(
         key: PageStorageKey('settings-wifi-${widget.ssid}'),
-        controller: _scrollController,
+        controller: _scroll.controller,
         padding: context.style.settings.contentPadding,
         child: SettingsColumn(
           child: Column(

@@ -13,9 +13,6 @@ mixin _SettingsNavSubPages on _SettingsNavBase {
   /// Opens the list of game folders, from its row.
   bool openGameFolders() => _open(GameFoldersSubPage.new);
 
-  /// Opens the global Game configuration sub-page inside the Settings tree.
-  bool openGameConfig() => _open(GameConfigSubPage.new);
-
   /// Opens the performance profile of the added application [id], from its row
   /// or from its page.
   bool openApplicationProfile(String id) {

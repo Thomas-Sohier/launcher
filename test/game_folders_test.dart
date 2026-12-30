@@ -330,17 +330,15 @@ void main() {
       expect(_artworkOf(container, 'games:${_celeste.path}'), isNull);
     });
 
-    test('Settings reports the number of games found', () async {
+    test('Settings reports the Windows games runner', () async {
       final container = await _container(
         const Settings(
           sources: SourcesSettings(gameFolders: ['/home/kiosk/Games']),
         ),
         library: _FakeLibrary(games: [_celeste]),
       );
-      await container.read(gameExecutablesProvider.future);
 
       final view = container.read(settingsViewProvider);
-      expect(view.detectedGames, '1 game');
       expect(view.windowsGames, 'wine');
     });
   });
