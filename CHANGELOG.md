@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.4 — 2026-12-30
+
+Corrections :
+
+- perfs : toujours afficher la section Avancé dans Perfs & profils jeux
+
 ## 0.3.3 — 2026-12-30
 
 Corrections :
