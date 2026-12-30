@@ -1,6 +1,8 @@
 // The strip that chooses the profile being edited, and the tabs of the
 // embedded page.
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,7 +43,16 @@ class _GameConfigScopeBarState extends ConsumerState<GameConfigScopeBar> {
   void _reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
     final target = _selected.currentContext;
     if (!mounted || target == null) return;
-    Scrollable.ensureVisible(target, alignment: .5);
+    final box = target.findRenderObject();
+    if (box == null) return;
+    unawaited(
+      Scrollable.of(target).position.ensureVisible(
+        box,
+        alignment: .5,
+        duration: context.motion.medium,
+        curve: context.motion.standard,
+      ),
+    );
   });
 
   @override

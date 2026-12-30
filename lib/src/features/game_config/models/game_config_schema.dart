@@ -8,370 +8,30 @@ import 'package:switch_launcher/src/domain/gamepad_target.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_profile_port.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
-import 'package:switch_launcher/src/features/display_perf/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
 import 'package:switch_launcher/src/features/enhancements/models/mako.dart';
 import 'package:switch_launcher/src/features/enhancements/models/optiscaler.dart';
-import 'package:switch_launcher/src/features/help/help_bubble_state.dart';
-import 'package:switch_launcher/src/features/perf_overlay/application/perf_overlay_port.dart';
+import 'package:switch_launcher/src/features/game_config/models/game_config_items.dart';
+import 'package:switch_launcher/src/features/game_config/models/game_config_presentation.dart';
 import 'package:switch_launcher/src/features/perf_profiles/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_presentation.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 
-export 'package:switch_launcher/src/features/quick_menu/models/perf_presentation.dart'
-    show formatEnhancementValue, formatPerfFieldValue;
-
-/// Categories shown in the two-column Game Configuration sidebar.
-enum GameConfigCategory {
-  performance,
-  graphics,
-  controller,
-  summary;
-
-  String get label => switch (this) {
-    GameConfigCategory.performance => 'Performance',
-    GameConfigCategory.graphics => 'Display & Graphics',
-    GameConfigCategory.controller => 'Controller & Gyro',
-    GameConfigCategory.summary => 'Summary',
-  };
-
-  IconData get icon => switch (this) {
-    GameConfigCategory.performance => LucideIcons.gauge,
-    GameConfigCategory.graphics => LucideIcons.monitorCog,
-    GameConfigCategory.controller => LucideIcons.gamepad2,
-    GameConfigCategory.summary => LucideIcons.squareCheckBig,
-  };
-
-  /// Name of the tab when the page is embedded in Settings.
-  String get shortLabel => switch (this) {
-    GameConfigCategory.performance => 'Performance',
-    GameConfigCategory.graphics => 'Graphics',
-    GameConfigCategory.controller => 'Controller',
-    GameConfigCategory.summary => 'Summary',
-  };
-}
-
-/// Name of [field] on this page. The quick menu has its own, shorter ones.
-String gameConfigFieldLabel(PerfField field) => switch (field) {
-  PerfField.performanceProfile => 'Power mode',
-  PerfField.tdpBoostCapped => 'Cap TDP boost spikes',
-  PerfField.tdpSpptWatts => 'Slow boost (sPPT)',
-  PerfField.tdpFpptWatts => 'Fast boost (fPPT)',
-  PerfField.autoTdpMinWatts => 'Auto-TDP min power',
-  PerfField.gpuClockMinMhz => 'Min GPU clock',
-  PerfField.cpuMaxFreqMhz => 'Max CPU clock',
-  PerfField.refreshRate => 'Screen refresh',
-  PerfField.cpuBoost => 'CPU turbo boost',
-  PerfField.smtEnabled => 'SMT (multithreading)',
-  PerfField.scalingFilter => 'Image filter',
-  PerfField.perfOverlayLevel => 'Stats (MangoHud)',
-  PerfField.vrs => 'Variable rate shading',
-  _ => perfFieldLabel(field),
-};
-
-/// Name of [option] on this page.
-String gameConfigOptionLabel(EnhancementOption option) => switch (option) {
-  optiscalerUpscaler => 'Upscaling engine',
-  optiscalerQuality => 'Resolution ratio',
-  makoLoad => 'Enable MAKO',
-  makoOutput => 'Multiplier',
-  _ => option.label,
-};
-
-/// Performance rows drawn as switches.
-const togglePerfFields = {
-  PerfField.cpuBoost,
-  PerfField.smtEnabled,
-  PerfField.allowTearing,
-  PerfField.tdpBoostCapped,
-  PerfField.autoTdpEnabled,
-};
-
-/// Performance rows drawn as segments, one per value.
-const segmentedPerfFields = {
-  PerfField.performanceProfile,
-  PerfField.renderScalePercent,
-  PerfField.scalingFilter,
-  PerfField.scalingMode,
-  PerfField.vrs,
-  PerfField.perfOverlayLevel,
-};
+export 'package:switch_launcher/src/features/game_config/models/game_config_items.dart';
+export 'package:switch_launcher/src/features/game_config/models/game_config_presentation.dart';
 
 /// Ordered list of visible categories for the current scope and capabilities.
 List<GameConfigCategory> buildGameConfigCategories({
   required bool includeResetAll,
   required bool includeControllerProfile,
-}) => List.unmodifiable([
+}) => ValueList([
   GameConfigCategory.performance,
   GameConfigCategory.graphics,
   if (includeControllerProfile) GameConfigCategory.controller,
   if (includeResetAll) GameConfigCategory.summary,
 ]);
-
-/// What a row of the unified game configuration page edits or reports.
-@immutable
-sealed class GameConfigItem {
-  const GameConfigItem({required this.label, this.section, this.description});
-
-  final String label;
-
-  /// Heading printed above this row when it starts a section.
-  final String? section;
-  final String? description;
-
-  /// Identity of the row, stable while the list around it changes.
-  String get id;
-
-  /// Drawn as a switch: A flips it.
-  bool get isToggle => switch (this) {
-    GameConfigPerfItem(:final field) => togglePerfFields.contains(field),
-    GameConfigEnhancementItem(:final option) => option.isToggle,
-    GameConfigGpuManualItem() ||
-    GameConfigVramManualItem() ||
-    GameConfigHdrItem() ||
-    GameConfigGyroInvertYItem() => true,
-    _ => false,
-  };
-
-  /// Drawn as a slider: only ←/→ and the finger move it.
-  bool get isSlider => switch (this) {
-    GameConfigPerfItem(:final field) =>
-      field == PerfField.tdpWatts ||
-          field == PerfField.tdpSpptWatts ||
-          field == PerfField.tdpFpptWatts ||
-          field == PerfField.thermalLimitC ||
-          field == PerfField.autoTdpMinWatts ||
-          field == PerfField.gpuClockMhz ||
-          field == PerfField.gpuClockMinMhz ||
-          field == PerfField.cpuMaxFreqMhz ||
-          field == PerfField.vramLimitMb ||
-          field == PerfField.sharpness,
-    GameConfigGyroSensitivityItem() => true,
-    _ => false,
-  };
-}
-
-/// The help bubble of [item] (+); null when its line says it all.
-HelpBubbleState? gameConfigItemHelp(
-  GameConfigItem item,
-  EnhancementGaps missing,
-) => switch (item) {
-  GameConfigPerfItem(:final field) => perfFieldHelp(field),
-  GameConfigGpuManualItem() => perfFieldHelp(PerfField.gpuClockMhz),
-  GameConfigVramManualItem() => perfFieldHelp(PerfField.vramLimitMb),
-  GameConfigEnhancementItem(:final option) => enhancementOptionHelp(
-    option,
-    missing,
-  ),
-  GameConfigEnhancementStatusItem(:final system) => enhancementSystemHelp(
-    system,
-    missing,
-  ),
-  GameConfigOverrideItem(:final entry) => gameConfigItemHelp(
-    entry.target,
-    missing,
-  ),
-  _ => null,
-};
-
-final class GameConfigPerfItem extends GameConfigItem {
-  GameConfigPerfItem({required this.field, super.section, super.description})
-    : super(label: gameConfigFieldLabel(field));
-
-  final PerfField field;
-
-  @override
-  String get id => 'perf.${field.name}';
-}
-
-final class GameConfigEnhancementItem extends GameConfigItem {
-  GameConfigEnhancementItem({required this.option, super.section})
-    : super(
-        label: gameConfigOptionLabel(option),
-        description: identical(option, makoLoad)
-            ? 'Frame generation controlled live from the quick menu'
-            : option.description,
-      );
-
-  final EnhancementOption option;
-
-  @override
-  String get id => 'option.${option.key}';
-}
-
-/// Compact single-row status shown in Global mode when an enhancement system
-/// is missing or not configured. Pressing A opens its install/setup help.
-final class GameConfigEnhancementStatusItem extends GameConfigItem {
-  GameConfigEnhancementStatusItem({
-    required this.system,
-    required this.status,
-    super.section,
-  }) : super(label: system.name, description: status.label);
-
-  final Enhancement system;
-  final EnhancementStatus status;
-
-  @override
-  String get id => 'system.${system.id}';
-}
-
-/// Fixed or automatic GPU clock: the same value as the
-/// [PerfField.gpuClockMhz] row, null while the driver decides.
-final class GameConfigGpuManualItem extends GameConfigItem {
-  const GameConfigGpuManualItem({super.section})
-    : super(
-        label: 'Manual GPU clock',
-        description: 'Locks the GPU clock to avoid fluctuations',
-      );
-
-  @override
-  String get id => 'gpuManual';
-}
-
-/// Custom or automatic VRAM budget cap: controls [PerfField.vramLimitMb].
-final class GameConfigVramManualItem extends GameConfigItem {
-  const GameConfigVramManualItem({super.section})
-    : super(
-        label: 'Custom VRAM limit',
-        description: 'Caps the VRAM budget reported to games at launch',
-      );
-
-  @override
-  String get id => 'vramManual';
-}
-
-/// HDR of the session: one switch for the whole machine, so a game cannot
-/// override it.
-final class GameConfigHdrItem extends GameConfigItem {
-  const GameConfigHdrItem({super.section}) : super(label: 'HDR');
-
-  @override
-  String get id => 'hdr';
-}
-
-/// One line of the Summary table: an override and its way back.
-final class GameConfigOverrideItem extends GameConfigItem {
-  GameConfigOverrideItem(this.entry) : super(label: entry.label);
-
-  final GameConfigOverrideEntry entry;
-
-  @override
-  String get id => 'override.${entry.target.id}';
-}
-
-final class GameConfigResetAllItem extends GameConfigItem {
-  const GameConfigResetAllItem()
-    : super(
-        label: 'Reset all to global profile',
-        section: 'Reset overrides',
-        description: 'Clears every override saved for this game',
-      );
-
-  @override
-  String get id => 'resetAll';
-}
-
-/// Switches the virtual gamepad target (`xb360` / `ds5`) for the current
-/// scope (Global or Per-game).
-final class GameConfigControllerTargetItem extends GameConfigItem {
-  const GameConfigControllerTargetItem({super.section})
-    : super(
-        label: 'Type exposed to the game',
-        description:
-            'DualSense enables native gyro and touchpad in compatible games.',
-      );
-
-  @override
-  String get id => 'controller.target';
-}
-
-/// Remaps one back-paddle button (`LeftPaddle1/2`, `RightPaddle1/2/3`).
-final class GameConfigPaddleItem extends GameConfigItem {
-  GameConfigPaddleItem({required this.paddle, super.section})
-    : super(label: _paddleLabels[paddle] ?? paddle);
-
-  final String paddle;
-
-  @override
-  String get id => 'paddle.$paddle';
-}
-
-/// Selects gyroscope mode (Inherit / Off / Native / Mouse / Right stick).
-final class GameConfigGyroModeItem extends GameConfigItem {
-  const GameConfigGyroModeItem({super.section, String? description})
-    : super(
-        label: 'Gyro mode',
-        description:
-            description ??
-            'Maps the gyroscope to mouse or right stick in games without native support',
-      );
-
-  @override
-  String get id => 'gyro.mode';
-}
-
-/// Selects when gyro fallback mapping is active.
-final class GameConfigGyroActivationItem extends GameConfigItem {
-  const GameConfigGyroActivationItem() : super(label: 'Activation');
-
-  @override
-  String get id => 'gyro.activation';
-}
-
-/// Adjusts gyro fallback sensitivity percentage (50–200 %).
-final class GameConfigGyroSensitivityItem extends GameConfigItem {
-  const GameConfigGyroSensitivityItem() : super(label: 'Sensitivity');
-
-  @override
-  String get id => 'gyro.sensitivity';
-}
-
-/// Inverts the vertical (Y) axis of gyro fallback mapping.
-final class GameConfigGyroInvertYItem extends GameConfigItem {
-  const GameConfigGyroInvertYItem() : super(label: 'Invert gyro Y axis');
-
-  @override
-  String get id => 'gyro.invertY';
-}
-
-/// One active per-game override shown in the Summary category.
-@immutable
-class GameConfigOverrideEntry {
-  const GameConfigOverrideEntry({
-    required this.category,
-    required this.label,
-    required this.valueText,
-    required this.icon,
-    required this.target,
-    this.globalText = '',
-  });
-
-  final GameConfigCategory category;
-  final String label;
-  final String valueText;
-  final IconData icon;
-
-  /// The row that edits this value: resetting the entry resets it.
-  final GameConfigItem target;
-
-  /// What the game gets back once the override is gone.
-  final String globalText;
-
-  @override
-  bool operator ==(Object other) =>
-      other is GameConfigOverrideEntry &&
-      other.category == category &&
-      other.label == label &&
-      other.valueText == valueText &&
-      other.icon == icon &&
-      other.target.id == target.id &&
-      other.globalText == globalText;
-
-  @override
-  int get hashCode =>
-      Object.hash(category, label, valueText, icon, target.id, globalText);
-}
 
 const _powerFields = <PerfField>[
   PerfField.performanceProfile,
@@ -422,27 +82,6 @@ final _systemOrder = <Enhancement>[
   for (final system in kEnhancements)
     if (system != optiscaler && system != mako) system,
 ];
-
-String? _perfFieldDescription(PerfField field) => switch (field) {
-  PerfField.autoTdpEnabled => 'Adjusts TDP dynamically to hold the FPS target',
-  PerfField.autoTdpMinWatts => 'Lowest power limit Auto-TDP can drop to',
-  PerfField.tdpBoostCapped => 'Smooths power spikes (SPL+2 W / SPL+5 W)',
-  PerfField.thermalLimitC => 'Target APU temperature ceiling',
-  PerfField.cpuMaxFreqMhz => 'Caps the maximum CPU clock frequency',
-  PerfField.gpuClockMinMhz => 'Minimum GPU clock floor in manual mode',
-  PerfField.cpuBoost => 'Turning it off saves battery in light games',
-  PerfField.smtEnabled => 'Worth turning off for some emulators',
-  PerfField.cpuCores => 'Limits how many logical CPU cores stay online',
-  PerfField.cpuAffinityCores =>
-    'Physical cores assigned to the game process (no kernel hotplug)',
-  PerfField.epp => 'Hints the CPU frequency governor (amd_pstate_epp)',
-  PerfField.sharpness => 'Used by FSR and NIS scaling filters',
-  PerfField.renderScalePercent =>
-    'Fewer pixels, fewer watts: best with the FSR image filter. Steam games, at the next start',
-  PerfField.displayScalePercent =>
-    'Toolkit UI scale (QT/GDK, 100–250 %) applied at launch; does not change Gamescope render resolution',
-  _ => null,
-};
 
 GameConfigCategory _categoryForPerfField(PerfField field) => switch (field) {
   PerfField.performanceProfile ||
@@ -506,21 +145,27 @@ List<GameConfigItem> buildGameConfigCategoryItems(
       GameConfigPerfItem(
         field: field,
         section: section,
-        description: _perfFieldDescription(field),
+        description: gameConfigFieldDescription(field),
       );
   switch (category) {
     case GameConfigCategory.performance:
-      return List.unmodifiable([
+      return ValueList([
         for (final (i, field) in _powerFields.indexed)
           if (field != PerfField.autoTdpMinWatts || autoTdpActive)
             perf(field, i == 0 ? 'Power and pacing' : null),
-        const GameConfigGpuManualItem(section: 'CPU and GPU'),
-        if (gpuManual) perf(PerfField.gpuClockMhz),
-        if (gpuManual && gpuMinSupported) perf(PerfField.gpuClockMinMhz),
-        const GameConfigVramManualItem(),
-        if (vramManual) perf(PerfField.vramLimitMb),
-        perf(PerfField.cpuBoost),
-        perf(PerfField.smtEnabled),
+        for (final field in _processorFields) ...[
+          if (field == PerfField.gpuClockMhz)
+            const GameConfigGpuManualItem(section: 'CPU and GPU')
+          else if (field == PerfField.vramLimitMb)
+            const GameConfigVramManualItem(),
+          if (switch (field) {
+            PerfField.gpuClockMhz => gpuManual,
+            PerfField.gpuClockMinMhz => gpuManual && gpuMinSupported,
+            PerfField.vramLimitMb => vramManual,
+            _ => true,
+          })
+            perf(field),
+        ],
         if (completeMode)
           for (final (i, field) in _performanceAdvancedFields.indexed)
             perf(field, i == 0 ? 'Advanced' : null),
@@ -535,7 +180,7 @@ List<GameConfigItem> buildGameConfigCategoryItems(
         gameLaunchSpec: gameLaunchSpec,
         completeMode: completeMode,
       );
-      return List.unmodifiable([
+      return ValueList([
         ...basic,
         for (final (i, field) in _displayFields.indexed)
           if (field != PerfField.sharpness || sharpnessApplies)
@@ -547,11 +192,11 @@ List<GameConfigItem> buildGameConfigCategoryItems(
       ]);
 
     case GameConfigCategory.controller:
-      if (!includeControllerProfile) return const [];
+      if (!includeControllerProfile) return ValueList(const []);
       final showFallback = gyroMode != null
           ? gyroMode != GyroMode.off
           : includeGyroFallbackDetails;
-      return List.unmodifiable([
+      return ValueList([
         const GameConfigControllerTargetItem(section: 'Virtual controller'),
         if (gyroCapabilities.supportsActivation)
           const GameConfigGyroModeItem(section: 'Gyroscope')
@@ -574,20 +219,13 @@ List<GameConfigItem> buildGameConfigCategoryItems(
       ]);
 
     case GameConfigCategory.summary:
-      if (!includeResetAll) return const [];
-      return List.unmodifiable([
+      if (!includeResetAll) return ValueList(const []);
+      return ValueList([
         for (final entry in overrides) GameConfigOverrideItem(entry),
         const GameConfigResetAllItem(),
       ]);
   }
 }
-
-const _paddleLabels = <String, String>{
-  'LeftPaddle1': 'Left paddle (L4)',
-  'LeftPaddle2': 'Left paddle (L5)',
-  'RightPaddle1': 'Right paddle (R4)',
-  'RightPaddle2': 'Right paddle (R5)',
-};
 
 /// The two paddles of the mock-up (L4, R4), then the others.
 final _paddleOrder = <String>[
@@ -787,13 +425,15 @@ List<GameConfigOverrideEntry> buildGameConfigOverrides({
 
     if (controllerOverride.gyro case final gyro?) {
       final global = globalController?.gyro ?? GyroConfig.off;
-      add(
-        category,
-        const GameConfigGyroModeItem(),
-        LucideIcons.compass,
-        gameConfigGyroModeLabel(strings, gyro.mode),
-        gameConfigGyroModeLabel(strings, global.mode),
-      );
+      if (gyro.mode != global.mode) {
+        add(
+          category,
+          const GameConfigGyroModeItem(),
+          LucideIcons.compass,
+          gameConfigGyroModeLabel(strings, gyro.mode),
+          gameConfigGyroModeLabel(strings, global.mode),
+        );
+      }
       if (gyro.isFallback) {
         if (gyroCapabilities.supportsActivation &&
             gyro.activation != global.activation) {
@@ -845,76 +485,5 @@ List<GameConfigOverrideEntry> buildGameConfigOverrides({
     }
   }
 
-  return List.unmodifiable(entries);
-}
-
-/// Name of a target on the control that chooses it.
-String gamepadTargetChoiceLabel(GamepadTarget target) => switch (target) {
-  GamepadTarget.ds5 => 'DualSense (Gyro)',
-  _ => gamepadTargetLabel(target),
-};
-
-String gamepadTargetLabel(GamepadTarget target) => switch (target) {
-  GamepadTarget.xb360 => 'Xbox 360',
-  GamepadTarget.ds5 => 'DualSense',
-};
-
-/// Short name of a gyro mode, one per segment.
-String gameConfigGyroModeLabel(AppStrings strings, GyroMode mode) =>
-    switch (mode) {
-      GyroMode.off => 'Off',
-      GyroMode.asRightStick => strings.text('R stick'),
-      _ => gyroModeLabel(strings, mode),
-    };
-
-/// Short name of a gyro activation, one per segment.
-String gameConfigGyroActivationLabel(
-  AppStrings strings,
-  GyroActivation activation,
-) => switch (activation) {
-  GyroActivation.holdL2 => strings.text('L2 aim'),
-  GyroActivation.holdL1 => strings.text('L1 aim'),
-  GyroActivation.holdPaddle => strings.text('Paddle'),
-  _ => gyroActivationLabel(strings, activation),
-};
-
-/// [value] of [field] in the words of this page.
-String formatGameConfigField(
-  PerfField field,
-  Object? value,
-  AppStrings strings,
-) => switch ((field, value)) {
-  (PerfField.fpsLimit, 0) => strings.text('Unlimited'),
-  (PerfField.fpsLimit, final int fps) => '$fps ${strings.frameUnit}',
-  (_, final bool on) => strings.switchState(on: on),
-  (_, ScalingFilter.linear) => strings.text('Linear'),
-  (_, PerfOverlayLevel.off) => strings.text('Stats hidden'),
-  (_, PerfOverlayLevel.fps) => strings.frameUnit,
-  (_, PerfOverlayLevel.detail) => strings.text('Full stats'),
-  _ => formatPerfFieldValue(field, value, strings),
-};
-
-/// Choice [id] of [option] in the words of this page: one short segment each.
-String formatGameConfigOption(
-  EnhancementOption option,
-  String id,
-  AppStrings strings,
-) {
-  if (option.isToggle) return strings.switchState(on: id == 'on');
-  if (id == 'auto') return strings.text('Auto');
-  if (identical(option, makoOutput)) {
-    return switch (id) {
-      'off' => strings.switchState(on: false),
-      'screen' => strings.text('Screen'),
-      'x2' || 'x3' || 'x4' => formatEnhancementValue(option, id, strings),
-      _ => id,
-    };
-  }
-  if (identical(option, optiscalerUpscaler) && id == 'fsr31_12') {
-    return '3.1 DX12';
-  }
-  if (identical(option, optiscalerQuality)) {
-    return '${strings.isFrench ? id.replaceAll('.', ',') : id}×';
-  }
-  return formatEnhancementValue(option, id, strings);
+  return ValueList(entries);
 }

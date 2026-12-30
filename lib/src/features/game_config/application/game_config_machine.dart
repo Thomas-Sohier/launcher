@@ -45,7 +45,21 @@ final gameConfigMachineProvider = Provider<GameConfigMachine>((ref) {
         !cpuFreqAsync.isLoading &&
         !apuPowerAsync.isLoading &&
         !gpuBoundsAsync.isLoading,
-    quick: ref.watch(quickSettingsProvider),
+    // Only the performance/hardware slice is used here so audio/brightness
+    // updates do not rebuild the game configuration page.
+    quick: ref.watch(
+      quickSettingsProvider.select(
+        (q) => QuickSettings(
+          profiles: q.profiles,
+          profile: q.profile,
+          tdp: q.tdp,
+          gpuClock: q.gpuClock,
+          cpuBoost: q.cpuBoost,
+          smtEnabled: q.smtEnabled,
+          cpuCores: q.cpuCores,
+        ),
+      ),
+    ),
     display: ref.watch(perfMenuProvider.select((menu) => menu.display)),
     overlayAvailable: ref.watch(perfOverlayPortProvider).isAvailable,
     frameRateAvailable: ref.watch(frameRatePortProvider).isSupported,
@@ -196,6 +210,10 @@ List<Object?> perfFieldChoices(
   required GameConfigMachine machine,
   bool isGlobal = false,
   Object? current,
+  int? currentSplWatts,
+  int? currentSpptWatts,
+  int? currentGpuMaxMhz,
+  int? currentTdpWatts,
 }) {
   final quick = machine.quick;
   final List<Object?> choices;
@@ -228,7 +246,7 @@ List<Object?> perfFieldChoices(
     case PerfField.cpuBoost:
     case PerfField.smtEnabled:
     case PerfField.allowTearing:
-      choices = const [true, false];
+      choices = const [false, true];
     case PerfField.cpuAffinityCores:
       final limit = machine.physicalCores > 0 ? machine.physicalCores : 16;
       choices = [
@@ -285,20 +303,26 @@ List<Object?> perfFieldChoices(
       ];
     case PerfField.tdpBoostCapped:
     case PerfField.autoTdpEnabled:
-      choices = const [true, false];
+      choices = const [false, true];
     case PerfField.tdpSpptWatts:
+      final max = machine.apuPower.effectiveMaxSpptWatts;
+      final min = math.min(
+        max,
+        math.max(machine.apuPower.effectiveMinSpptWatts, currentSplWatts ?? 0),
+      );
+      choices = [for (var w = min; w <= max; w++) w];
     case PerfField.tdpFpptWatts:
-      choices = [
-        for (
-          var w = machine.apuPower.minWatts;
-          w <= machine.apuPower.maxWatts;
-          w++
-        )
-          w,
-      ];
+      final max = machine.apuPower.effectiveMaxFpptWatts;
+      final floor = currentSpptWatts ?? currentSplWatts ?? 0;
+      final min = math.min(
+        max,
+        math.max(machine.apuPower.effectiveMinFpptWatts, floor),
+      );
+      choices = [for (var w = min; w <= max; w++) w];
     case PerfField.autoTdpMinWatts:
       final (:min, :max) = machine.tdpBounds;
-      final upper = math.min(20, max);
+      final cap = currentTdpWatts != null ? math.min(20, currentTdpWatts) : 20;
+      final upper = math.max(min, math.min(cap, max));
       choices = [for (var w = min; w <= upper; w++) w];
     case PerfField.thermalLimitC:
       final minT = machine.apuPower.minTempC;
@@ -309,11 +333,19 @@ List<Object?> perfFieldChoices(
       ];
     case PerfField.gpuClockMinMhz:
       final bounds = machine.gpuClockBounds;
+      final maxMhz = bounds == null
+          ? 0
+          : math.max(
+              bounds.minMhz,
+              currentGpuMaxMhz != null
+                  ? math.min(bounds.maxMhz, currentGpuMaxMhz)
+                  : bounds.maxMhz,
+            );
       choices = [
         if (bounds != null) ...[
           if (!isGlobal) 0,
-          for (var mhz = bounds.minMhz; mhz < bounds.maxMhz; mhz += 100) mhz,
-          bounds.maxMhz,
+          for (var mhz = bounds.minMhz; mhz < maxMhz; mhz += 100) mhz,
+          maxMhz,
         ],
       ];
     case PerfField.cpuMaxFreqMhz:
@@ -357,6 +389,7 @@ Object? initialChoiceFromAuto(
     (a, b) => (a - target).abs() <= (b - target).abs() ? a : b,
   );
   return switch (field) {
+    PerfField.tdpWatts => nearest(currentSplWatts ?? 15),
     PerfField.thermalLimitC => nearest(GamePerfProfile.defaultThermalLimitC),
     PerfField.cpuMaxFreqMhz =>
       numbers.length >= 2 ? numbers[numbers.length - 2] : numbers.last,

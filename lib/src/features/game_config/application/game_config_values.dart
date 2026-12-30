@@ -115,6 +115,7 @@ final gameConfigValuesProvider = Provider<GameConfigValues>((ref) {
   );
 });
 
+@immutable
 class GameConfigValues {
   const GameConfigValues({
     required this.game,
@@ -178,6 +179,8 @@ class GameConfigValues {
         ToggleReady(:final on) => on,
         _ => null,
       },
+      choices: const [false, true],
+      labels: [strings.switchState(on: false), strings.switchState(on: true)],
       disabledReason: switch (hdr) {
         _ when !isGlobal => strings.text(
           'Global setting: change it in the global profile',
@@ -202,7 +205,7 @@ class GameConfigValues {
       GyroMode.values,
       gyro.mode,
       globalGyro.mode,
-      overridden: !isGlobal && ownController.gyro != null,
+      overridden: _ownGyro && gyro.mode != globalGyro.mode,
       label: (mode) => gameConfigGyroModeLabel(strings, mode),
     ),
     GameConfigGyroActivationItem() => _row(
@@ -298,6 +301,10 @@ class GameConfigValues {
       machine: machine,
       isGlobal: isGlobal,
       current: shown,
+      currentSplWatts: effectivePerf.tdpWatts ?? machine.quick.tdp?.current,
+      currentSpptWatts: effectivePerf.tdpSpptWatts,
+      currentGpuMaxMhz: effectivePerf.gpuClockMhz,
+      currentTdpWatts: effectivePerf.tdpWatts,
     );
     String text(Object? value) => switch ((field, value, machine.screen)) {
       (PerfField.renderScalePercent, final int percent, final screen?) =>
@@ -375,8 +382,11 @@ class GameConfigValues {
     return GameConfigRow(
       value: effectivePerf.gpuClockMhz != null,
       choices: const [false, true],
-      globalText: strings.switchState(on: global != null),
-      overridden: ownPerf?.gpuClockMhz != null,
+      globalText: global != null
+          ? formatGameConfigField(PerfField.gpuClockMhz, global, strings)
+          : strings.switchState(on: false),
+      overridden:
+          ownPerf?.gpuClockMhz != null || ownPerf?.gpuClockMinMhz != null,
       disabledReason: reason == null ? null : strings.text(reason),
     );
   }
@@ -388,7 +398,9 @@ class GameConfigValues {
     return GameConfigRow(
       value: effective != null && effective > 0,
       choices: const [false, true],
-      globalText: strings.switchState(on: globalOn),
+      globalText: globalOn
+          ? formatGameConfigField(PerfField.vramLimitMb, global, strings)
+          : strings.switchState(on: false),
       overridden: ownPerf?.vramLimitMb != null,
     );
   }
@@ -447,4 +459,39 @@ class GameConfigValues {
       label: (button) => button ?? strings.text('None'),
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is GameConfigValues &&
+          other.game == game &&
+          other.perf == perf &&
+          other.controllers == controllers &&
+          other.globalTarget == globalTarget &&
+          other.gyroCapabilities == gyroCapabilities &&
+          mapEquals(other.missing, missing) &&
+          mapEquals(other.obstacles, obstacles) &&
+          other.machine == machine &&
+          other.hdr == hdr &&
+          listEquals(other.pins, pins) &&
+          other.strings.language == strings.language;
+
+  @override
+  int get hashCode => Object.hash(
+    game,
+    perf,
+    controllers,
+    globalTarget,
+    gyroCapabilities,
+    Object.hashAllUnordered(
+      missing.entries.map((entry) => Object.hash(entry.key, entry.value)),
+    ),
+    Object.hashAllUnordered(
+      obstacles.entries.map((entry) => Object.hash(entry.key, entry.value)),
+    ),
+    machine,
+    hdr,
+    Object.hashAll(pins),
+    strings.language,
+  );
 }

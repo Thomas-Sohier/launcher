@@ -29,14 +29,17 @@ final gameConfigHintsProvider =
           (button: 'Y', label: strings.text(row.pinned ? 'Unpin' : 'Pin'))
         else if (row != null && row.overridden && !resets)
           (button: 'Y', label: strings.text('Restore')),
-        if (area == GameConfigArea.scope)
+        if (area == GameConfigArea.scope) ...[
           (
             button: ControllerButtonGlyph.leftRight,
             label: strings.text('Choose the profile'),
-          )
-        else if (item == null)
+          ),
+          (button: 'A', label: strings.text('Select')),
+        ] else if (item == null)
           (button: 'A', label: strings.text('Select'))
-        else if (item is GameConfigEnhancementStatusItem)
+        else if (item is GameConfigEnhancementStatusItem ||
+            (item is GameConfigEnhancementItem &&
+                item.option.isMissing(missing)))
           (button: 'A', label: strings.text('Help'))
         else if (row!.enabled)
           (

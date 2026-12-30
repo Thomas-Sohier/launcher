@@ -47,76 +47,91 @@ class GameConfigEmbeddedView extends StatelessWidget {
 }
 
 /// On its own: bars and categories as in Settings.
-class GameConfigPage extends ConsumerWidget {
+class GameConfigPage extends StatelessWidget {
   const GameConfigPage({super.key, this.fixedStatus});
 
   /// Readings of the top bar frozen for previews; null follows the machine.
   final SettingsBarStatus? fixedStatus;
 
   @override
+  Widget build(BuildContext context) => LauncherStyleScope.settings(
+    child: Builder(
+      builder: (context) {
+        final style = context.style;
+        return ColoredBox(
+          color: style.colors.background,
+          child: SafeArea(
+            child: Column(
+              children: [
+                _GameConfigTopBar(fixedStatus: fixedStatus),
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        width: style.settings.sidebarWidth,
+                        child: const _Sidebar(),
+                      ),
+                      Container(
+                        width: style.settings.hairline,
+                        color: style.colors.divider,
+                      ),
+                      Expanded(
+                        child: ColoredBox(
+                          color: style.settings.detailPane,
+                          child: const _GameConfigBody(
+                            active: true,
+                            header: [
+                              GameConfigScopeBar(
+                                active: true,
+                                expandable: false,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const _GameConfigFooter(),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+class _GameConfigTopBar extends ConsumerWidget {
+  const _GameConfigTopBar({required this.fixedStatus});
+
+  final SettingsBarStatus? fixedStatus;
+
+  @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = context.launcher.strings;
     final game = ref.watch(gameConfigNavProvider.select((n) => n.mode.game));
-    return LauncherStyleScope.settings(
-      child: Builder(
-        builder: (context) {
-          final style = context.style;
-          return ColoredBox(
-            color: style.colors.background,
-            child: SafeArea(
-              child: Column(
-                children: [
-                  SettingsTopBar(
-                    icon: LucideIcons.slidersHorizontal,
-                    title: game == null
-                        ? strings.text('Game configuration (Global)')
-                        : '${strings.text('Profile')} · ${game.title}',
-                    fixedStatus: fixedStatus,
-                  ),
-                  Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SizedBox(
-                          width: style.settings.sidebarWidth,
-                          child: _Sidebar(isGlobal: game == null),
-                        ),
-                        Container(
-                          width: style.settings.hairline,
-                          color: style.colors.divider,
-                        ),
-                        Expanded(
-                          child: ColoredBox(
-                            color: style.settings.detailPane,
-                            child: const _GameConfigBody(
-                              active: true,
-                              header: [
-                                GameConfigScopeBar(
-                                  active: true,
-                                  expandable: false,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SettingsFooterBar(hints: ref.watch(gameConfigHintsProvider)),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
+    return SettingsTopBar(
+      icon: LucideIcons.slidersHorizontal,
+      title: game == null
+          ? strings.text('Game configuration (Global)')
+          : '${strings.text('Profile')} · ${game.title}',
+      fixedStatus: fixedStatus,
     );
   }
 }
 
-class _Sidebar extends ConsumerWidget {
-  const _Sidebar({required this.isGlobal});
+class _GameConfigFooter extends ConsumerWidget {
+  const _GameConfigFooter();
 
-  final bool isGlobal;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      SettingsFooterBar(hints: ref.watch(gameConfigHintsProvider));
+}
+
+class _Sidebar extends ConsumerWidget {
+  const _Sidebar();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -128,6 +143,7 @@ class _Sidebar extends ConsumerWidget {
       gameConfigNavProvider.select((n) => n.area == GameConfigArea.categories),
     );
     final game = ref.watch(gameConfigNavProvider.select((n) => n.mode.game));
+    final isGlobal = game == null;
     final count = game == null
         ? 0
         : ref.watch(
@@ -197,6 +213,11 @@ class _GameConfigBodyState extends ConsumerState<_GameConfigBody> {
     super.dispose();
   }
 
+  void _pruneKeys(List<GameConfigItem> items) {
+    final ids = {for (final item in items) item.id};
+    _keys.removeWhere((id, _) => !ids.contains(id));
+  }
+
   /// Scrolls just enough to show the focused row, with what introduces it.
   void _reveal({bool jump = false}) =>
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -239,6 +260,10 @@ class _GameConfigBodyState extends ConsumerState<_GameConfigBody> {
       ..listen(
         gameConfigNavProvider.select((n) => (n.area, n.rowIndex)),
         (_, _) => _reveal(),
+      )
+      ..listen(
+        gameConfigCategoryItemsProvider,
+        (_, items) => _pruneKeys(items),
       );
     final settings = context.style.settings;
     return SingleChildScrollView(

@@ -49,10 +49,10 @@ final class PerGameConfig extends GameConfigMode {
 
   @override
   bool operator ==(Object other) =>
-      other is PerGameConfig && other.game.id == game.id;
+      other is PerGameConfig && other.game == game;
 
   @override
-  int get hashCode => Object.hash(runtimeType, game.id);
+  int get hashCode => Object.hash(runtimeType, game);
 }
 
 /// Where the cursor is. The embedded page draws the categories as tabs above
@@ -128,7 +128,7 @@ List<CatalogApplication> gameConfigScopes(
     for (final game in catalog)
       if (identical(byId[game.id], game)) game,
   ], recent);
-  return List.unmodifiable([
+  return ValueList([
     if (open != null && !byId.containsKey(open.id)) open,
     ...listed,
   ]);
@@ -259,29 +259,45 @@ final gameConfigFocusedItemProvider = Provider<GameConfigItem?>((ref) {
 /// Per-option obstacle reasons for the game open in Per-game mode.
 final gameConfigObstaclesProvider = FutureProvider.autoDispose
     .family<ValueMap<String, String>, CatalogApplication>((ref, game) async {
-      final session = ref.read(enhancementSessionProvider);
-      final profiles = await ref.read(perfProfilesProvider.future);
+      final session = ref.watch(enhancementSessionProvider);
       final missing = ref.watch(missingEnhancementsProvider);
-      final effective = profiles.effectiveFor(game.id);
-      final values = EnhancementValues(effective.enhancements);
+      final includeControllerProfile = ref.watch(
+        controllerProfilePortProvider.select((p) => p.isSupported),
+      );
+      final enhancements = ref.watch(
+        perfProfilesProvider.select(
+          (async) => async.hasValue
+              ? ValueMap(async.requireValue.effectiveFor(game.id).enhancements)
+              : null,
+        ),
+      );
+      final Map<String, String> effectiveEnhancements;
+      if (enhancements != null) {
+        effectiveEnhancements = enhancements;
+      } else {
+        final profiles = await ref.read(perfProfilesProvider.future);
+        if (!ref.mounted) return ValueMap(const {});
+        effectiveEnhancements = profiles.effectiveFor(game.id).enhancements;
+      }
+      final values = EnhancementValues(effectiveEnhancements);
       final items = buildGameConfigCategoryItems(
         GameConfigCategory.graphics,
         includeResetAll: true,
         missing: missing,
         gameSource: game.source.kind,
         gameLaunchSpec: game.launchSpec,
-        includeControllerProfile: ref
-            .read(controllerProfilePortProvider)
-            .isSupported,
+        includeControllerProfile: includeControllerProfile,
       );
       final obstacles = <String, String>{};
       for (final item in items) {
+        if (!ref.mounted) return ValueMap(const {});
         if (item is! GameConfigEnhancementItem) continue;
         final reason = await session.obstacleForApplication(
           item.option,
           game,
           values,
         );
+        if (!ref.mounted) return ValueMap(const {});
         if (reason != null) {
           obstacles[item.option.key] = reason;
         }
@@ -373,6 +389,7 @@ class GameConfigNavNotifier extends Notifier<GameConfigNavState> {
   bool up() {
     if (!state.onContent) return previousCategory();
     final maxIndex = _activeItems.length - 1;
+    if (maxIndex < 0) return false;
     final row = state.rowIndex.clamp(0, maxIndex);
     if (row <= 0) return false;
     state = state.copyWith(rowIndex: row - 1);
@@ -391,6 +408,7 @@ class GameConfigNavNotifier extends Notifier<GameConfigNavState> {
     if (!state.onContent) return up();
     if (state.rowIndex <= 0) return false;
     final maxIndex = _activeItems.length - 1;
+    if (maxIndex < 0) return false;
     state = state.copyWith(
       rowIndex: (state.rowIndex - step).clamp(0, maxIndex),
     );

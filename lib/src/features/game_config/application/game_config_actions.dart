@@ -34,11 +34,16 @@ final gameConfigActionsProvider = Provider(GameConfigActions.new);
 /// sends the last values only, and a refusal goes back to the last ones the
 /// system took.
 class _Edit {
-  _Edit(Future<void> Function(_Edit edit, PerfValues values) write) {
+  _Edit(
+    this.generation,
+    Future<void> Function(_Edit edit, PerfValues values) write,
+  ) {
     writes = LatestWins((values) => write(this, values));
   }
 
+  final int generation;
   late final LatestWins<PerfValues> writes;
+  bool cancelled = false;
   PerfValues? latest;
 
   /// Asked while a write is under way, not yet handed to the system.
@@ -54,6 +59,23 @@ class GameConfigActions {
 
   final Ref _ref;
   final _edits = <(String?, PerfField), _Edit>{};
+  final _generations = <String?, int>{};
+
+  int _generationOf(String? gameId) => _generations[gameId] ?? 0;
+
+  void _invalidateEdits(String gameId) {
+    _generations[gameId] = _generationOf(gameId) + 1;
+    _edits.removeWhere((key, edit) {
+      if (key.$1 != gameId) return false;
+      edit
+        ..cancelled = true
+        ..latest = null
+        ..queued = null
+        ..confirmed = null
+        ..before = null;
+      return true;
+    });
+  }
 
   AppStrings get _strings => _ref.read(stringsProvider);
   GameConfigValues get _values => _ref.read(gameConfigValuesProvider);
@@ -105,7 +127,7 @@ class GameConfigActions {
                     : null),
         });
       case GameConfigHdrItem():
-        await _flipHdr();
+        await _setHdr(value as bool?);
       case GameConfigEnhancementItem(:final option):
         await _saveOption(gameId, option, value! as String);
       case GameConfigControllerTargetItem():
@@ -193,10 +215,26 @@ class GameConfigActions {
   Future<void> resetAll() async {
     final gameId = _values.game?.id;
     if (gameId == null) return;
-    await _perf.resetApp(gameId);
+    _invalidateEdits(gameId);
+    final saved = (await _ref.read(perfProfilesProvider.future)).apps[gameId];
+    if (!_ref.mounted) return;
+    if (saved != null && saved.hasLaunchOverrides) {
+      await _perf.setApp(
+        gameId,
+        GamePerfProfile(
+          enabled: saved.enabled,
+          customRunner: saved.customRunner,
+          customEnv: saved.customEnv,
+        ),
+      );
+    } else if (saved != null) {
+      await _perf.resetApp(gameId);
+    }
+    if (!_ref.mounted) return;
     await _controllers.resetApp(gameId);
     if (!_ref.mounted) return;
     final failed = await _applyToGame(gameId);
+    if (!_ref.mounted) return;
     if (failed.isNotEmpty) _reportFields(failed);
     await _controller.apply(gameId);
     if (!_ref.mounted) return;
@@ -248,7 +286,10 @@ class GameConfigActions {
 
   /// Fields written together share their writes.
   static PerfField _groupOf(PerfField field) => switch (field) {
-    PerfField.tdpWatts => PerfField.performanceProfile,
+    PerfField.tdpWatts ||
+    PerfField.tdpBoostCapped ||
+    PerfField.tdpSpptWatts ||
+    PerfField.tdpFpptWatts => PerfField.performanceProfile,
     PerfField.refreshRate => PerfField.fpsLimit,
     PerfField.gpuClockMinMhz => PerfField.gpuClockMhz,
     _ => field,
@@ -258,13 +299,21 @@ class GameConfigActions {
       _ref.read(perfSettingsProvider).target(gameId);
 
   Future<void> _saveFields(String? gameId, PerfValues values) async {
-    final edit = _edits.putIfAbsent((
-      gameId,
-      _groupOf(values.keys.first),
-    ), () => _Edit((edit, values) => _writeFields(edit, gameId, values)));
+    final generation = _generationOf(gameId);
+    final edit = _edits.putIfAbsent(
+      (gameId, _groupOf(values.keys.first)),
+      () => _Edit(
+        generation,
+        (edit, values) => _writeFields(edit, gameId, values),
+      ),
+    );
     final target = _target(gameId);
     final saved = await target.saved();
-    if (!_ref.mounted) return;
+    if (!_ref.mounted ||
+        edit.cancelled ||
+        generation != _generationOf(gameId)) {
+      return;
+    }
     if (edit.confirmed == null) edit.before = saved;
     final queued = {...?edit.queued, ...values};
     edit
@@ -275,7 +324,12 @@ class GameConfigActions {
         ...?edit.confirmed,
       };
     await target.store(values);
-    if (_ref.mounted) await edit.writes(queued);
+    if (!_ref.mounted ||
+        edit.cancelled ||
+        generation != _generationOf(gameId)) {
+      return;
+    }
+    await edit.writes(queued);
   }
 
   Future<void> _writeFields(
@@ -283,7 +337,11 @@ class GameConfigActions {
     String? gameId,
     PerfValues values,
   ) async {
-    if (!_ref.mounted) return;
+    bool stale() =>
+        !_ref.mounted ||
+        edit.cancelled ||
+        edit.generation != _generationOf(gameId);
+    if (stale()) return;
     if (identical(values, edit.queued)) edit.queued = null;
     final failed = gameId == null
         ? await _applyAtHome(values)
@@ -292,7 +350,7 @@ class GameConfigActions {
             fields: values.keys.toSet(),
             manualOverride: values.values.any((value) => value != null),
           );
-    if (!_ref.mounted) return;
+    if (stale()) return;
     if (failed.isEmpty) edit.confirmed = {...?edit.confirmed, ...values};
     // Another value is on its way: it decides.
     if (!identical(edit.latest, values)) return;
@@ -301,6 +359,7 @@ class GameConfigActions {
     if (failed.isEmpty) return;
     if (confirmed != null) {
       await _target(gameId).restore(confirmed, before: edit.before);
+      if (stale()) return;
     }
     _reportFields(failed);
   }
@@ -314,10 +373,18 @@ class GameConfigActions {
       return const [];
     }
     final applier = _ref.read(perfProfileApplierProvider);
-    // Setting the power switches to the custom mode by itself.
-    final fields = values.containsKey(PerfField.tdpWatts)
-        ? {PerfField.tdpWatts: values[PerfField.tdpWatts]}
-        : values;
+    // Setting the power switches to the custom mode by itself; a preset mode
+    // supersedes a stale queued power value.
+    final profile = values[PerfField.performanceProfile];
+    final hasPresetProfile =
+        values.containsKey(PerfField.performanceProfile) &&
+        profile != null &&
+        profile != customProfile;
+    final fields = !values.containsKey(PerfField.tdpWatts)
+        ? values
+        : hasPresetProfile
+        ? ({...values}..remove(PerfField.tdpWatts))
+        : ({...values}..remove(PerfField.performanceProfile));
     return [
       for (final MapEntry(key: field, :value) in fields.entries)
         ...await applier.applyHomeField(field, value),
@@ -347,7 +414,9 @@ class GameConfigActions {
 
   // --- Graphics -------------------------------------------------------------
 
-  Future<void> _flipHdr() async {
+  Future<void> _setHdr(bool? on) async {
+    final current = _ref.read(systemTogglesProvider).hdr;
+    if (on != null && current is ToggleReady && current.on == on) return;
     try {
       await _ref.read(systemTogglesProvider.notifier).flip(SystemToggle.hdr);
     } on SystemToggleException catch (error) {
@@ -377,18 +446,29 @@ class GameConfigActions {
       _controller.setTarget(gameId, target);
 
   Future<void> _setPaddle(String? gameId, String paddle, String? button) async {
-    final before = _values.controllers.of(gameId).paddleMappings[paddle];
+    final loaded = await _controllers.loaded();
+    if (!_ref.mounted) return;
+    final before = loaded.of(gameId).paddleMappings[paddle];
     if (await _controller.setPaddle(gameId, paddle, button) || !_ref.mounted) {
       return;
     }
+    final kept = _ref
+        .read(controllerProfilesProvider)
+        .of(gameId)
+        .paddleMappings[paddle];
+    if (kept != button || button == before) return;
     await (gameId == null
         ? _controllers.setGlobalPaddle(paddle, before)
         : _controllers.setAppPaddle(gameId, paddle, before));
   }
 
   Future<void> _setGyro(String? gameId, GyroConfig? gyro) async {
-    final before = _values.controllers.of(gameId).gyro;
+    final loaded = await _controllers.loaded();
+    if (!_ref.mounted) return;
+    final before = loaded.of(gameId).gyro;
     if (await _controller.setGyro(gameId, gyro) || !_ref.mounted) return;
+    final kept = _ref.read(controllerProfilesProvider).of(gameId).gyro;
+    if (kept != gyro || gyro == before) return;
     await (gameId == null
         ? _controllers.setGlobalGyro(before)
         : _controllers.setAppGyro(gameId, before));
