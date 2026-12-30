@@ -445,8 +445,25 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   - Dans le profil global, **Y** ajoute une option au **menu rapide** (ou l'en
     retire). En jeu, elle s'y
     règle pour ce jeu seulement ; depuis l'accueil, pour tous.
-- **Options de tuile (X)** : *Informations*, *Retirer de la liste* (ajoute l'id
-  dans `hidden_entries`) et *Fermer le logiciel* (si en cours).
+- **Options de tuile (X)** : *Jouer*, *Profil du jeu (perfs & graphismes)*,
+  *Ajouter aux favoris*, *Détails techniques* (enrichis avec les métadonnées
+  récupérées si disponibles), *Retirer de la liste* (ajoute l'id dans
+  `hidden_entries`) et *Fermer le logiciel* (si en cours). *Paramètres ›
+  Applications* liste **toutes** les entrées du launcher (applications manuelles
+  et jeux auto-détectés Steam, Flatpak, émulation, dossiers locaux) : chaque
+  titre permet de chercher une jaquette en ligne (*Chercher une jaquette en
+  ligne* : Steam Store sans clé API, plus SteamGridDB quand
+  `steamgriddb_api_key` est renseignée dans *Paramètres › Bibliothèque* ; **X**
+  modifie la requête par titre, AppID Steam `480490` / `steam:480490`, ou
+  `sgdb:<id>`), d'associer directement un *ID fournisseur (Steam / SGDB)* pour
+  mettre à jour les métadonnées (`game_metadata.json`) et la bannière hero
+  (`heroes/`), d'épingler/masquer la tuile ou d'ouvrir son profil de
+  performance. Sur l'accueil, le libellé *Local* inutile est masqué ; quand des
+  métadonnées sont en cache, la bande de titre (strictement sur 1 ligne) affiche
+  `Genre · Année · ★ Score · Temps de jeu`, la bande basse dédiée affiche un
+  synopsis lisible sur 2 lignes (sans jamais mordre sur les jaquettes), et un
+  fond dynamique hero animé tout en douceur s'affiche en l'absence de fond
+  d'écran personnalisé.
 
 ### Barre d'état & profil
 - **Profil** : l'accueil ne montre que l'avatar. *Paramètres › Profil* réunit le

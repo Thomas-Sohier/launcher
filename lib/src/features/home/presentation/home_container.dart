@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/launcher_scope_host.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/features/artwork_search/application/game_metadata_store.dart';
+import 'package:switch_launcher/src/features/artwork_search/models/game_metadata.dart';
 import 'package:switch_launcher/src/features/battery/presentation/battery_indicators.dart';
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
@@ -81,18 +83,46 @@ class HomeContainer extends ConsumerWidget {
   }
 }
 
+/// Hero backdrop path for the currently focused tile, or `null` when focus is
+/// outside the tiles (e.g. on the dock), a custom wallpaper is configured, or
+/// the focused entry has no cached hero artwork.
+final activeHeroBackdropProvider = Provider<String?>((ref) {
+  final hasCustomBg = ref.watch(
+    homeLayoutProvider.select(
+      (l) => l.background != null && l.background!.isNotEmpty,
+    ),
+  );
+  if (hasCustomBg) return null;
+  final focusedTileId = ref.watch(
+    focusProvider.select(
+      (s) => s.region == FocusRegion.tiles ? s.selectedNode?.id : null,
+    ),
+  );
+  if (focusedTileId == null) return null;
+  final hero = ref.watch(
+    gameMetadataProvider.select((m) => m.value?[focusedTileId]?.heroPath),
+  );
+  return hero != null && hero.isNotEmpty ? hero : null;
+});
+
 class _HomeContent extends ConsumerWidget {
   const _HomeContent();
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dock = ref.watch(focusProvider.select((s) => s.dock));
+    final layout = ref.watch(homeLayoutProvider);
+    final heroBackdrop = ref.watch(activeHeroBackdropProvider);
+    final hasHero = heroBackdrop != null;
     return HomeScreen(
-      layout: ref.watch(homeLayoutProvider),
+      layout: layout,
       selectedFolder: ref.watch(focusProvider.select((s) => s.currentFolder)),
+      heroBackdrop: heroBackdrop,
       tilesBuilder: (metrics) => _FocusedTiles(metrics: metrics),
-      dockBuilder: (metrics) => Dock(actions: dock, metrics: metrics),
-      bandBuilder: (metrics) => const LastLaunchLine(),
-      footerBuilder: (metrics) => _HomeFooterHost(metrics: metrics),
+      dockBuilder: (metrics) =>
+          Dock(actions: dock, metrics: metrics, frosted: hasHero),
+      bandBuilder: (metrics) => LastLaunchLine(frosted: hasHero),
+      footerBuilder: (metrics) =>
+          _HomeFooterHost(metrics: metrics, frosted: hasHero),
       statusBuilder: (metrics) => _StatusBarHost(metrics: metrics),
     );
   }
@@ -211,8 +241,9 @@ class _ControllerBatteriesSlot extends ConsumerWidget {
 }
 
 class _HomeFooterHost extends ConsumerWidget {
-  const _HomeFooterHost({required this.metrics});
+  const _HomeFooterHost({required this.metrics, this.frosted = false});
   final ResponsiveMetrics metrics;
+  final bool frosted;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -249,6 +280,7 @@ class _HomeFooterHost extends ConsumerWidget {
     );
     return HomeFooter(
       metrics: metrics,
+      frosted: frosted,
       confirmLabel: strings.text(confirm),
       // A hidden battery keeps no poller running either.
       battery:
@@ -356,6 +388,9 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
         ),
       ),
     );
+    final metadata = selectedId == null
+        ? null
+        : ref.watch(gameMetadataProvider.select((m) => m.value?[selectedId]));
     final depth = ref.read(focusProvider).folderPath.length;
     _follow(depth, view.$2);
     return ContentSwitcher(
@@ -371,6 +406,7 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
           selection,
           sessionId,
           played: played,
+          metadata: metadata,
           emptyMessage: view.$5.isNotEmpty
               ? strings.text('No matching applications')
               : null,
@@ -385,6 +421,7 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
     ({int selectedIndex, bool focused, Set<String> favorites}) selection,
     String? sessionId, {
     String? played,
+    GameMetadata? metadata,
     String? emptyMessage,
   }) {
     if (!folderOpen) {
@@ -396,6 +433,7 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
         favorites: selection.favorites,
         sessionId: sessionId,
         played: played,
+        metadata: metadata,
       );
     }
     return TileGrid(
@@ -407,6 +445,7 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
       sessionId: sessionId,
       emptyMessage: emptyMessage,
       played: played,
+      metadata: metadata,
     );
   }
 

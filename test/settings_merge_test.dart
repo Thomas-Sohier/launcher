@@ -151,6 +151,19 @@ final _fields =
             s.copyWith(sources: s.sources.copyWith(closeSteamAfterGame: false)),
         get: (s) => s.sources.closeSteamAfterGame,
       ),
+      'sources.steamGridDbApiKey': (
+        set: (s) =>
+            s.copyWith(sources: s.sources.copyWith(steamGridDbApiKey: 'key')),
+        get: (s) => s.sources.steamGridDbApiKey,
+      ),
+      'sources.customArtworks': (
+        set: (s) => s.copyWith(
+          sources: s.sources.copyWith(
+            customArtworks: const {'steam:480490': '/covers/prey.img'},
+          ),
+        ),
+        get: (s) => s.sources.customArtworks,
+      ),
       'sound.effects': (
         set: (s) => s.copyWith(sound: s.sound.copyWith(effects: false)),
         get: (s) => s.sound.effects,

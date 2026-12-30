@@ -770,6 +770,7 @@ void main() {
       'Add a game folder…',
       'Windows executable runner (.exe)',
       'Close Steam after exiting a game',
+      'SteamGridDB API key',
       'Refresh the catalogue',
     ]);
     final commands = {

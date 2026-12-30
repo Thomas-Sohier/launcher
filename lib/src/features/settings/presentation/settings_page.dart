@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/diagnostics/presentation/health_page.dart';
 import 'package:switch_launcher/src/features/diagnostics/presentation/log_viewer_page.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_hints.dart';
@@ -15,6 +16,7 @@ import 'package:switch_launcher/src/features/settings/application/settings_hints
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/presentation/application_page.dart';
+import 'package:switch_launcher/src/features/settings/presentation/catalog_application_page.dart';
 import 'package:switch_launcher/src/features/settings/presentation/connection_pages.dart';
 import 'package:switch_launcher/src/features/settings/presentation/library_pages.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_content_pane.dart';
@@ -29,7 +31,7 @@ import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 export 'package:switch_launcher/src/features/settings/presentation/settings_preview.dart';
 
-class SettingsPage extends StatelessWidget {
+class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key, this.preview});
 
   /// Null: each region subscribes to what it shows, and the page itself to
@@ -37,53 +39,55 @@ class SettingsPage extends StatelessWidget {
   final SettingsPreview? preview;
 
   @override
-  Widget build(BuildContext context) => LauncherStyleScope.settings(
-    child: Builder(
-      builder: (context) {
-        final style = context.style;
-        return ColoredBox(
-          color: style.colors.background,
-          child: SafeArea(
-            child: Column(
-              children: [
-                SettingsTopBar(
-                  title: context.launcher.strings.text('System Settings'),
-                  fixedStatus: preview?.status,
-                ),
-                Expanded(
-                  // Stretched: the content pane fills the height and its
-                  // rows start at the top, however few they are.
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(
-                        width: style.settings.sidebarWidth,
-                        child: SettingsSidebar(
-                          fixedNav: preview?.nav,
-                          fixedStructure: preview?.view.structure,
-                        ),
-                      ),
-                      Container(
-                        width: style.settings.hairline,
-                        color: style.colors.divider,
-                      ),
-                      Expanded(
-                        child: ColoredBox(
-                          color: style.settings.detailPane,
-                          child: _SettingsContentHost(preview: preview),
-                        ),
-                      ),
-                    ],
+  Widget build(BuildContext context, WidgetRef ref) {
+    return LauncherStyleScope.settings(
+      child: Builder(
+        builder: (context) {
+          final style = context.style;
+          return ColoredBox(
+            color: style.colors.background,
+            child: SafeArea(
+              child: Column(
+                children: [
+                  SettingsTopBar(
+                    title: context.launcher.strings.text('System Settings'),
+                    fixedStatus: preview?.status,
                   ),
-                ),
-                _SettingsHintHost(preview: preview),
-              ],
+                  Expanded(
+                    // Stretched: the content pane fills the height and its
+                    // rows start at the top, however few they are.
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(
+                          width: style.settings.sidebarWidth,
+                          child: SettingsSidebar(
+                            fixedNav: preview?.nav,
+                            fixedStructure: preview?.view.structure,
+                          ),
+                        ),
+                        Container(
+                          width: style.settings.hairline,
+                          color: style.colors.divider,
+                        ),
+                        Expanded(
+                          child: ColoredBox(
+                            color: style.settings.detailPane,
+                            child: _SettingsContentHost(preview: preview),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _SettingsHintHost(preview: preview),
+                ],
+              ),
             ),
-          ),
-        );
-      },
-    ),
-  );
+          );
+        },
+      ),
+    );
+  }
 }
 
 class _SettingsContentHost extends ConsumerWidget {
@@ -115,6 +119,14 @@ class _SettingsContentHost extends ConsumerWidget {
         structure.applications.where((e) => e.id == id).firstOrNull,
       _ => null,
     };
+    final detectedApp = switch (subPage) {
+      CatalogApplicationSubPage(:final catalogId) =>
+        ref
+            .watch(detectedApplicationsProvider)
+            .where((a) => a.id == catalogId)
+            .firstOrNull,
+      _ => null,
+    };
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -138,6 +150,13 @@ class _SettingsContentHost extends ConsumerWidget {
                 fixedNav: fixed,
                 fixedPlayTimes: preview?.playTimes,
                 entry: entry,
+                settings: settings,
+              ),
+              CatalogApplicationSubPage() when detectedApp == null =>
+                const SizedBox.shrink(),
+              CatalogApplicationSubPage() => CatalogApplicationPage(
+                key: ValueKey(detectedApp!.id),
+                application: detectedApp,
                 settings: settings,
               ),
               AddApplicationSubPage() => AddApplicationList(

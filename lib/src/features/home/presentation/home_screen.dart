@@ -5,7 +5,7 @@
 // Pure presentation — all input handling and lifecycle live in the shell
 // (main.dart) and AppController.
 
-import 'dart:ui' show ImageFilter;
+import 'dart:ui' show ImageFilter, lerpDouble;
 
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,6 +25,7 @@ class HomeScreen extends StatelessWidget {
     required this.statusBuilder,
     required this.bandBuilder,
     this.selectedFolder,
+    this.heroBackdrop,
   });
 
   final HomeLayout layout;
@@ -40,6 +41,10 @@ class HomeScreen extends StatelessWidget {
   /// pollers so their updates do not rebuild the home screen.
   final Widget Function(ResponsiveMetrics metrics) statusBuilder;
   final CatalogFolder? selectedFolder;
+
+  /// Optional local hero banner path for the focused tile, shown softly behind
+  /// the home screen when no custom wallpaper is configured.
+  final String? heroBackdrop;
 
   @override
   Widget build(BuildContext context) {
@@ -123,12 +128,15 @@ class HomeScreen extends StatelessWidget {
     final colors = context.style.colors;
     final bg = layout.background;
     final hasBg = bg != null && bg.isNotEmpty;
+    final hero = !hasBg && heroBackdrop != null && heroBackdrop!.isNotEmpty
+        ? heroBackdrop
+        : null;
     Widget base = hasBg
         ? AppArtwork.path(
             path: bg,
             fallback: ColoredBox(color: colors.background),
           )
-        : ColoredBox(color: colors.background);
+        : _AnimatedHeroBackdrop(path: hero);
     if (hasBg && layout.wallpaperBlur > 0) {
       base = ClipRect(
         child: ImageFiltered(
@@ -158,6 +166,128 @@ class HomeScreen extends StatelessWidget {
           child: DecoratedBox(decoration: context.style.home.ambientWash),
         ),
       ],
+    );
+  }
+}
+
+/// Softly cross-faded dynamic hero backdrop with a gentle Ken Burns drift.
+/// Freezes automatically when animations are disabled or the home view is
+/// covered by a running game (`FreezeWhenHidden` / `TickerMode`).
+class _AnimatedHeroBackdrop extends StatefulWidget {
+  const _AnimatedHeroBackdrop({required this.path});
+
+  final String? path;
+
+  @override
+  State<_AnimatedHeroBackdrop> createState() => _AnimatedHeroBackdropState();
+}
+
+class _AnimatedHeroBackdropState extends State<_AnimatedHeroBackdrop>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _drift = AnimationController(vsync: this);
+  late final CurvedAnimation _curve = CurvedAnimation(
+    parent: _drift,
+    curve: const LauncherMotion().smooth,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncMotion();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AnimatedHeroBackdrop oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.path != widget.path) {
+      _syncMotion(restart: true);
+    }
+  }
+
+  void _syncMotion({bool restart = false}) {
+    final motion = context.motion;
+    if (!motion.enabled || widget.path == null) {
+      _drift
+        ..stop()
+        ..value = 0;
+      return;
+    }
+    _drift.duration = motion.backdropDrift;
+    if (restart) {
+      _drift.value = 0;
+    }
+    if (!_drift.isAnimating) {
+      _drift.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _curve.dispose();
+    _drift.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style;
+    final colors = style.colors;
+    final peakScale = style.home.heroDriftScale;
+    final motion = context.motion;
+    final path = widget.path;
+
+    return AnimatedSwitcher(
+      duration: motion.backdropFade,
+      layoutBuilder: (currentChild, previousChildren) => Stack(
+        fit: StackFit.expand,
+        children: [...previousChildren, ?currentChild],
+      ),
+      child: path == null
+          ? ColoredBox(
+              key: const ValueKey<String?>(null),
+              color: colors.background,
+            )
+          : KeyedSubtree(
+              key: ValueKey<String?>(path),
+              child: ClipRect(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    AnimatedBuilder(
+                      animation: _curve,
+                      builder: (context, child) => Transform.scale(
+                        scale: lerpDouble(1.0, peakScale, _curve.value) ?? 1.0,
+                        child: child,
+                      ),
+                      child: AppArtwork.path(
+                        path: path,
+                        fallback: ColoredBox(color: colors.background),
+                      ),
+                    ),
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: style.home.heroTopMaskHeight,
+                      child: ShaderMask(
+                        shaderCallback: style.home.heroTopFadeMask.createShader,
+                        blendMode: BlendMode.dstIn,
+                        child: ClipRect(
+                          child: BackdropFilter(
+                            filter: ImageFilter.blur(
+                              sigmaX: style.home.heroTopBlur,
+                              sigmaY: style.home.heroTopBlur,
+                            ),
+                            child: const SizedBox.expand(),
+                          ),
+                        ),
+                      ),
+                    ),
+                    DecoratedBox(decoration: style.home.heroCinematicScrim),
+                  ],
+                ),
+              ),
+            ),
     );
   }
 }

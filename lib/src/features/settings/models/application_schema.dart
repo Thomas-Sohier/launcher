@@ -38,6 +38,9 @@ enum ApplicationRowKind {
   /// Opens the file browser.
   browse,
 
+  /// Opens the cover & metadata actions modal (online search, local file, reset).
+  coverMenu,
+
   /// Holds the focus; ←/→ walk the values (the common edit gesture).
   choice,
 
@@ -163,13 +166,13 @@ bool _hidden(MenuEntry entry, Settings settings) =>
 final List<ApplicationRowDef> kApplicationRows = List.unmodifiable([
   ApplicationRowDef(
     ApplicationField.image,
-    ApplicationRowKind.browse,
-    'Cover image',
+    ApplicationRowKind.coverMenu,
+    'Game info',
     section: 'Presentation',
-    icon: LucideIcons.image,
+    icon: LucideIcons.info,
     describe: (e) => e.icon == null
-        ? 'Neutral monogram · press to choose an image'
-        : 'Custom cover active · press to replace it',
+        ? 'Search online (Steam / SteamGridDB) or choose a local image'
+        : 'Custom cover active · search online, replace or reset',
     canClear: (e) => e.icon != null,
   ),
   ApplicationRowDef(
@@ -281,3 +284,7 @@ final List<ApplicationRowDef> kApplicationRows = List.unmodifiable([
     canClear: (e) => e.cwd != null,
   ),
 ]);
+
+/// Rows of a [CatalogApplicationSubPage] (auto-detected Steam, Flatpak,
+/// emulation, or local game folder title).
+enum CatalogAppField { cover, favorite, hidden, performance }

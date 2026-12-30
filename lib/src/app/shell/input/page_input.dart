@@ -8,7 +8,12 @@ import 'package:switch_launcher/src/app/shell/input/game_config_input.dart';
 import 'package:switch_launcher/src/app/shell/input/press_again.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/features/artwork_search/application/artwork_search_provider.dart';
+import 'package:switch_launcher/src/features/artwork_search/models/artwork_search_state.dart';
+import 'package:switch_launcher/src/features/artwork_search/models/cover_actions_state.dart';
 import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_actions.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/installed_applications.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/connectivity/application/connectivity_provider.dart';
@@ -108,7 +113,15 @@ class SettingsInput extends ShellInput {
         _showRowHelp(nav.row!);
       case NavKey.l:
       case NavKey.minus:
-        _section(moved: notifier.previousCategory());
+        if (key == NavKey.minus &&
+            nav.cursor is ContentCursor &&
+            nav.subPage == null &&
+            nav.category.listsApplications) {
+          sfx(SoundEffect.select);
+          run(ref.read(artworkSearchControllerProvider).syncLibrary());
+        } else {
+          _section(moved: notifier.previousCategory());
+        }
       case NavKey.r:
       case NavKey.plus:
         _section(moved: notifier.nextCategory());
@@ -124,6 +137,11 @@ class SettingsInput extends ShellInput {
             switch (subPage) {
               case ApplicationSubPage(:final id):
                 _activateApplicationRow(id, kApplicationRows[rowIndex]);
+              case CatalogApplicationSubPage(:final catalogId):
+                _activateCatalogApplicationRow(
+                  catalogId,
+                  CatalogAppField.values[rowIndex],
+                );
               case AddApplicationSubPage():
                 _addApplication(rowIndex);
               case GameFoldersSubPage():
@@ -170,6 +188,23 @@ class SettingsInput extends ShellInput {
             _clear(id, kApplicationRows[rowIndex]);
           case ContentCursor(
             :final rowIndex,
+            subPage: CatalogApplicationSubPage(:final catalogId),
+          ):
+            if (rowIndex == CatalogAppField.cover.index &&
+                ref
+                    .read(settingsProvider)
+                    .sources
+                    .customArtworks
+                    .containsKey(catalogId)) {
+              sfx(SoundEffect.select);
+              run(
+                ref.read(settingsActionsProvider).clearCustomCover(catalogId),
+              );
+            } else {
+              sfx(SoundEffect.boundary);
+            }
+          case ContentCursor(
+            :final rowIndex,
             subPage: ConnectionsSubPage(:final list),
           ):
             _forgetConnection(_connection(list, rowIndex));
@@ -181,12 +216,21 @@ class SettingsInput extends ShellInput {
             ref.invalidate(moduleStatusesProvider);
           case ContentCursor(:final rowIndex, subPage: null)
               when nav.category.listsApplications:
-            final entry = _application(rowIndex);
-            sfx(
-              entry != null && notifier.openApplicationProfile(entry.id)
-                  ? SoundEffect.select
-                  : SoundEffect.boundary,
-            );
+            if (_application(rowIndex) case final entry?) {
+              sfx(
+                notifier.openApplicationProfile(entry.id)
+                    ? SoundEffect.select
+                    : SoundEffect.boundary,
+              );
+            } else if (_detectedApplication(rowIndex) case final app?) {
+              sfx(
+                notifier.openCatalogApplicationProfile(app.id)
+                    ? SoundEffect.select
+                    : SoundEffect.boundary,
+              );
+            } else {
+              sfx(SoundEffect.boundary);
+            }
           default:
             if (nav.row?.slot case final slot?) {
               _forgetConnection(ref.read(connectionsHubProvider)[slot]);
@@ -333,13 +377,28 @@ class SettingsInput extends ShellInput {
     }
     if (_application(index) case final entry?) {
       ref.read(settingsNavProvider.notifier).openApplication(entry.id);
+      return;
+    }
+    if (_detectedApplication(index) case final app?) {
+      ref.read(settingsNavProvider.notifier).openCatalogApplication(app.id);
     }
   }
 
-  /// The application on row [index] of the list; null on "Add…".
+  /// The manual application on row [index] of the list; null on "Add…" or on
+  /// an auto-detected catalogue row.
   MenuEntry? _application(int index) => index == 0
       ? null
       : ref.read(configProvider).value?.allEntries.elementAtOrNull(index - 1);
+
+  /// The auto-detected catalogue application on row [index], if any.
+  CatalogApplication? _detectedApplication(int index) {
+    final manualCount = ref.read(configProvider).value?.allEntries.length ?? 0;
+    final detectedIndex = index - 1 - manualCount;
+    if (detectedIndex < 0) return null;
+    return ref
+        .read(detectedApplicationsProvider)
+        .elementAtOrNull(detectedIndex);
+  }
 
   /// Row 0 adds a game folder, the others ask before forgetting theirs.
   void _activateFolderRow(int index) {
@@ -473,6 +532,18 @@ class SettingsInput extends ShellInput {
             _ => FolderPicker.applicationFile,
           }, target: id),
         );
+      case ApplicationRowKind.coverMenu:
+        modal.show(
+          CoverActionsState(
+            target: ArtworkSearchTarget(
+              catalogId: manualCatalogId(id),
+              title: entry.title,
+              manualEntryId: id,
+            ),
+            canBrowseLocal: true,
+            canResetCover: entry.icon != null,
+          ),
+        );
       case ApplicationRowKind.choice:
         ref
             .read(settingsNavProvider.notifier)
@@ -485,6 +556,39 @@ class SettingsInput extends ShellInput {
         modal.show(
           RemoveConfirmState(RemoveTarget.application, id, name: entry.title),
         );
+    }
+  }
+
+  void _activateCatalogApplicationRow(String catalogId, CatalogAppField field) {
+    final app = ref
+        .read(detectedApplicationsProvider)
+        .where((a) => a.id == catalogId)
+        .firstOrNull;
+    if (app == null) return;
+    final actions = ref.read(settingsActionsProvider);
+    sfx(SoundEffect.select);
+    switch (field) {
+      case CatalogAppField.cover:
+        final hasCustomCover = ref
+            .read(settingsProvider)
+            .sources
+            .customArtworks
+            .containsKey(app.id);
+        modal.show(
+          CoverActionsState(
+            target: ArtworkSearchTarget(catalogId: app.id, title: app.title),
+            canBrowseLocal: false,
+            canResetCover: hasCustomCover,
+          ),
+        );
+      case CatalogAppField.favorite:
+        run(actions.toggleFavorite(app.id));
+      case CatalogAppField.hidden:
+        run(actions.toggleHidden(app.id));
+      case CatalogAppField.performance:
+        ref
+            .read(settingsNavProvider.notifier)
+            .openCatalogApplicationProfile(app.id);
     }
   }
 

@@ -248,10 +248,19 @@ String? _actionLabel(
       return switch (row.kind) {
         ApplicationRowKind.text => 'Edit',
         ApplicationRowKind.browse => 'Choose',
+        ApplicationRowKind.coverMenu => 'Open',
         ApplicationRowKind.choice => 'Adjust',
         ApplicationRowKind.toggle => 'Change',
         ApplicationRowKind.profile => 'Open',
         ApplicationRowKind.remove => 'Remove',
+      };
+    case CatalogApplicationSubPage():
+      final field = CatalogAppField.values.elementAtOrNull(rowIndex);
+      if (field == null) return null;
+      return switch (field) {
+        CatalogAppField.cover => 'Open',
+        CatalogAppField.favorite || CatalogAppField.hidden => 'Change',
+        CatalogAppField.performance => 'Open',
       };
     case GameFoldersSubPage():
       return rowIndex == 0 ? 'Add' : 'Remove';

@@ -9,7 +9,11 @@ import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
+import 'package:switch_launcher/src/features/artwork_search/application/artwork_search_provider.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
+import 'package:switch_launcher/src/features/catalog/presentation/application_meta.dart'
+    as catalog_meta;
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/presentation/grouped_list.dart';
@@ -49,11 +53,18 @@ class ApplicationsList extends ConsumerWidget {
         fixedPlayTimes ??
         (fixed != null ? null : ref.watch(playTimeProvider).value) ??
         const {};
-    final shown = [
+    final detected = fixed != null
+        ? const <CatalogApplication>[]
+        : ref.watch(detectedApplicationsProvider);
+    final shown = <({int row, MenuEntry? entry, CatalogApplication? app})>[
       for (final (index, entry) in applications.indexed)
-        if (filter.matches(entry)) (row: index + 1, entry: entry),
+        if (filter.matches(entry)) (row: index + 1, entry: entry, app: null),
+      for (final (index, app) in detected.indexed)
+        if (filter.matchesCatalog(app))
+          (row: applications.length + 1 + index, entry: null, app: app),
     ];
     final favorites = home.favoriteEntries.toSet();
+    final isEmpty = applications.isEmpty && detected.isEmpty;
     return GroupedListPage(
       fixedNav: fixed,
       storageKey: 'settings-applications',
@@ -63,11 +74,23 @@ class ApplicationsList extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SettingsCategoryHeading(category.id),
-          Row(
+          Wrap(
+            spacing: style.settings.metaGap,
+            runSpacing: style.settings.metaGap,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _FilterTrack(current: filter),
-              const Spacer(),
-              _AddButton(fixedNav: fixed),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (fixed == null) ...[
+                    const _SyncLibraryButton(),
+                    SizedBox(width: style.settings.metaGap),
+                  ],
+                  _AddButton(fixedNav: fixed),
+                ],
+              ),
             ],
           ),
           SizedBox(height: style.surfaces.consoleSectionGap),
@@ -78,7 +101,7 @@ class ApplicationsList extends ConsumerWidget {
           SizedBox(height: style.settings.rowBottomMargin),
         ],
       ),
-      empty: applications.isEmpty
+      empty: isEmpty
           ? EmptyState(
               icon: category.icon,
               title: strings.text('No application added yet'),
@@ -89,13 +112,22 @@ class ApplicationsList extends ConsumerWidget {
             )
           : const _EmptyFilter(),
       line: (index, {required focused}) {
-        final (:row, :entry) = shown[index];
-        final tile = manualCatalogId(entry.id);
-        return _ApplicationLine(
-          entry: entry,
+        final (:row, :entry, :app) = shown[index];
+        if (entry != null) {
+          final tile = manualCatalogId(entry.id);
+          return _ApplicationLine(
+            entry: entry,
+            row: row,
+            favorite: favorites.contains(tile),
+            playTime: playTimes[tile],
+          );
+        }
+        final detectedApp = app!;
+        return _CatalogApplicationLine(
+          app: detectedApp,
           row: row,
-          favorite: favorites.contains(tile),
-          playTime: playTimes[tile],
+          favorite: favorites.contains(detectedApp.id),
+          playTime: playTimes[detectedApp.id],
         );
       },
     );
@@ -143,6 +175,45 @@ class _FilterTrack extends StatelessWidget {
 }
 
 /// Row 0 of the list.
+class _SyncLibraryButton extends ConsumerWidget {
+  const _SyncLibraryButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final style = context.style;
+    final colors = style.colors;
+    final strings = context.launcher.strings;
+    final progress = ref.watch(librarySyncProgressProvider);
+    final label = progress != null
+        ? '${strings.text('Syncing…')} ${progress.done}/${progress.total}'
+        : strings.text('Sync library');
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: progress != null
+          ? null
+          : () => ref.read(artworkSearchControllerProvider).syncLibrary(),
+      child: DecoratedBox(
+        decoration: style.surfaces.consoleCard(focused: false),
+        child: Padding(
+          padding: style.settings.primaryButtonPadding,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                LucideIcons.refreshCw,
+                size: style.settings.rowButtonIconSize,
+                color: colors.accent,
+              ),
+              SizedBox(width: style.settings.metaGap),
+              Text(label, style: style.text.breadcrumbCurrent),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _AddButton extends ConsumerWidget {
   const _AddButton({required this.fixedNav});
 
@@ -296,17 +367,97 @@ class _ApplicationLine extends StatelessWidget {
   }
 }
 
+class _CatalogApplicationLine extends StatelessWidget {
+  const _CatalogApplicationLine({
+    required this.app,
+    required this.row,
+    required this.favorite,
+    required this.playTime,
+  });
+
+  final CatalogApplication app;
+  final int row;
+  final bool favorite;
+  final Duration? playTime;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style;
+    final strings = context.launcher.strings;
+    final played = playTime == null || playTime! < const Duration(minutes: 1)
+        ? null
+        : strings.playSpan(playTime!);
+    return Row(
+      children: [
+        OutlinedCover(title: app.title, artwork: app.artwork),
+        SizedBox(width: style.settings.coverGap),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      app.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style.text.consoleRowLabel,
+                    ),
+                  ),
+                  if (favorite) ...[
+                    SizedBox(width: style.settings.metaGap),
+                    Icon(
+                      FilledIcons.favorite,
+                      size: style.settings.rowButtonIconSize,
+                      color: style.colors.accent,
+                    ),
+                  ],
+                ],
+              ),
+              SizedBox(height: style.settings.metaGap),
+              Text(
+                [
+                  catalog_meta.applicationSource(app, strings),
+                  if (played != null) played,
+                ].where((s) => s.isNotEmpty).join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style.text.consoleRowDescription,
+              ),
+            ],
+          ),
+        ),
+        Touchable(
+          target: TouchItem(
+            TouchArea.settingsRow,
+            SettingsRowTouch(row, NavKey.y),
+          ),
+          child: Icon(
+            LucideIcons.gauge,
+            size: style.settings.rowButtonIconSize,
+            color: style.colors.muted,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Cover with a hairline on its edge.
 class OutlinedCover extends StatelessWidget {
   const OutlinedCover({
     super.key,
     required this.title,
     this.picture,
+    this.artwork,
     this.large = false,
   });
 
   final String title;
   final String? picture;
+  final Uri? artwork;
   final bool large;
 
   @override
@@ -319,6 +470,7 @@ class OutlinedCover extends StatelessWidget {
       child: ApplicationCover(
         title: title,
         picture: picture,
+        artwork: artwork,
         size: large
             ? style.settings.coverLargeSize
             : style.settings.coverSmallSize,

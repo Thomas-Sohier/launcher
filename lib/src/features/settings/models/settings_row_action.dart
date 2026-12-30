@@ -7,6 +7,7 @@ enum SettingsRowAction {
   manageGameFolders,
   addGameFolder,
   rescanLibrary,
+  editSteamGridDbApiKey,
   toggleChargeLimit,
   toggleWifi,
   toggleBluetooth,

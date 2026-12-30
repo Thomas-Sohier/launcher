@@ -33,6 +33,8 @@ import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/app/toast_layer.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/artwork_search/presentation/artwork_search_dialog.dart';
+import 'package:switch_launcher/src/features/artwork_search/presentation/cover_actions_dialog.dart';
 import 'package:switch_launcher/src/features/audio/application/sound_player.dart';
 import 'package:switch_launcher/src/features/text_entry/presentation/text_entry_layer.dart';
 import 'package:switch_launcher/src/providers/audio_providers.dart';
@@ -197,6 +199,9 @@ class _ShellHost extends ConsumerWidget {
             child: Stack(
               children: [
                 if (child != null) FreezeWhenHidden(child: child!),
+                // Online cover search & actions modals, usable from Settings.
+                const Positioned.fill(child: CoverActionsDialog()),
+                const Positioned.fill(child: ArtworkSearchDialog()),
                 // Virtual keyboard, above the page and under the toasts.
                 const Positioned.fill(
                   child: RepaintBoundary(child: TextEntryLayer()),

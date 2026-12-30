@@ -266,6 +266,9 @@ class TouchRouter extends ShellInput {
         final isSwitch = switch (nav.subPage) {
           ApplicationSubPage() =>
             kApplicationRows[value].kind == ApplicationRowKind.toggle,
+          CatalogApplicationSubPage() =>
+            value == CatalogAppField.favorite.index ||
+                value == CatalogAppField.hidden.index,
           WifiNetworkSubPage(:final ssid) => switch (ref
               .read(wifiPageProvider(ssid))
               ?.items

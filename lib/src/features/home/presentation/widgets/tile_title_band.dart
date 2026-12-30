@@ -8,6 +8,7 @@
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/features/artwork_search/models/game_metadata.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/catalog/presentation/application_meta.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
@@ -23,6 +24,7 @@ class TileTitleBand extends StatelessWidget {
     required this.visible,
     this.isFavorite = false,
     this.played,
+    this.metadata,
   });
 
   final CatalogNode node;
@@ -41,6 +43,9 @@ class TileTitleBand extends StatelessWidget {
   /// Time played (`42 h`); null when there is none to tell.
   final String? played;
 
+  /// Optional locally cached game metadata (genre, year, score, synopsis).
+  final GameMetadata? metadata;
+
   @override
   Widget build(BuildContext context) {
     final style = context.style;
@@ -49,45 +54,68 @@ class TileTitleBand extends StatelessWidget {
     final strings = context.launcher.strings;
     return SizedBox(
       height: height,
-      child: AnimatedOpacity(
-        opacity: visible ? 1 : 0,
-        duration: context.motion.fast,
-        child: Padding(
-          padding: EdgeInsets.only(
-            left: leftInset,
-            right: rightInset,
-            bottom: gap,
-          ),
-          child: Align(
-            alignment: Alignment.bottomLeft,
-            child: ContentSwitcher(
-              value: node.id,
-              direction: 0,
-              from: context.motion.switchFromSubtle,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: SelectedTitle(node: node, played: played),
-                  ),
-                  if (isFavorite) ...[
-                    SizedBox(width: home.titleMetaGap),
+      child: OverflowBox(
+        minHeight: height,
+        maxHeight: double.infinity,
+        alignment: Alignment.bottomLeft,
+        child: AnimatedOpacity(
+          opacity: visible ? 1 : 0,
+          duration: context.motion.fast,
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: leftInset,
+              right: rightInset,
+              bottom: gap,
+            ),
+            child: Align(
+              alignment: Alignment.bottomLeft,
+              child: ContentSwitcher(
+                value: node.id,
+                direction: 0,
+                from: context.motion.switchFromSubtle,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                     Row(
-                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          FilledIcons.favorite,
-                          size: home.favoriteIconSize,
-                          color: colors.accent,
+                        Expanded(
+                          child: SelectedTitle(
+                            node: node,
+                            played: played,
+                            metadata: metadata,
+                          ),
                         ),
-                        SizedBox(width: home.favoriteGap),
-                        Text(
-                          strings.text('Favorite'),
-                          style: home.favoriteLabel,
-                        ),
+                        if (isFavorite) ...[
+                          SizedBox(width: home.titleMetaGap),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                FilledIcons.favorite,
+                                size: home.favoriteIconSize,
+                                color: colors.accent,
+                              ),
+                              SizedBox(width: home.favoriteGap),
+                              Text(
+                                strings.text('Favorite'),
+                                style: home.favoriteLabel,
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
+                    if (metadata?.summary case final summary?
+                        when summary.isNotEmpty)
+                      Text(
+                        summary,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: home.selectedSynopsis,
+                      ),
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -98,12 +126,18 @@ class TileTitleBand extends StatelessWidget {
 }
 
 class SelectedTitle extends StatelessWidget {
-  const SelectedTitle({super.key, required this.node, this.played});
+  const SelectedTitle({
+    super.key,
+    required this.node,
+    this.played,
+    this.metadata,
+  });
 
   final CatalogNode node;
 
   /// Time played (`42 h`); null when there is none to tell.
   final String? played;
+  final GameMetadata? metadata;
 
   @override
   Widget build(BuildContext context) {
@@ -114,7 +148,11 @@ class SelectedTitle extends StatelessWidget {
       home,
       source: switch (node) {
         CatalogFolder() => strings.applicationCount(node.children.length),
-        CatalogApplication() => applicationSource(node, strings),
+        CatalogApplication() => applicationSource(
+          node,
+          strings,
+          metadata: metadata,
+        ),
         _ => node.subtitle ?? '',
       },
       played: played,

@@ -161,6 +161,8 @@ class SettingsActions extends _SettingsActionsBase
         );
       case SettingsRowAction.rescanLibrary:
         await _rescanLibrary();
+      case SettingsRowAction.editSteamGridDbApiKey:
+        await _editSteamGridDbApiKey();
       case SettingsRowAction.checkOrInstallUpdate:
         await _checkOrInstallUpdate();
       case SettingsRowAction.openLogs:

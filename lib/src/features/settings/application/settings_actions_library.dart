@@ -384,4 +384,89 @@ mixin _SettingsActionsLibrary on _SettingsActionsBase {
       }
     }
   }
+
+  /// Opens the virtual keyboard to set or clear the optional SteamGridDB API
+  /// key used by online cover search.
+  Future<void> _editSteamGridDbApiKey() async {
+    final settings = ref.read(settingsProvider);
+    final current = settings.sources.steamGridDbApiKey;
+    final answer = await ref
+        .read(textEntryProvider.notifier)
+        .open(
+          TextEntryRequest(
+            title: _strings.text('SteamGridDB API key'),
+            initialText: current,
+            maxLength: 64,
+            allowEmpty: true,
+          ),
+        );
+    if (!ref.mounted || answer == null) return;
+    final next = answer.trim();
+    if (next == current) return;
+    await _save(
+      settings.copyWith(
+        sources: settings.sources.copyWith(steamGridDbApiKey: next),
+      ),
+      _strings.text(
+        next.isEmpty
+            ? 'SteamGridDB API key cleared'
+            : 'SteamGridDB API key saved',
+      ),
+    );
+  }
+
+  /// Persists a cover image picked via online search for either a manual
+  /// `config.toml` entry ([manualEntryId] != null) or an auto-detected game
+  /// ([catalogId] stored in `settings.sources.customArtworks`).
+  Future<void> setApplicationCover({
+    required String catalogId,
+    String? manualEntryId,
+    required String path,
+  }) async {
+    if (manualEntryId != null &&
+        ref.read(configProvider).value?.entryById(manualEntryId) != null) {
+      final settings = ref.read(settingsProvider);
+      if (settings.sources.customArtworks.containsKey(catalogId)) {
+        final nextMap = Map<String, String>.from(
+          settings.sources.customArtworks,
+        )..remove(catalogId);
+        await _save(
+          settings.copyWith(
+            sources: settings.sources.copyWith(customArtworks: nextMap),
+          ),
+          _strings.text('Cover updated'),
+        );
+      }
+      await updateApplication(
+        manualEntryId,
+        (entry) => entry.copyWith(icon: path),
+        _strings.text('Cover updated'),
+      );
+      return;
+    }
+
+    final settings = ref.read(settingsProvider);
+    final nextMap = Map<String, String>.from(settings.sources.customArtworks)
+      ..[catalogId] = path;
+    await _save(
+      settings.copyWith(
+        sources: settings.sources.copyWith(customArtworks: nextMap),
+      ),
+      _strings.text('Cover updated'),
+    );
+  }
+
+  /// Removes a custom cover override for an auto-detected catalogue title.
+  Future<void> clearCustomCover(String catalogId) async {
+    final settings = ref.read(settingsProvider);
+    if (!settings.sources.customArtworks.containsKey(catalogId)) return;
+    final nextMap = Map<String, String>.from(settings.sources.customArtworks)
+      ..remove(catalogId);
+    await _save(
+      settings.copyWith(
+        sources: settings.sources.copyWith(customArtworks: nextMap),
+      ),
+      _strings.text('Cover reset'),
+    );
+  }
 }

@@ -4,6 +4,8 @@
 // focused disc wears the shared focus frame and its name appears beneath it
 // in the accent colour.
 
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -35,10 +37,18 @@ const Map<DockAction, String> _dockLabels = {
 // --- Widget Dock -------------------------------------------------------------
 
 class Dock extends StatelessWidget {
-  const Dock({super.key, this.actions = kDefaultDock, required this.metrics});
+  const Dock({
+    super.key,
+    this.actions = kDefaultDock,
+    required this.metrics,
+    this.frosted = false,
+  });
 
   final List<DockAction> actions;
   final ResponsiveMetrics metrics;
+
+  /// True when an app hero backdrop is active: renders frosted glass discs.
+  final bool frosted;
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +68,7 @@ class Dock extends StatelessWidget {
                   action: actions[i],
                   label: strings.text(_dockLabels[actions[i]] ?? ''),
                   metrics: metrics,
+                  frosted: frosted,
                 ),
               ),
           ],
@@ -75,12 +86,14 @@ class _DockButton extends ConsumerWidget {
     required this.action,
     required this.label,
     required this.metrics,
+    this.frosted = false,
   });
 
   final int index;
   final DockAction action;
   final String label;
   final ResponsiveMetrics metrics;
+  final bool frosted;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -111,14 +124,39 @@ class _DockButton extends ConsumerWidget {
               child: FocusFrame(
                 active: isHighlighted,
                 circle: true,
-                child: DecoratedBox(
-                  decoration: home.dockDisc,
-                  child: Center(
-                    child: action == DockAction.bigPicture
-                        ? SteamGlyph(size: glyphSize, color: ink)
-                        : Icon(_dockIcons[action], size: glyphSize, color: ink),
-                  ),
-                ),
+                child: frosted
+                    ? ClipOval(
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(
+                            sigmaX: home.heroGlassBlur,
+                            sigmaY: home.heroGlassBlur,
+                          ),
+                          child: DecoratedBox(
+                            decoration: home.dockGlassDisc,
+                            child: Center(
+                              child: action == DockAction.bigPicture
+                                  ? SteamGlyph(size: glyphSize, color: ink)
+                                  : Icon(
+                                      _dockIcons[action],
+                                      size: glyphSize,
+                                      color: ink,
+                                    ),
+                            ),
+                          ),
+                        ),
+                      )
+                    : DecoratedBox(
+                        decoration: home.dockDisc,
+                        child: Center(
+                          child: action == DockAction.bigPicture
+                              ? SteamGlyph(size: glyphSize, color: ink)
+                              : Icon(
+                                  _dockIcons[action],
+                                  size: glyphSize,
+                                  color: ink,
+                                ),
+                        ),
+                      ),
               ),
             ),
           ),

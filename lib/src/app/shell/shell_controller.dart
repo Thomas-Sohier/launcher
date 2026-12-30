@@ -31,6 +31,8 @@ import 'package:switch_launcher/src/app/shell/input_surface.dart';
 import 'package:switch_launcher/src/app/shell/session_follower.dart';
 import 'package:switch_launcher/src/app/shell/shell_mode.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/features/artwork_search/models/artwork_search_state.dart';
+import 'package:switch_launcher/src/features/artwork_search/models/cover_actions_state.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/help/help_bubble_state.dart';
@@ -85,6 +87,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   late GameConfigInput _gameConfig;
   late PowerMenuInput _power;
   late OptionsMenuInput _options;
+  late CoverActionsInput _coverActions;
+  late ArtworkSearchInput _artworkSearch;
   late SessionSwitchInput _sessionSwitch;
   late SessionExitConfirmInput _sessionExitConfirm;
   late ReleaseNotesInput _releaseNotes;
@@ -119,6 +123,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _gameConfig = GameConfigInput(ref, this);
     _power = PowerMenuInput(ref);
     _options = OptionsMenuInput(ref, this, launch: _home.launch);
+    _coverActions = CoverActionsInput(ref);
+    _artworkSearch = ArtworkSearchInput(ref);
     _sessionSwitch = SessionSwitchInput(ref);
     _sessionExitConfirm = SessionExitConfirmInput(ref);
     _releaseNotes = ReleaseNotesInput(ref);
@@ -421,6 +427,10 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         _power.handleConfirm(key, confirm);
       case final OptionsMenuState menu:
         _options.handle(key, menu);
+      case final CoverActionsState actions:
+        _coverActions.handle(key, actions);
+      case final ArtworkSearchState search:
+        _artworkSearch.handle(key, search);
       case final SessionSwitchState prompt:
         _sessionSwitch.handle(key, prompt);
       case final SessionExitConfirmState prompt:

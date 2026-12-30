@@ -27,6 +27,23 @@ final class ApplicationSubPage extends SettingsSubPage {
   int get hashCode => Object.hash(id, returnRow);
 }
 
+/// Cover, provider mapping, visibility and profile of an auto-detected
+/// catalogue application [catalogId] (Steam, Flatpak, emulation, game folders).
+final class CatalogApplicationSubPage extends SettingsSubPage {
+  const CatalogApplicationSubPage(this.catalogId, super.returnRow);
+
+  final String catalogId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CatalogApplicationSubPage &&
+      catalogId == other.catalogId &&
+      returnRow == other.returnRow;
+
+  @override
+  int get hashCode => Object.hash(catalogId, returnRow);
+}
+
 /// Applications › Add an application: the installed applications, then
 /// "Choose a file…".
 final class AddApplicationSubPage extends SettingsSubPage {

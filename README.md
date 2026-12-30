@@ -421,8 +421,22 @@ their respective publishers; no game is provided with this project.</sub>
   - In the global profile, **Y** adds an option to the **quick menu** (or
     removes it). In game, it is
     set there for that game only; from the home screen, for all of them.
-- **Tile options (X)**: *Informations*, *Remove from the list* (adds the id to
-  `hidden_entries`) and *Close software* (if running).
+- **Tile options (X)**: *Play*, *Game profile (performance & graphics)*, *Add to
+  favourites*, *Technical details* (including fetched game metadata when
+  available), *Remove from the list* (adds the id to `hidden_entries`) and
+  *Close software* (if running). *Settings › Applications* lists **every**
+  application in the launcher (manual entries as well as auto-detected Steam,
+  Flatpak, emulation and local-folder games): each title can search covers
+  online (*Search cover online*: Steam Store without an API key, plus
+  SteamGridDB when `steamgriddb_api_key` is set in *Settings › Library*; **X**
+  edits the query by title, Steam AppID `480490` / `steam:480490`, or
+  `sgdb:<id>`), map directly via *Provider ID* to refresh metadata
+  (`game_metadata.json`) and widescreen hero banner (`heroes/`), toggle
+  favourite/hidden, or open its performance profile. On the home screen, manual
+  entries omit the noisy *Local* label; when metadata is cached, the single-line
+  title band shows `Genre · Year · ★ Score · Play time`, the dedicated lower
+  band shows a readable two-line synopsis (zero overlap with the tiles), and a
+  gently animated hero backdrop fades in when no custom wallpaper is set.
 
 ### Status bar & profile
 - **Profile**: the home screen shows the avatar only. *Settings › Profile*

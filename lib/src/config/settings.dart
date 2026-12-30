@@ -314,6 +314,10 @@ class Settings extends ConfigValue {
       'source_desktop': sources.desktop,
       'source_emulation': sources.emulation,
       'close_steam_after_game': sources.closeSteamAfterGame,
+      if (sources.steamGridDbApiKey.isNotEmpty)
+        'steamgriddb_api_key': sources.steamGridDbApiKey,
+      if (sources.customArtworks.isNotEmpty)
+        'custom_artworks': sources.customArtworks,
       'quick_pins': quickPins,
       'language': language,
       'animations': animations,

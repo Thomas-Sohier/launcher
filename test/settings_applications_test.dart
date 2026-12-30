@@ -17,6 +17,7 @@ import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_source_port.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_sources_provider.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/installed_applications.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
@@ -563,7 +564,7 @@ void main() {
     await h.until(() => !h.one.fullscreen);
 
     await h.go(ApplicationField.image);
-    await h.press([NavKey.a, NavKey.a]);
+    await h.press([NavKey.a, NavKey.down, NavKey.down, NavKey.a, NavKey.a]);
     expect(h.browser!.target, 'one');
     await h.press([NavKey.a]);
     await h.until(() => h.one.icon == '/apps/cover.png');
@@ -633,7 +634,11 @@ void main() {
 
   for (final (name, field, keys) in [
     ('the keyboard', ApplicationField.name, [NavKey.a]),
-    ('the browser', ApplicationField.image, [NavKey.a]),
+    (
+      'the browser',
+      ApplicationField.image,
+      [NavKey.a, NavKey.down, NavKey.down, NavKey.a],
+    ),
     ('the prompt', ApplicationField.remove, [NavKey.a]),
     ('a value being set', ApplicationField.guideButton, [NavKey.a]),
   ]) {
@@ -920,6 +925,7 @@ void main() {
         overrides: [
           assetsRootProvider.overrideWithValue('/unused'),
           configProvider.overrideWith(() => _ManyApps(count)),
+          detectedApplicationsProvider.overrideWithValue(const []),
         ],
       );
       addTearDown(container.dispose);

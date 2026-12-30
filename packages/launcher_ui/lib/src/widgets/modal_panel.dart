@@ -105,6 +105,7 @@ class ModalPanel extends StatefulWidget {
     required this.body,
     this.bodyPadding,
     this.narrow = false,
+    this.wide = false,
     this.hints = const [],
     this.footer,
     this.blurBackdrop = true,
@@ -133,6 +134,9 @@ class ModalPanel extends StatefulWidget {
 
   /// A centred dialog with short rows (Power, confirmations).
   final bool narrow;
+
+  /// A wide centred dialog (e.g. cover search grid).
+  final bool wide;
   final List<ControllerHint> hints;
 
   /// Replaces the [ModalHintFooter] of [hints], for hints that follow the
@@ -298,7 +302,9 @@ class _ModalPanelState extends State<ModalPanel>
       child: _enter(
         Container(
           key: widget.panelKey,
-          width: widget.narrow ? modal.narrowPanelWidth : modal.panelWidth,
+          width: widget.wide
+              ? modal.widePanelWidth
+              : (widget.narrow ? modal.narrowPanelWidth : modal.panelWidth),
           clipBehavior: Clip.antiAlias,
           decoration: style.surfaces.panel,
           foregroundDecoration: style.surfaces.panelOutline,

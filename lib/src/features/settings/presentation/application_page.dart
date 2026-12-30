@@ -8,6 +8,7 @@ import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/features/artwork_search/application/game_metadata_store.dart';
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
@@ -259,7 +260,7 @@ class _ApplicationRowHost extends ConsumerWidget {
 }
 
 /// A row of the application schema, by its kind.
-class ApplicationRowTile extends StatelessWidget {
+class ApplicationRowTile extends ConsumerWidget {
   const ApplicationRowTile({
     super.key,
     required this.def,
@@ -282,7 +283,7 @@ class ApplicationRowTile extends StatelessWidget {
   final ValueChanged<int>? onStep;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final strings = context.launcher.strings;
     final reason = def.unavailable?.call(entry, settings);
     final onStep = reason == null ? this.onStep : null;
@@ -299,13 +300,25 @@ class ApplicationRowTile extends StatelessWidget {
             : () => onStep(1),
       );
     }
+    String? trailing = def.value?.call(entry, strings);
+    if (def.field == ApplicationField.image) {
+      final tileId = manualCatalogId(entry.id);
+      final meta = ref.watch(
+        gameMetadataProvider.select((m) => m.value?[tileId]),
+      );
+      trailing = meta?.steamAppId != null
+          ? 'Steam #${meta!.steamAppId}'
+          : meta?.steamGridDbId != null
+          ? 'SGDB #${meta!.steamGridDbId}'
+          : null;
+    }
     return RowControl(
       label: def.labelFor(entry, strings),
       description: def.descriptionFor(entry, strings),
       icon: def.icon,
       step: step,
       on: def.on?.call(entry, settings),
-      trailingText: def.value?.call(entry, strings),
+      trailingText: trailing,
       destructive: def.kind == ApplicationRowKind.remove,
       focused: selected,
       disabledReason: reason == null ? null : strings.text(reason),

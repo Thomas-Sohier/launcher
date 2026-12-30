@@ -11,6 +11,7 @@ import 'dart:math' as math;
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/features/artwork_search/models/game_metadata.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_cache.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_title_band.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
@@ -26,6 +27,7 @@ class TileGrid extends StatefulWidget {
     this.sessionId,
     this.emptyMessage,
     this.played,
+    this.metadata,
   });
 
   final List<CatalogNode> entries;
@@ -44,6 +46,7 @@ class TileGrid extends StatefulWidget {
 
   /// Time played with the selected application (`42 h`).
   final String? played;
+  final GameMetadata? metadata;
 
   @override
   State<TileGrid> createState() => _TileGridState();
@@ -105,6 +108,7 @@ class _TileGridState extends State<TileGrid> {
           visible: widget.focused,
           isFavorite: widget.favorites.contains(entries[selected].id),
           played: widget.played,
+          metadata: widget.metadata,
         ),
         Expanded(
           // Whole rows only: the viewport stops below the last visible one,

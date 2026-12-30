@@ -37,6 +37,12 @@ class LauncherMotion {
   /// From one page to another.
   Duration get page => _of(260);
 
+  /// Cross-fade between two dynamic game hero backdrops on the home screen.
+  Duration get backdropFade => _of(420);
+
+  /// Slow, subtle Ken Burns drift of the active game hero backdrop.
+  Duration get backdropDrift => _of(18000);
+
   /// Default easing: quick to leave, settles gently.
   Curve get standard => Curves.easeOutCubic;
 

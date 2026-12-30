@@ -6,6 +6,7 @@
 
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
 
 enum ApplicationFilter {
@@ -21,6 +22,9 @@ enum ApplicationFilter {
 
   bool matches(MenuEntry entry) =>
       this == all || applicationKind(entry) == this;
+
+  bool matchesCatalog(CatalogApplication app) =>
+      this == all || catalogApplicationKind(app) == this;
 }
 
 const _media = {
@@ -56,6 +60,22 @@ ApplicationFilter applicationKind(MenuEntry entry) {
   return p.split(entry.exec).any(_gameFolders.contains)
       ? ApplicationFilter.games
       : ApplicationFilter.apps;
+}
+
+/// Classifies an auto-detected [CatalogApplication] into games, media or apps.
+ApplicationFilter catalogApplicationKind(CatalogApplication app) {
+  final words = '${app.title} ${p.basename(app.launchSpec.executable)}'
+      .toLowerCase();
+  final tokens = words.split(_wordSplit).where((t) => t.isNotEmpty).toSet();
+  bool matches(String name) =>
+      name == 'es-de' ? _esDePattern.hasMatch(words) : tokens.contains(name);
+  if (_media.any(matches)) return ApplicationFilter.media;
+  return switch (app.source.kind) {
+    CatalogSourceKind.steam ||
+    CatalogSourceKind.pcGame ||
+    CatalogSourceKind.emulation => ApplicationFilter.games,
+    _ => _games.any(matches) ? ApplicationFilter.games : ApplicationFilter.apps,
+  };
 }
 
 const _gameFolders = {'Games', 'games', 'Jeux', 'jeux'};

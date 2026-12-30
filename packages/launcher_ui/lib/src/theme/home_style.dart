@@ -112,6 +112,87 @@ class HomeStyle {
     height: 1.5,
   );
 
+  /// Readable game synopsis in the dedicated lower band of the home stage.
+  TextStyle get selectedSynopsis => TextStyle(
+    color: colors.onSurface.withValues(alpha: .78),
+    fontSize: math.max(13, 14.5 * _px),
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0,
+    height: 1.35,
+  );
+
+  /// Subtle Ken Burns zoom peak for the dynamic game hero backdrop.
+  double get heroDriftScale => 1.05;
+
+  /// Frosted glass blur sigma on the dock, footer and synopsis pill when an
+  /// app hero backdrop is active.
+  double get heroGlassBlur => 12 * _px;
+
+  /// Soft optical blur sigma across the top status-bar fade of a hero backdrop.
+  double get heroTopBlur => 8 * _px;
+
+  /// Height of the softly blurred top band over a hero backdrop.
+  double get heroTopMaskHeight => 120 * _px;
+
+  /// Top-to-bottom fade mask for the optical blur band over the status bar.
+  LinearGradient get heroTopFadeMask => LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [colors.onSurface, colors.onSurface.withValues(alpha: 0)],
+  );
+
+  /// Multi-stop dark cinematic gradient over the dynamic hero backdrop: keeps
+  /// the status bar dark and crisp at the top, deepens the artwork in the
+  /// middle, and grounds the tiles, dock and synopsis into deep graphite below.
+  BoxDecoration get heroCinematicScrim => BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      stops: const [0.0, 0.24, 0.56, 0.82, 1.0],
+      colors: [
+        colors.shadow.withValues(alpha: .84),
+        colors.background.withValues(alpha: .46),
+        colors.background.withValues(alpha: .58),
+        colors.background.withValues(alpha: .92),
+        colors.background.withValues(alpha: .98),
+      ],
+    ),
+  );
+
+  /// Dark smoked frosted glass dock disc, used only over an app hero backdrop.
+  BoxDecoration get dockGlassDisc => BoxDecoration(
+    shape: BoxShape.circle,
+    color: colors.background.withValues(alpha: .62),
+    border: Border.all(
+      color: colors.onSurface.withValues(alpha: .16),
+      width: _hairline,
+    ),
+  );
+
+  /// Dark smoked frosted glass footer bar, used only over an app hero backdrop.
+  BoxDecoration get footerGlassBar => BoxDecoration(
+    color: colors.background.withValues(alpha: .72),
+    border: Border(
+      top: BorderSide(
+        color: colors.onSurface.withValues(alpha: .10),
+        width: _hairline,
+      ),
+    ),
+  );
+
+  /// Subtle dark frosted pill behind the synopsis over an app hero backdrop.
+  BoxDecoration get synopsisGlassPill => BoxDecoration(
+    color: colors.background.withValues(alpha: .64),
+    borderRadius: _radii.borderLg,
+    border: Border.all(
+      color: colors.onSurface.withValues(alpha: .10),
+      width: _hairline,
+    ),
+  );
+
+  EdgeInsets get synopsisPillPadding =>
+      EdgeInsets.symmetric(horizontal: 16 * _px, vertical: 6 * _px);
+
   /// Room on both sides of the dot between two metadata.
   double get metaDotGap => 4 * _px;
 

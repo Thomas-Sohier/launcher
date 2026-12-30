@@ -5,7 +5,12 @@ import 'package:launcher_audio/launcher_audio.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/features/artwork_search/application/artwork_search_provider.dart';
+import 'package:switch_launcher/src/features/artwork_search/models/artwork_search_state.dart';
+import 'package:switch_launcher/src/features/artwork_search/models/cover_actions_state.dart';
 import 'package:switch_launcher/src/features/desktop_mode/application/desktop_mode_port.dart';
+import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
+import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/close_game_state.dart';
@@ -16,6 +21,7 @@ import 'package:switch_launcher/src/features/session_switch/models/session_switc
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 import 'package:switch_launcher/src/features/settings/application/connection_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
+import 'package:switch_launcher/src/features/settings/models/application_schema.dart';
 import 'package:switch_launcher/src/features/settings/models/phone_import_state.dart';
 import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
 import 'package:switch_launcher/src/features/settings/models/wifi_band_state.dart';
@@ -82,6 +88,100 @@ class PowerMenuInput extends ShellInput {
       await ref.read(powerPortProvider).execute(menu.selected);
     } catch (error) {
       this.error(strings.labelled('Could not run the power action', error));
+    }
+  }
+}
+
+/// Intermediate modal for "Cover & game info": search online, choose a local
+/// image file, or reset a custom cover.
+class CoverActionsInput extends ShellInput {
+  CoverActionsInput(super.ref);
+
+  void handle(NavKey key, CoverActionsState state) {
+    switch (key) {
+      case NavKey.up:
+        moveModal(state.moved(-1));
+      case NavKey.down:
+        moveModal(state.moved(1));
+      case NavKey.a:
+        sfx(SoundEffect.select);
+        switch (state.selected) {
+          case CoverAction.searchOnline:
+            ref.read(artworkSearchControllerProvider).open(state.target);
+          case CoverAction.targetGame:
+            modal.hide();
+            run(
+              ref
+                  .read(artworkSearchControllerProvider)
+                  .openWithCustomQuery(state.target),
+            );
+          case CoverAction.chooseLocalFile:
+            modal.hide();
+            final manualId = state.target.manualEntryId;
+            if (manualId != null) {
+              run(
+                ref
+                    .read(filePanelProvider.notifier)
+                    .open(FolderPicker.applicationImage, target: manualId),
+              );
+            }
+          case CoverAction.resetCover:
+            modal.hide();
+            final actions = ref.read(settingsActionsProvider);
+            final manualId = state.target.manualEntryId;
+            if (manualId != null) {
+              run(
+                actions.clearApplicationValue(manualId, ApplicationField.image),
+              );
+            } else {
+              run(actions.clearCustomCover(state.target.catalogId));
+            }
+        }
+      case NavKey.b:
+        closeModal(SoundEffect.menuClose);
+      default:
+        sfx(SoundEffect.boundary);
+    }
+  }
+}
+
+/// Online cover search modal: arrows move across the cover grid, X edits the
+/// query, A downloads and applies the focused cover, B closes.
+class ArtworkSearchInput extends ShellInput {
+  ArtworkSearchInput(super.ref);
+
+  void handle(NavKey key, ArtworkSearchState state) {
+    if (state.busy) {
+      if (key == NavKey.b) {
+        closeModal(SoundEffect.menuClose);
+      } else {
+        sfx(SoundEffect.boundary);
+      }
+      return;
+    }
+    switch (key) {
+      case NavKey.left:
+        moveModal(state.moveGrid(dCol: -1));
+      case NavKey.right:
+        moveModal(state.moveGrid(dCol: 1));
+      case NavKey.up:
+        moveModal(state.moveGrid(dRow: -1));
+      case NavKey.down:
+        moveModal(state.moveGrid(dRow: 1));
+      case NavKey.x:
+        sfx(SoundEffect.select);
+        run(ref.read(artworkSearchControllerProvider).editQuery());
+      case NavKey.a:
+        if (state.selectedCandidate == null) {
+          sfx(SoundEffect.boundary);
+        } else {
+          sfx(SoundEffect.select);
+          run(ref.read(artworkSearchControllerProvider).applySelected());
+        }
+      case NavKey.b:
+        closeModal(SoundEffect.menuClose);
+      default:
+        sfx(SoundEffect.boundary);
     }
   }
 }

@@ -15,6 +15,7 @@ import 'package:switch_launcher/src/features/games/application/games_provider.da
 import 'package:switch_launcher/src/providers/app_source_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
+import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 
 /// The catalogue's applications by origin, hidden tiles removed, and all of
 /// them in one list.
@@ -23,6 +24,7 @@ typedef _CatalogParts = ({
   List<CatalogApplication> games,
   List<CatalogApplication> installed,
   List<CatalogApplication> applications,
+  List<CatalogApplication> allDetected,
 });
 
 final _catalogPartsProvider = Provider<_CatalogParts>((ref) {
@@ -34,6 +36,15 @@ final _catalogPartsProvider = Provider<_CatalogParts>((ref) {
   // Tiles removed from the list through the Options menu: the config keeps the
   // entry, the catalogue skips it.
   final hidden = ref.watch(hiddenEntryIdsProvider);
+  final customArtworks = ref.watch(
+    settingsProvider.select((s) => ValueMap(s.sources.customArtworks)),
+  );
+  CatalogApplication withCustomCover(CatalogApplication app) {
+    final override = customArtworks[app.id];
+    if (override == null || override.isEmpty) return app;
+    return app.withArtwork(Uri.file(override));
+  }
+
   final library = ref.watch(gameLibraryPortProvider);
   final configuredLocal = configured
       .map(
@@ -47,8 +58,10 @@ final _catalogPartsProvider = Provider<_CatalogParts>((ref) {
                 final effective = autoIcon == null
                     ? entry
                     : entry.copyWith(icon: autoIcon);
-                return effective.toCatalogApplication(
-                  launchSpec: manualLaunchSpec(entry, library),
+                return withCustomCover(
+                  effective.toCatalogApplication(
+                    launchSpec: manualLaunchSpec(entry, library),
+                  ),
                 );
               })
               .where((application) => !hidden.contains(application.id))
@@ -57,19 +70,26 @@ final _catalogPartsProvider = Provider<_CatalogParts>((ref) {
       )
       .toList(growable: false);
   // Executables found in the game folders picked in Settings.
-  final games = ref
+  final allGames = ref
       .watch(gamesCatalogProvider)
+      .map(withCustomCover)
+      .toList(growable: false);
+  final games = allGames
       .where((application) => !hidden.contains(application.id))
       .toList(growable: false);
   // Installed applications: Steam, Flatpak, `.desktop` entries and emulated
   // games. An emulator whose games are listed is not listed again; hand-added
   // entries are elsewhere (`local`) and always stay.
+  final rawInstalled = ref
+      .watch(appSourcesCatalogProvider)
+      .map(withCustomCover)
+      .toList(growable: false);
   final installed = withoutEmulatorLaunchers(
-    ref
-        .watch(appSourcesCatalogProvider)
+    rawInstalled
         .where((application) => !hidden.contains(application.id))
         .toList(growable: false),
   );
+  final allInstalled = withoutEmulatorLaunchers(rawInstalled);
   // The seeded configuration contains an empty "Apps" section. Keep it when
   // there is no catalogue at all (so the empty-state UI remains meaningful),
   // but do not let it hide the games section once one exists.
@@ -83,11 +103,14 @@ final _catalogPartsProvider = Provider<_CatalogParts>((ref) {
     ...games,
     ...installed,
   ];
+  final allDetected = [...allGames, ...allInstalled]
+    ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
   return (
     local: local,
     games: games,
     installed: installed,
     applications: applications,
+    allDetected: List.unmodifiable(allDetected),
   );
 });
 
@@ -95,6 +118,14 @@ final _catalogPartsProvider = Provider<_CatalogParts>((ref) {
 final catalogApplicationsProvider = Provider<List<CatalogApplication>>(
   (ref) =>
       ref.watch(_catalogPartsProvider.select((parts) => parts.applications)),
+);
+
+/// Every auto-detected application (Steam, Flatpak, emulation, local game
+/// folders), including hidden ones so Settings › Applications can manage their
+/// covers, provider mapping, favourites and visibility.
+final detectedApplicationsProvider = Provider<List<CatalogApplication>>(
+  (ref) =>
+      ref.watch(_catalogPartsProvider.select((parts) => parts.allDetected)),
 );
 
 /// The "All software" grid, built once: the end of a cut row, and the
@@ -145,9 +176,8 @@ final favoritesSectionProvider = Provider<CatalogApplicationSection?>((ref) {
 /// whose "Accueil" row already holds everything.
 final _baseSectionsProvider =
     Provider<({CatalogSection? all, List<CatalogSection> rows})>((ref) {
-      final (:local, :games, :installed, :applications) = ref.watch(
-        _catalogPartsProvider,
-      );
+      final (:local, :games, :installed, :applications, allDetected: _) = ref
+          .watch(_catalogPartsProvider);
       final folderSources = ref.watch(folderSourcesProvider);
       // Last launched first, as on the console, unless Settings keep the order of
       // the configuration (`home_order`); a row longer than `home_row_limit` ends

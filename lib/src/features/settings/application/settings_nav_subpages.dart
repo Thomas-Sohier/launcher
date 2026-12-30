@@ -7,6 +7,44 @@ mixin _SettingsNavSubPages on _SettingsNavBase {
     return _open((row) => ApplicationSubPage(id, row));
   }
 
+  /// Opens the sub-page of an auto-detected catalogue application [catalogId].
+  bool openCatalogApplication(String catalogId) {
+    final exists = ref
+        .read(detectedApplicationsProvider)
+        .any((a) => a.id == catalogId);
+    if (!exists) return false;
+    return _open((row) => CatalogApplicationSubPage(catalogId, row));
+  }
+
+  /// Opens the performance profile of an auto-detected catalogue application.
+  bool openCatalogApplicationProfile(String catalogId) {
+    final app = ref
+        .read(detectedApplicationsProvider)
+        .where((a) => a.id == catalogId)
+        .firstOrNull;
+    final page = state.subPage;
+    if (_busy ||
+        app == null ||
+        (page != null && page is! CatalogApplicationSubPage)) {
+      return false;
+    }
+    ref.read(gameConfigNavProvider.notifier)
+      ..openForGame(app)
+      ..enterContent();
+    state = SettingsNavState(
+      categoryIndex: state.categoryIndex,
+      cursor: ContentCursor(
+        0,
+        subPage: GameConfigSubPage(
+          page is CatalogApplicationSubPage
+              ? page.returnRow
+              : (state.rowIndex ?? 0),
+        ),
+      ),
+    );
+    return true;
+  }
+
   /// Opens the list an application is added from.
   bool openAddApplication() => _open(AddApplicationSubPage.new);
 

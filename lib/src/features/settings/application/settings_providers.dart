@@ -224,13 +224,18 @@ class SettingsNavNotifier extends _SettingsNavBase
   }
 
   /// "Add an application", then one row per application the filter lets
-  /// through: row `i + 1` is the application `i` of the configuration.
+  /// through: row `i + 1` is manual application `i`, followed by auto-detected
+  /// catalogue applications (Steam, Flatpak, emulation, local game folders).
   List<int> _applicationListRows() {
     final filter = ref.read(applicationFilterProvider);
+    final detected = ref.read(detectedApplicationsProvider);
+    final manualCount = _applications.length;
     return [
       0,
       for (final (index, entry) in _applications.indexed)
         if (filter.matches(entry)) index + 1,
+      for (final (index, app) in detected.indexed)
+        if (filter.matchesCatalog(app)) manualCount + 1 + index,
     ];
   }
 
@@ -278,7 +283,22 @@ class SettingsNavNotifier extends _SettingsNavBase
       (i) => i,
     ),
     ApplicationSubPage(:final id) => _applicationRows(_entry(id)),
+    CatalogApplicationSubPage(:final catalogId) => _catalogApplicationRows(
+      catalogId,
+    ),
   };
+
+  List<int> _catalogApplicationRows(String catalogId) {
+    final hidden = ref
+        .read(settingsProvider)
+        .home
+        .hiddenEntryIds
+        .contains(catalogId);
+    return [
+      for (final field in CatalogAppField.values)
+        if (field != CatalogAppField.favorite || !hidden) field.index,
+    ];
+  }
 
   List<int> _applicationRows(MenuEntry? entry) => [
     if (entry != null)
@@ -305,6 +325,7 @@ class SettingsNavNotifier extends _SettingsNavBase
       case null when state.category.listsApplications:
         _clampRow(config.allEntries.length);
       case ApplicationSubPage():
+      case CatalogApplicationSubPage():
       case AddApplicationSubPage():
       case GameConfigSubPage():
       case ConnectionsSubPage():

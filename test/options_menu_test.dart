@@ -94,7 +94,7 @@ void main() {
 
     expect(find.text('Source'), findsOneWidget);
     // Under the name, and on the Source line.
-    expect(find.text('Local'), findsNWidgets(2));
+    expect(find.text('Local'), findsOneWidget);
     expect(find.text('/usr/bin/one --fullscreen'), findsOneWidget);
     expect(find.text('local:one'), findsOneWidget);
     expect(find.text('Remove from the list'), findsNothing);

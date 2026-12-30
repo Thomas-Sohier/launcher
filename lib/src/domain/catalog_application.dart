@@ -186,4 +186,30 @@ extension CatalogApplicationLaunchSpecX on CatalogApplication {
   /// Returns a view of this application started with [launchSpec].
   CatalogApplication withLaunchSpec(ApplicationLaunchSpec launchSpec) =>
       CatalogApplicationWithLaunchSpec(this, launchSpec);
+
+  /// Returns a view of this application showing [artwork] instead.
+  CatalogApplication withArtwork(Uri? artwork) =>
+      CatalogApplicationWithArtwork(this, artwork);
+}
+
+/// A [CatalogApplication] displayed with a replacement [artwork] URI.
+class CatalogApplicationWithArtwork implements CatalogApplication {
+  const CatalogApplicationWithArtwork(this._application, this.artwork);
+
+  final CatalogApplication _application;
+
+  @override
+  final Uri? artwork;
+  @override
+  String get id => _application.id;
+  @override
+  String get title => _application.title;
+  @override
+  String? get subtitle => _application.subtitle;
+  @override
+  String? get badge => _application.badge;
+  @override
+  ApplicationLaunchSpec get launchSpec => _application.launchSpec;
+  @override
+  CatalogSource get source => _application.source;
 }

@@ -14,7 +14,9 @@ import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 import 'package:switch_launcher/src/shared/widgets/minute_ticker.dart';
 
 class LastLaunchLine extends ConsumerWidget {
-  const LastLaunchLine({super.key});
+  const LastLaunchLine({super.key, this.frosted = false});
+
+  final bool frosted;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

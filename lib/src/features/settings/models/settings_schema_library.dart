@@ -104,6 +104,17 @@ final List<CatDef> _libraryCategories = [
         ),
         enabledWhen: (s) => s.sources.steam,
       ),
+      RowDef(
+        'SteamGridDB API key',
+        icon: LucideIcons.keyRound,
+        description:
+            'Optional · unlocks SteamGridDB alongside Steam Store cover search',
+        value: (v, s, strings) => s.sources.steamGridDbApiKey.isEmpty
+            ? strings.text('Not configured')
+            : strings.text('Configured'),
+        action: SettingsRowAction.editSteamGridDbApiKey,
+        opensKeyboard: true,
+      ),
       const RowDef(
         'Refresh the catalogue',
         id: SettingsRowId.refreshCatalogue,

@@ -37,6 +37,15 @@ class ModalStyle {
   /// A dialog, and a narrow one (Power, confirmations).
   double get panelWidth => 448 * _px;
   double get narrowPanelWidth => 384 * _px;
+  double get widePanelWidth => 680 * _px;
+
+  /// Game info & cover search grid inside a wide modal dialog.
+  double get artworkGridMaxHeight => 380 * _px;
+  double get artworkGridGap => 10 * _px;
+  double get artworkGridAspectRatio => 2.6;
+  double get artworkThumbWidth => 46 * _px;
+  EdgeInsets get artworkCardPadding => EdgeInsets.all(10 * _px);
+  double get artworkStatusHeight => 180 * _px;
 
   /// The quick menu's side panel, wide enough for the left tab rail and rows.
   double get sidePanelWidth => 620 * 1.24 * unit;

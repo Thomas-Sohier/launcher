@@ -7,6 +7,7 @@ import 'package:launcher_bluetooth/launcher_bluetooth.dart';
 import 'package:launcher_hardware/launcher_hardware.dart';
 import 'package:launcher_network/launcher_network.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
+import 'package:switch_launcher/src/features/artwork_search/application/game_metadata_store.dart';
 import 'package:switch_launcher/src/features/audio/application/audio_route_volume_store.dart';
 import 'package:switch_launcher/src/features/big_picture/application/big_picture_port.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
@@ -82,6 +83,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   LaunchHistoryStore.createDefault = MemoryLaunchHistoryStore.new;
   PlayTimeStore.createDefault = MemoryPlayTimeStore.new;
   EnergyLogStore.createDefault = MemoryEnergyLogStore.new;
+  GameMetadataStore.createDefault = MemoryGameMetadataStore.new;
   // The status bar never reads the developer's network or controllers.
   createBatteryPort = () => const UnsupportedBattery();
   createChargeLimitPort = () => const UnsupportedChargeLimit();
