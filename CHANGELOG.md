@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0 — 2026-12-31
+
+Nouveautés :
+
+- catalogue : jaquettes et infos en ligne (Steam/SteamGridDB), synchro globale et fond dynamique sur sélection
+- perf : calcul RAM/VRAM unifié (APU) et affichage côte à côte dans le menu rapide
+
+Corrections :
+
+- ui : bordure de focus stable et ombre non coupée sur les bords de l'accueil
+- lifecycle : nettoyage des scopes systemd orphelins et garde de déploiement
+
+Améliorations :
+
+- ci : cache par hash, --changed, bundles de tests et build_embedder incrémental
+
 ## 0.4.0 — 2026-12-30
 
 Corrections :
