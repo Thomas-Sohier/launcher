@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2 — 2026-12-30
+
+Nouveautés :
+
+- cycle-de-vie : lancement direct systemd-run --scope, OOMPolicy/MemoryHigh, cgroup.kill/StopUnit et détection auto umu-run
+
 ## 0.3.1 — 2026-12-30
 
 Nouveautés :
