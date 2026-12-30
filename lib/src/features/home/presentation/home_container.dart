@@ -293,12 +293,13 @@ class _FocusedTiles extends ConsumerStatefulWidget {
 }
 
 class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
-  /// Depth and section last shown, to tell which way the new tiles come from.
-  (int, int)? _shown;
+  /// Depth and section name last shown, to tell which way the new tiles come
+  /// from.
+  (int, String?)? _shown;
   var _axis = Axis.horizontal;
   var _direction = 0;
 
-  void _follow(int depth, int section) {
+  void _follow(int depth, String? section) {
     final shown = _shown;
     _shown = (depth, section);
     if (shown == null || shown == _shown) return;
@@ -340,12 +341,15 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
     );
     _publishTilesPerRow();
     // What replaces the whole set of tiles: a folder, a section, a filter,
-    // a sort order or a search query.
+    // a sort order or a search query. Keyed by section name rather than index
+    // so pinning/unpinning the first favourite (which inserts/removes the
+    // Favorites row ahead of All and shifts sectionIndex) does not tear down
+    // TileRow or replay ContentSwitcher.
     final view = ref.watch(
       focusProvider.select(
         (s) => (
           s.folderPath.join('/'),
-          s.sectionIndex,
+          s.currentSection?.name,
           s.libraryFilter,
           s.librarySort,
           s.libraryQuery,

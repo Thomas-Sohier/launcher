@@ -10,6 +10,7 @@ import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
+import 'package:switch_launcher/src/features/home/presentation/home_container.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
@@ -47,10 +48,7 @@ class _Config extends ConfigNotifier {
 
   @override
   Future<void> saveSettings(Settings newSettings) async {
-    final next = LauncherConfig(
-      settings: newSettings,
-      sections: state.value?.sections ?? const [],
-    );
+    final next = state.value!.withSettings(newSettings);
     saved.add(next);
     state = AsyncData(next);
   }
@@ -404,4 +402,72 @@ favorite_entries = ["local:two", "other:host:3"]
     expect(find.byIcon(Icons.star_rounded), findsNWidgets(2));
     expect(find.text('Favorite'), findsOneWidget);
   });
+
+  testWidgets(
+    'pinning the first favourite keeps TileRow alive and only rebuilds the toggled tile',
+    (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(1920, 1080);
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+
+      final config = _Config();
+      final container = ProviderContainer(
+        overrides: [
+          configProvider.overrideWith(() => config),
+          assetsRootProvider.overrideWithValue('/unused'),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(configProvider.future);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: HomeContainer()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final rowStateBefore = tester.state(find.byType(TileRow));
+      expect(container.read(focusProvider).sectionIndex, 0);
+
+      final rebuilt = <String, int>{};
+      debugOnRebuildDirtyWidget = (element, _) {
+        final type = element.widget.runtimeType.toString();
+        rebuilt[type] = (rebuilt[type] ?? 0) + 1;
+      };
+      addTearDown(() => debugOnRebuildDirtyWidget = null);
+
+      // Pin the first favourite: inserts "Favorites" at index 0, shifting "All"
+      // from sectionIndex 0 -> 1.
+      final current = container.read(settingsProvider);
+      await container
+          .read(configProvider.notifier)
+          .saveSettings(
+            current.copyWith(
+              home: current.home.copyWith(favoriteEntries: ['local:one']),
+            ),
+          );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      debugOnRebuildDirtyWidget = null;
+
+      expect(container.read(focusProvider).sectionIndex, 1);
+      expect(
+        identical(tester.state(find.byType(TileRow)), rowStateBefore),
+        isTrue,
+        reason: 'TileRow must not be torn down when sectionIndex shifts 0 -> 1',
+      );
+      expect(rebuilt['HomeScreen'], isNull);
+      expect(rebuilt['HomeContainer'], isNull);
+      expect(rebuilt['Dock'], isNull);
+      expect(rebuilt['CatalogTile'], 1);
+    },
+  );
 }
