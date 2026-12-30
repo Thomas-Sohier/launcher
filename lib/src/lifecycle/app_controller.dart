@@ -594,7 +594,8 @@ class AppController implements LifecycleControllerPort {
 
   // --- Crash recovery (§6.13) ---------------------------------------------
 
-  /// Unfreezes an application left paused by a launcher that crashed.
+  /// Unfreezes an application left paused by a launcher that crashed, and
+  /// cleans up any leftover orphan game scopes from a previous launcher run.
   @override
   Future<void> recoverOrphans() async {
     final recovery = PausedSessionRecovery(
@@ -602,7 +603,9 @@ class AppController implements LifecycleControllerPort {
       process: _process,
       onReport: _reportError,
     );
-    if (!await recovery.run()) return;
+    final recovered = await recovery.run();
+    final cleaned = await _process.cleanupOrphanScopes();
+    if (!recovered && cleaned == 0) return;
     try {
       await _returnToLauncher();
     } catch (e) {

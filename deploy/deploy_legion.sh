@@ -14,6 +14,7 @@ LEGION_HOST="${LEGION_HOST:-thomas@10.0.0.76}"
 DO_BUILD=1
 DO_DEPLOY=1
 DO_RESTART=1
+FORCE_RESTART=0
 UPDATE_SESSION=1
 
 log() { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
@@ -29,6 +30,7 @@ Options:
   --build-only       Only compile locally, do not deploy
   --skip-build       Only deploy the existing release bundle
   --no-restart       Deploy without restarting gamescope-session-plus
+  --force            Force restart even if a game is currently running
   --no-session       Do not touch sessions.d/ogui-steam nor the desktop entries
   -h, --help         Show this help message
 EOF
@@ -41,6 +43,7 @@ while [ $# -gt 0 ]; do
     --build-only) DO_DEPLOY=0 ;;
     --skip-build) DO_BUILD=0 ;;
     --no-restart) DO_RESTART=0 ;;
+    --force)      FORCE_RESTART=1 ;;
     --no-session) UPDATE_SESSION=0 ;;
     -h|--help)    usage; exit 0 ;;
     *)            die "Unknown option: $1 (try --help)" ;;
@@ -86,6 +89,18 @@ deploy_embedder() {
 }
 
 restart_and_verify() {
+  local active_games
+  active_games="$(ssh "$LEGION_HOST" "systemctl --user list-units 'switch_launcher-game-*.scope' --state=running --no-legend --no-pager 2>/dev/null | awk '{print \$1}'" || true)"
+  if [ -n "$active_games" ]; then
+    if [ "$FORCE_RESTART" -eq 0 ]; then
+      warn "Active game detected on $LEGION_HOST ($active_games): skipping session restart to avoid interrupting it."
+      warn "New version is installed as current and will activate on next session restart (or re-run with --skip-build --force)."
+      return 0
+    fi
+    warn "Force-stopping active game scope(s) before restart: $active_games"
+    ssh "$LEGION_HOST" "systemctl --user stop $active_games" || true
+  fi
+
   log "Restarting gamescope-session-plus@ogui-steam.service on $LEGION_HOST…"
   ssh "$LEGION_HOST" "systemctl --user restart gamescope-session-plus@ogui-steam.service"
 

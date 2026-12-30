@@ -301,6 +301,9 @@ class LinuxProcess implements ProcessPort {
   Future<void> exited(ProcessScope scope) => _exits.exited(scope);
 
   @override
+  Future<int> cleanupOrphanScopes() => _cgroups.cleanupOrphanScopes();
+
+  @override
   Future<void> dispose() {
     _steam.dispose();
     return _exits.dispose();

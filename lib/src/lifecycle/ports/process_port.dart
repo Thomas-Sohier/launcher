@@ -129,6 +129,10 @@ abstract interface class ProcessPort {
   /// newer one that reuses its pid.
   bool matches(ProcessIdentity identity);
 
+  /// Stops and cleans up any leftover `switch_launcher-game-*.scope` cgroups
+  /// from a previous launcher instance. Returns how many were cleaned up.
+  Future<int> cleanupOrphanScopes();
+
   /// Stops following processes, without touching them.
   Future<void> dispose();
 }

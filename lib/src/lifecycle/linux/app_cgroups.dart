@@ -313,4 +313,55 @@ class AppCgroups {
         .where((part) => part.endsWith('.service') || part.endsWith('.scope'))
         .firstOrNull;
   }
+
+  /// Cleans up any leftover `switch_launcher-game-*.scope` cgroups left behind
+  /// by a previous launcher instance (e.g. after a crash or compositor
+  /// restart), so orphan processes never hold single-instance locks or
+  /// resources. Returns the number of orphan scopes cleaned up.
+  Future<int> cleanupOrphanScopes() async {
+    final launcherPath = _proc.cgroup(_launcherPid);
+    if (launcherPath == null) return 0;
+    final parts = launcherPath.split('/');
+    final manager = parts.indexWhere(
+      (part) => part.startsWith('user@') && part.endsWith('.service'),
+    );
+    if (manager < 0) return 0;
+
+    final userRel = parts.take(manager + 1).join('/');
+    final searchDirs = <Directory>[
+      Directory(p.join(_root, _relativeCgroup(userRel))),
+      Directory(p.join(_root, _relativeCgroup(userRel), 'app.slice')),
+    ];
+
+    var cleaned = 0;
+    final visited = <String>{};
+    for (final dir in searchDirs) {
+      List<FileSystemEntity> children;
+      try {
+        if (!dir.existsSync()) continue;
+        children = dir.listSync(followLinks: false);
+      } on FileSystemException {
+        continue;
+      }
+      for (final entity in children) {
+        if (entity is! Directory) continue;
+        final name = p.basename(entity.path);
+        if (!_managedScope.hasMatch(name)) continue;
+        final rel = p.relative(entity.path, from: _root);
+        final group = '/$rel';
+        if (!visited.add(group)) continue;
+        if ('$launcherPath/'.startsWith('$group/')) continue;
+        if (members(group).isEmpty) continue;
+
+        thaw(group);
+        final stopped = await stopUnit(group);
+        if (!stopped || members(group).isNotEmpty) {
+          kill(group);
+        }
+        Log.process.info('cleaned up orphan game scope: $name');
+        cleaned++;
+      }
+    }
+    return cleaned;
+  }
 }

@@ -84,6 +84,9 @@ class _FakeProcess implements ProcessPort {
   }
 
   @override
+  Future<int> cleanupOrphanScopes() async => 0;
+
+  @override
   Future<void> dispose() async {}
 
   void exitLeader() => handle._exit.complete(0);

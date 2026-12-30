@@ -295,4 +295,40 @@ void main() {
       expect(signals.sent, [(100, Signals.sigstop)]);
     });
   });
+
+  group('orphan scope cleanup', () {
+    test('thaws, stops and kills leftover switch_launcher-game scopes', () async {
+      enter(
+        _launcher,
+        '/user.slice/user-1000.slice/user@1000.service/session.slice/gamescope.service',
+      );
+      const orphan =
+          '/user.slice/user-1000.slice/user@1000.service/app.slice/switch_launcher-game-local_longshot-999.scope';
+      cgroup(orphan, [14944, 14974]);
+      cgroups.freeze(orphan);
+      final cleaned = await cgroups.cleanupOrphanScopes();
+      expect(cleaned, 1);
+      expect(scopes.calls, [
+        'stop switch_launcher-game-local_longshot-999.scope',
+      ]);
+      expect(File(file(orphan, 'cgroup.freeze')).readAsStringSync(), '0');
+      expect(File(file(orphan, 'cgroup.kill')).readAsStringSync(), '1');
+    });
+
+    test('ignores empty scopes and foreign flatpak scopes', () async {
+      enter(
+        _launcher,
+        '/user.slice/user-1000.slice/user@1000.service/session.slice/gamescope.service',
+      );
+      const emptyOrphan =
+          '/user.slice/user-1000.slice/user@1000.service/app.slice/switch_launcher-game-empty-1.scope';
+      const flatpak =
+          '/user.slice/user-1000.slice/user@1000.service/app.slice/app-flatpak-org.foo-1.scope';
+      cgroup(emptyOrphan, []);
+      cgroup(flatpak, [555]);
+      final cleaned = await cgroups.cleanupOrphanScopes();
+      expect(cleaned, 0);
+      expect(scopes.calls, isEmpty);
+    });
+  });
 }

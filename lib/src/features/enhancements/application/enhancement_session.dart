@@ -213,5 +213,7 @@ class EnhancedProcess implements ProcessPort {
   @override
   bool matches(ProcessIdentity identity) => _port.matches(identity);
   @override
+  Future<int> cleanupOrphanScopes() => _port.cleanupOrphanScopes();
+  @override
   Future<void> dispose() => _port.dispose();
 }
