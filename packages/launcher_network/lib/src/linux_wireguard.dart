@@ -92,7 +92,20 @@ class LinuxWireGuard implements WireGuardPort {
   @override
   Future<void> connect(String id) =>
       nmGuard('Could not connect the tunnel', () async {
-        final active = await _source.activate((await _profile(id)).path);
+        final profiles = await _profiles();
+        final target =
+            profiles.where((profile) => profile.uuid == id).firstOrNull ??
+            (throw const NetworkException('This tunnel no longer exists'));
+        // Only the chosen tunnel may auto-connect after sleep/wake or reboot.
+        for (final other in profiles) {
+          if (other.uuid != id && other.autoConnects) {
+            await _source.setAutoConnect(other.path, on: false);
+          }
+        }
+        if (!target.autoConnects) {
+          await _source.setAutoConnect(target.path, on: true);
+        }
+        final active = await _source.activate(target.path);
         if (await _source.succeeds(active)) return;
         throw const NetworkException('Could not connect the tunnel');
       });
@@ -100,7 +113,12 @@ class LinuxWireGuard implements WireGuardPort {
   @override
   Future<void> disconnect(String id) =>
       nmGuard('Could not disconnect the tunnel', () async {
-        if ((await _profile(id)).active case final active?) {
+        final profile = await _profile(id);
+        // Prevent NetworkManager from bringing this tunnel back up on wake.
+        if (profile.autoConnects) {
+          await _source.setAutoConnect(profile.path, on: false);
+        }
+        if (profile.active case final active?) {
           await _source.deactivate(active);
         }
       });
@@ -126,6 +144,14 @@ class LinuxWireGuard implements WireGuardPort {
           throw const NetworkException('Could not import this configuration');
         }
         await _run.checked(importArgv(path));
+        // `nmcli connection import` defaults to `autoconnect = yes`; turn it
+        // off until the user explicitly connects this tunnel.
+        final imported = (await _profiles())
+            .where((profile) => profile.id == name)
+            .firstOrNull;
+        if (imported != null && imported.autoConnects) {
+          await _source.setAutoConnect(imported.path, on: false);
+        }
       });
 
   /// `nmcli` only reads files: this one lives in the session's own folder, in

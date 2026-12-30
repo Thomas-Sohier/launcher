@@ -135,8 +135,17 @@ class _FakeSource implements NetworkManagerSource {
   }
 
   @override
-  Future<void> setAutoConnect(String profile, {required bool on}) async =>
-      calls.add('auto $profile $on');
+  Future<void> setAutoConnect(String profile, {required bool on}) async {
+    calls.add('auto $profile $on');
+    final saved = profileSettings[profile];
+    final connection = saved?['connection'];
+    if (saved != null && connection != null) {
+      profileSettings[profile] = {
+        ...saved,
+        'connection': {...connection, 'autoconnect': on},
+      };
+    }
+  }
 
   @override
   Stream<void> get changes => _changes.stream;
@@ -764,6 +773,44 @@ void main() {
         tunnels.connect('uuid-b'),
         _says('This tunnel no longer exists'),
       );
+    });
+
+    test(
+      'keeps autoconnect aligned with the chosen tunnel across sleep/wake',
+      () async {
+        source
+          ..profile('home', 'wireguard', active: _activated)
+          ..profile('work', 'wireguard', autoConnect: false);
+
+        // Switching to 'work' turns autoconnect off on 'home' and on for 'work'.
+        await tunnels.connect('uuid-work');
+        expect(source.calls, [
+          'auto $nmPath/Settings/home false',
+          'auto $nmPath/Settings/work true',
+          'activate $nmPath/Settings/work on null',
+        ]);
+
+        // Disconnecting 'work' turns autoconnect off so wake stays disconnected.
+        source.calls.clear();
+        await tunnels.disconnect('uuid-work');
+        expect(source.calls, [
+          'auto $nmPath/Settings/work false',
+          'deactivate $nmPath/ActiveConnection/work',
+        ]);
+      },
+    );
+
+    test('importConfig disables default autoconnect on new tunnel', () async {
+      final tunnels = LinuxWireGuard(
+        source,
+        runner: (exe, args) async {
+          commands.add([exe, ...args]);
+          source.profile('wg-home', 'wireguard');
+          return ProcessResult(0, 0, '', '');
+        },
+      );
+      await tunnels.importConfig('/home/me/wg-home.conf');
+      expect(source.calls, ['auto $nmPath/Settings/wg-home false']);
     });
 
     test('imports through nmcli, the path as one argument', () async {
