@@ -12,6 +12,7 @@ import 'dart:math' as math;
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/features/artwork_search/models/game_metadata.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_cache.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_title_band.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
@@ -26,6 +27,7 @@ class TileRow extends StatefulWidget {
     this.favorites = const {},
     this.sessionId,
     this.played,
+    this.metadata,
   });
 
   final List<CatalogNode> entries;
@@ -41,6 +43,7 @@ class TileRow extends StatefulWidget {
 
   /// Time played with the selected application (`42 h`).
   final String? played;
+  final GameMetadata? metadata;
 
   @override
   State<TileRow> createState() => _TileRowState();
@@ -79,32 +82,44 @@ class _TileRowState extends State<TileRow> {
     final selected = widget.selectedIndex.clamp(0, entries.length - 1);
     _first = _firstVisible(selected, m.visibleTiles);
     final first = _first;
+    final lastVisible = math.min(
+      entries.length - 1,
+      first + m.visibleTiles - 1,
+    );
     final from = math.max(0, first - 1);
     final to = math.min(entries.length - 1, first + m.visibleTiles + 1);
 
     final originX = m.rowStart;
     final target = originX - first * step;
 
-    final row = ClipRect(
-      // The next tile stays hidden until it is reached: the row ends on its
-      // margin.
-      clipper: _HorizontalRowClip(m.rowStart - m.tileGap),
-      child: TweenAnimationBuilder<double>(
-        tween: Tween<double>(begin: target, end: target),
-        duration: context.motion.medium,
-        curve: context.motion.standard,
-        builder: (context, offset, child) =>
-            Transform.translate(offset: Offset(offset, 0), child: child),
-        // Prebuilt child: the tiles are not rebuilt on animation ticks.
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            for (var i = from; i <= to; i++)
-              if (i != selected) _positioned(i, step, selected: false),
-            _positioned(selected, step, selected: true),
-          ],
-        ),
-      ),
+    final row = TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: target, end: target),
+      duration: context.motion.medium,
+      curve: context.motion.standard,
+      builder: (context, offset, _) {
+        final scrolling = (offset - target).abs() > 0.5;
+        final start = scrolling ? from : first;
+        final end = scrolling ? to : lastVisible;
+        return ClipRect(
+          // Off-screen neighbours are only mounted during a horizontal scroll
+          // and clipped at the row margin so they never peek in; at rest, the
+          // clip is lifted so the first/last tile's drop shadow is never
+          // hard-cut against the background.
+          clipBehavior: scrolling ? Clip.hardEdge : Clip.none,
+          clipper: _HorizontalRowClip(m.rowStart - m.tileGap),
+          child: Transform.translate(
+            offset: Offset(offset, 0),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                for (var i = start; i <= end; i++)
+                  if (i != selected) _positioned(i, step, selected: false),
+                _positioned(selected, step, selected: true),
+              ],
+            ),
+          ),
+        );
+      },
     );
     // Touch: the tiles move under a transform and leave the stack's
     // bounds, so the row finds the tile under the finger itself. A swipe
@@ -138,6 +153,7 @@ class _TileRowState extends State<TileRow> {
                 visible: widget.focused,
                 isFavorite: widget.favorites.contains(entries[selected].id),
                 played: widget.played,
+                metadata: widget.metadata,
               ),
             ),
           ],

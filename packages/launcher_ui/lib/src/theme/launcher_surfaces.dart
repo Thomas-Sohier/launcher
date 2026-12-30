@@ -5,6 +5,8 @@
 // `DecoratedBox`. A one-off look belongs in the style of its own screen, not
 // in the widget.
 
+import 'dart:ui' show lerpDouble;
+
 import 'package:launcher_ui/src/theme/launcher_colors.dart';
 import 'package:launcher_ui/src/theme/launcher_radii.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,6 +35,48 @@ class ConsoleFocusBorder extends Border {
   EdgeInsetsGeometry get dimensions => EdgeInsets.all(inset);
 
   @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) {
+    if (a is ConsoleFocusBorder) {
+      return ConsoleFocusBorder(
+        line: BorderSide.lerp(a.top, top, t),
+        halo: Color.lerp(a.halo, halo, t) ?? halo,
+        haloWidth: lerpDouble(a.haloWidth, haloWidth, t) ?? haloWidth,
+        inset: lerpDouble(a.inset, inset, t) ?? inset,
+      );
+    }
+    if (a is Border) {
+      return ConsoleFocusBorder(
+        line: BorderSide.lerp(a.top, top, t),
+        halo: Color.lerp(halo.withValues(alpha: 0), halo, t) ?? halo,
+        haloWidth: haloWidth,
+        inset: inset,
+      );
+    }
+    return super.lerpFrom(a, t);
+  }
+
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) {
+    if (b is ConsoleFocusBorder) {
+      return ConsoleFocusBorder(
+        line: BorderSide.lerp(top, b.top, t),
+        halo: Color.lerp(halo, b.halo, t) ?? b.halo,
+        haloWidth: lerpDouble(haloWidth, b.haloWidth, t) ?? b.haloWidth,
+        inset: lerpDouble(inset, b.inset, t) ?? b.inset,
+      );
+    }
+    if (b is Border) {
+      return ConsoleFocusBorder(
+        line: BorderSide.lerp(top, b.top, t),
+        halo: Color.lerp(halo, halo.withValues(alpha: 0), t) ?? halo,
+        haloWidth: haloWidth,
+        inset: inset,
+      );
+    }
+    return super.lerpTo(b, t);
+  }
+
+  @override
   void paint(
     Canvas canvas,
     Rect rect, {
@@ -41,15 +85,18 @@ class ConsoleFocusBorder extends Border {
     BorderRadius? borderRadius,
   }) {
     final edge = (borderRadius ?? BorderRadius.zero).toRRect(rect);
-    canvas
-      ..drawDRRect(edge.inflate(haloWidth), edge, Paint()..color = halo)
-      ..drawRRect(
+    if (haloWidth > 0 && halo.a > 0) {
+      canvas.drawDRRect(edge.inflate(haloWidth), edge, Paint()..color = halo);
+    }
+    if (top.width > 0 && top.color.a > 0) {
+      canvas.drawRRect(
         edge,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = top.width
           ..color = top.color,
       );
+    }
   }
 
   @override
@@ -397,7 +444,15 @@ class LauncherSurfaces {
       borderRadius: radius,
       border: focused
           ? consoleFocusBorder
-          : Border.all(color: idleBorder ?? Colors.transparent, width: rule),
+          : ConsoleFocusBorder(
+              line: BorderSide(
+                color: idleBorder ?? Colors.transparent,
+                width: rule,
+              ),
+              halo: Colors.transparent,
+              haloWidth: 0,
+              inset: rule,
+            ),
     );
   }
 

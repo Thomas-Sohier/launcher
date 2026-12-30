@@ -307,8 +307,12 @@ class _Audit {
       if (widget is Offstage && widget.offstage) return;
       final focused = switch (widget) {
         FocusFrame(:final active) => active,
-        DecoratedBox(decoration: BoxDecoration(border: ConsoleFocusBorder())) =>
-          true,
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: ConsoleFocusBorder(:final haloWidth),
+          ),
+        ) =>
+          haloWidth > 0,
         _ => false,
       };
       if (focused) {
