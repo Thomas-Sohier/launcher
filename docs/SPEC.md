@@ -232,11 +232,18 @@ Le launcher est la **source de vérité du cycle de vie**. Chaque application in
 
 ### 6.1 Processus et groupes
 
-- Lancement via `Process.start` (Dart), avec création d’un **nouveau groupe de processus** (`setsid` ou mécanisme équivalent).
+- Lancement des applications locales (hors Steam/Flatpak) directement dans un
+  scope utilisateur systemd transitoire via `systemd-run --user --scope`
+  (`Delegate=yes`, `OOMPolicy=kill`, `TimeoutStopUSec=5s`, lié à l’unité du
+  launcher), supprimant la fenêtre de course avant l’adoption cgroup ; si
+  `systemd-run` est absent, repli automatique sur `setsid` + `adopt()`.
+- Protection mémoire automatique `MemoryHigh` (~85 % de la RAM totale sur les
+  machines ≥ 6 Gio, couplée à `OOMPolicy=kill`) appliquée aux scopes de jeu afin
+  de contenir les fuites mémoire/GTT sans figer gamescope ni le launcher.
 - Le leader fournit le PID initial ; le groupe fournit le **PGID de contrôle**.
-- L’application est ensuite déplacée dans un scope systemd à elle : pause, reprise et arrêt passent par ce cgroup (`cgroup.freeze`, `cgroup.kill`). Sans lui, tout passe par les signaux.
+- Pause, reprise et arrêt passent par ce cgroup (`cgroup.freeze`, `cgroup.kill`).
+  Sans lui, tout passe par les signaux (`kill(-pgid, SIGSTOP/SIGCONT/SIGTERM/SIGKILL)`).
 - En jeu, le menu rapide affiche, en lecture seule, le processeur (part de tous les cœurs) et la mémoire (`memory.current` moins `inactive_file`) lus dans ce cgroup. Sans lui, rien n’est affiché.
-- Les signaux de cycle de vie sont envoyés au groupe : `kill(-pgid, SIGSTOP/SIGCONT/SIGTERM/SIGKILL)`.
 - Les descendants doivent rester dans ce groupe. Les applications qui daemonisent ou s’échappent volontairement du groupe ne sont pas supportées en V1.
 - La disparition du processus leader ne suffit pas à conclure à la fin de l’application : tant que le groupe contient des processus actifs, l’application reste considérée comme active.
 
@@ -345,7 +352,9 @@ boutons et axes.
 
 - `SIGTERM` envoyé au PGID ;
 - attente d’un délai configurable ;
-- `SIGKILL` si le groupe subsiste, `cgroup.kill` pour ce qui reste dans le cgroup ;
+- fermeture forcée si le groupe subsiste : `cgroup.kill` atomique côté noyau en
+  premier, puis `StopUnit` via D-Bus pour les scopes créés par le launcher, puis
+  `SIGKILL` POSIX en dernier recours ;
 - vérification de disparition du groupe ;
 - nettoyage du registre ;
 - retour au workspace 1 et focus launcher.
@@ -592,7 +601,7 @@ coupée alors que le firmware l'applique.
 background = "assets/bg.png"
 guide_binding = "GAMEPAD_BTN_MODE"   # rempli via mode apprentissage
 game_folders = ["/home/kiosk/Jeux"]  # choisis dans Paramètres › Bibliothèque
-exe_runner = ""                      # Linux : "wine" pour lister aussi les .exe
+exe_runner = ""                      # Linux : "" = auto (umu-run → wine), ou choix manuel
 all_software_sort = "recent"         # recent | title | source (L/R dans la grille)
 home_order = "recent"                # recent | config (Paramètres › Accueil)
 home_row_limit = 12                  # 6 à 100 tuiles avant « Tous les logiciels »
@@ -649,7 +658,7 @@ d'`AGENTS.md`) :
 
 | Plateforme | Jeu | Lancement |
 |---|---|---|
-| Linux | fichier +x à en-tête ELF ou `#!`, sans extension ou `.x86_64`/`.x86`/`.AppImage`/`.sh`/`.bin` ; `.exe` seulement si `exe_runner` est défini | le fichier lui-même ; `[exe_runner, <exe>]` (type `x11`) pour un `.exe` |
+| Linux | fichier +x à en-tête ELF ou `#!`, sans extension ou `.x86_64`/`.x86`/`.AppImage`/`.sh`/`.bin` ; `.exe` si `exe_runner` est défini ou détecté automatiquement (`umu-run` dans le `PATH`, sinon `wine`) | le fichier lui-même ; `[runner, <exe>]` (type `x11`) pour un `.exe` (préfixe Wine isolé par jeu et éligibilité FSR 4 avec `umu-run`) |
 | Windows | `.exe` | l'exécutable lui-même |
 | macOS | bundle `.app` (non parcouru) | `open -W -n <app>` |
 

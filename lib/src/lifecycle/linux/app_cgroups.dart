@@ -8,19 +8,68 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/lifecycle/linux/proc_fs.dart';
 import 'package:switch_launcher/src/lifecycle/ports/process_port.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 
-/// Creates scopes: the service manager's side of an application's cgroup.
+const _oneMiB = 1 << 20;
+const _oneGiB = 1 << 30;
+const _minTotalRamForMemoryHighBytes = 6 * _oneGiB;
+const _minMemoryHighFloorBytes = 4 * _oneGiB;
+
+/// Computes the automatic `MemoryHigh` limit for a game scope from the host's
+/// total RAM, leaving ~15% headroom for the OS, compositor and launcher.
+///
+/// Returns `null` when [totalRamBytes] is unknown or below 6 GiB (tiny VMs /
+/// low-memory devices). Otherwise returns 85% of [totalRamBytes], aligned down
+/// to 1 MiB, with a 4 GiB floor.
+int? computeGameMemoryHighBytes(int? totalRamBytes) {
+  if (totalRamBytes == null || totalRamBytes < _minTotalRamForMemoryHighBytes) {
+    return null;
+  }
+  final target = (totalRamBytes * 0.85).round();
+  final aligned = target & ~(_oneMiB - 1);
+  return math.max(_minMemoryHighFloorBytes, aligned);
+}
+
+/// Reads `MemTotal` from `/proc/meminfo` in bytes, or `null` when unreadable.
+Future<int?> readSystemTotalRamBytes({String path = '/proc/meminfo'}) async {
+  try {
+    final lines = await File(path).readAsLines();
+    for (final line in lines) {
+      if (!line.startsWith('MemTotal:')) continue;
+      final parts = line
+          .substring('MemTotal:'.length)
+          .trim()
+          .split(RegExp(r'\s+'));
+      final kb = parts.isEmpty ? null : int.tryParse(parts.first);
+      return kb == null ? null : kb * 1024;
+    }
+  } on FileSystemException {
+    return null;
+  }
+  return null;
+}
+
+/// Creates and stops scopes: the service manager's side of an application's
+/// cgroup.
 abstract interface class ScopeManager {
   /// Starts the scope [unit] holding [pid]. It stops along with [boundTo].
-  Future<void> create(String unit, int pid, {String? boundTo});
+  Future<void> create(
+    String unit,
+    int pid, {
+    String? boundTo,
+    int? memoryHighBytes,
+  });
 
   /// Moves [pids] into [unit]. Fails as a whole when one of them is gone.
   Future<void> attach(String unit, Set<int> pids);
+
+  /// Stops [unit] via the service manager (`StopUnit`).
+  Future<void> stop(String unit);
 }
 
 class AppCgroups {
@@ -29,20 +78,27 @@ class AppCgroups {
     ScopeManager? scopes,
     String root = '/sys/fs/cgroup',
     int? launcherPid,
+    Future<int?> Function()? readTotalRamBytes,
   }) : _proc = proc,
        _scopes = scopes,
        _root = root,
-       _launcherPid = launcherPid ?? pid;
+       _launcherPid = launcherPid ?? pid,
+       _readTotalRamBytes = readTotalRamBytes ?? readSystemTotalRamBytes;
 
   static const _prefix = 'switch_launcher-game-';
   static final _ownScope = RegExp(
     '^(${RegExp.escape(_prefix)}|app-flatpak-).+\\.scope\$',
   );
+  static final _managedScope = RegExp('^${RegExp.escape(_prefix)}.+\\.scope\$');
+  static final _unsafeUnitChars = RegExp(r'[^A-Za-z0-9_-]');
 
   final ProcFs _proc;
   final ScopeManager? _scopes;
   final String _root;
   final int _launcherPid;
+  final Future<int?> Function() _readTotalRamBytes;
+
+  Future<int?>? _totalRamFuture;
 
   /// Last cgroup seen for a root process, which may end before its children.
   final Map<int, String> _seen = {};
@@ -129,6 +185,49 @@ class AppCgroups {
   /// Kills every process of [group], frozen or being forked (Linux 5.14).
   bool kill(String group) => _write(group, 'cgroup.kill', '1');
 
+  /// The systemd unit name of [group] when owned by the launcher
+  /// (`switch_launcher-game-*.scope`), or `null` for foreign scopes (e.g.
+  /// `app-flatpak-*.scope`).
+  String? ownUnitName(String group) {
+    for (final part in group.split('/')) {
+      if (_managedScope.hasMatch(part)) return part;
+    }
+    return null;
+  }
+
+  /// Stops [group] via systemd `StopUnit` when owned by the launcher.
+  Future<bool> stopUnit(String group) async {
+    final scopes = _scopes;
+    if (scopes == null) return false;
+    final unit = ownUnitName(group);
+    if (unit == null) return false;
+    try {
+      await scopes.stop(unit);
+      Log.process.info('stopped unit $unit via systemd');
+      return true;
+    } catch (e) {
+      Log.process.warning('cannot stop unit $unit via systemd', e);
+      return false;
+    }
+  }
+
+  /// Valid systemd scope unit name for a synchronous launch of [appId].
+  String unitNameForLaunch(String appId, int nonce) {
+    var sanitized = appId.replaceAll(_unsafeUnitChars, '_');
+    if (sanitized.length > 32) {
+      sanitized = sanitized.substring(0, 32);
+    }
+    if (sanitized.isEmpty) sanitized = 'app';
+    return '$_prefix$sanitized-$nonce.scope';
+  }
+
+  /// Automatic `MemoryHigh` limit for a game scope, cached after the first
+  /// `/proc/meminfo` read.
+  Future<int?> memoryHighBytes() async {
+    final total = await (_totalRamFuture ??= _readTotalRamBytes());
+    return computeGameMemoryHighBytes(total);
+  }
+
   bool _write(String group, String file, String value) {
     // Never created: a missing file is a kernel without the feature.
     final target = File(p.join(_groupPath(group), file));
@@ -159,7 +258,12 @@ class AppCgroups {
     if (scopes == null) return;
     final unit = '$_prefix${scope.id}-${startTimeTicks ?? 0}.scope';
     try {
-      await scopes.create(unit, scope.id, boundTo: _launcherUnit());
+      await scopes.create(
+        unit,
+        scope.id,
+        boundTo: launcherUnit(),
+        memoryHighBytes: await memoryHighBytes(),
+      );
       for (var pass = 0; pass < _passes; pass++) {
         final group = of(scope.id);
         if (group != null) {
@@ -198,7 +302,7 @@ class AppCgroups {
   /// The user unit the launcher runs in. Its end (the game session closing)
   /// must take the application along, or a frozen one would stay for ever.
   /// Null in a login session, whose end stops the user's units anyway.
-  String? _launcherUnit() {
+  String? launcherUnit() {
     final parts = _proc.cgroup(_launcherPid)?.split('/') ?? const [];
     final manager = parts.indexWhere(
       (part) => part.startsWith('user@') && part.endsWith('.service'),

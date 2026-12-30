@@ -23,6 +23,7 @@ import 'package:switch_launcher/src/features/energy/application/frame_rate_port.
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
 import 'package:switch_launcher/src/features/game_resolution/game_resolution_port.dart';
+import 'package:switch_launcher/src/features/games/application/exe_runner_resolver.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_idle_port.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
 import 'package:switch_launcher/src/features/pad_sensors/application/pad_sensors_port.dart';
@@ -52,6 +53,7 @@ import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
 import 'package:switch_launcher/src/providers/fan_control_providers.dart';
 import 'package:switch_launcher/src/providers/frame_rate_providers.dart';
+import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/providers/game_resolution_providers.dart';
 import 'package:switch_launcher/src/providers/hardware_tuning_providers.dart';
 import 'package:switch_launcher/src/providers/led_providers.dart';
@@ -124,6 +126,11 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   createEnhancementPorts = (_) => [
     for (final system in kEnhancements) UnsupportedEnhancement(system),
   ];
+  // ...nor probes host PATH for umu-run / wine.
+  resolvePlatformExeRunner = (configured) async {
+    final trimmed = configured.trim();
+    return trimmed.isEmpty ? const NoExeRunner() : ManualExeRunner(trimmed);
+  };
   // ...nor holds an idle inhibition on the session bus.
   createScreenIdlePort = () => const UnsupportedScreenIdle();
   // ...nor switches their screens off.

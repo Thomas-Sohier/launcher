@@ -44,7 +44,12 @@ class _Scopes implements ScopeManager {
   Object? failure;
 
   @override
-  Future<void> create(String unit, int pid, {String? boundTo}) async {
+  Future<void> create(
+    String unit,
+    int pid, {
+    String? boundTo,
+    int? memoryHighBytes,
+  }) async {
     calls.add('create $unit $pid boundTo=$boundTo');
     if (failure case final failure?) {
       Error.throwWithStackTrace(failure, StackTrace.current);
@@ -56,6 +61,14 @@ class _Scopes implements ScopeManager {
   Future<void> attach(String unit, Set<int> pids) async {
     calls.add('attach ${pids.toList()..sort()}');
     await move?.call(unit, pids);
+  }
+
+  @override
+  Future<void> stop(String unit) async {
+    calls.add('stop $unit');
+    if (failure case final failure?) {
+      Error.throwWithStackTrace(failure, StackTrace.current);
+    }
   }
 }
 
@@ -218,6 +231,7 @@ void main() {
     test('one by one on a kernel without cgroup.kill', () async {
       process(100, 1, _game);
       cgroup(_game, [100, 150], canKill: false);
+      scopes.failure = StateError('no bus');
       signals
         ..onDeath = leave
         ..stubborn.add(150);

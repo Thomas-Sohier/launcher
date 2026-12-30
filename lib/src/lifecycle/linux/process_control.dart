@@ -112,22 +112,45 @@ class ProcessControl {
     }
 
     Log.process.warning(
-      '$scope survived SIGTERM for ${timeout.inMilliseconds} ms: SIGKILL',
+      '$scope survived SIGTERM for ${timeout.inMilliseconds} ms: forcing stop',
     );
-    if (isAlive(scope)) _sendOrThrow(scope, 'SIGKILL', Signals.sigkill);
-    if (group != null && !_cgroups.kill(group)) {
-      for (final pid in _cgroups.members(group)) {
-        _signals.sendToPid(pid, Signals.sigkill);
+    var killedByCgroup = false;
+    if (group != null) {
+      killedByCgroup = _cgroups.kill(group);
+      if (!killedByCgroup) {
+        killedByCgroup = await _cgroups.stopUnit(group);
       }
     }
+    if (!killedByCgroup) {
+      _sendSigkill(scope, group);
+    }
     if (!await _waitForExit(running, _killGrace) && isAlive(scope)) {
+      if (killedByCgroup) {
+        _sendSigkill(scope, group);
+        if (await _waitForExit(running, _killGrace) || !isAlive(scope)) {
+          Log.process.info(
+            '$scope gone after SIGKILL fallback '
+            '(${elapsed.elapsedMilliseconds} ms)',
+          );
+          return;
+        }
+      }
       throw ProcessControlException(
         'Process group ${scope.id} survived termination timeout',
       );
     }
     Log.process.info(
-      '$scope gone after SIGKILL (${elapsed.elapsedMilliseconds} ms)',
+      '$scope gone after forced stop (${elapsed.elapsedMilliseconds} ms)',
     );
+  }
+
+  void _sendSigkill(ProcessScope scope, String? group) {
+    if (isAlive(scope)) _sendOrThrow(scope, 'SIGKILL', Signals.sigkill);
+    if (group != null) {
+      for (final pid in _cgroups.members(group)) {
+        _signals.sendToPid(pid, Signals.sigkill);
+      }
+    }
   }
 
   static const _killGrace = Duration(milliseconds: 450);

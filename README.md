@@ -122,6 +122,16 @@ their respective publishers; no game is provided with this project.</sub>
 - **Kept session**: going back to the home screen leaves the application paused
   as the first tile (*Paused*). Launching another application asks for
   confirmation first (*Cancel* selected by default).
+- **Process isolation & memory protection (Linux)**: local games (outside
+  Steam/Flatpak) start directly inside a transient systemd user scope via
+  `systemd-run --user --scope` (`Delegate=yes`, `OOMPolicy=kill`,
+  `TimeoutStopUSec=5s`, bound to the launcher unit), avoiding any startup race
+  before cgroup adoption (falling back to `setsid` + adoption when `systemd-run`
+  is unavailable). Automatic `MemoryHigh` (~85 % of total RAM on systems with
+  ≥ 6 GiB RAM, paired with `OOMPolicy=kill`) contains memory/GTT leaks in a game
+  instead of freezing gamescope or the launcher. Forced termination tries atomic
+  kernel `cgroup.kill` first, then `StopUnit` over D-Bus for launcher-owned
+  scopes, then POSIX `SIGKILL`.
 - **Power menu**: *Sleep*, *Restart* and *Power off* (with confirmation for the
   last two).
 - **Screen off (gamescope game session)**: at the home screen, with no
@@ -351,13 +361,17 @@ their respective publishers; no game is provided with this project.</sub>
 - **PC games (local folders)**: add your folders in *Settings › Library › Local
   folders › Game folders* (a page with *Add a folder…* and your folders;
   removing one asks for confirmation). Executables are detected automatically
-  (Linux ELF / `#!` scripts, `.AppImage`, `.exe` through an `exe_runner` such as
-  `wine`/`umu-run`, `.app` on macOS), and so are local covers (`cover`,
+  (Linux ELF / `#!` scripts, `.AppImage`, `.exe` via `exe_runner` — when left
+  empty (*Automatic*), `umu-run` is used automatically if in `PATH` with an
+  isolated Wine prefix per game and FSR 4 eligibility, falling back to `wine`,
+  with manual override in *Settings › Library* or `config.toml` — and `.app` on
+  macOS), and so are local covers (`cover`,
   `poster`, `boxart`, `folder`, the game's name, `icon`).
 - **Applications added by hand**: *Settings › Applications* lists your
   applications (thumbnail, name, command). *Add an application…* offers in
   a single list the Flatpaks, the desktop entries (`.desktop`) and the programs
-  (`.exe` when `exe_runner` is set, `.AppImage`) found in `~/Games`,
+  (`.exe` when `exe_runner` is set or auto-detected via `umu-run`/`wine`,
+  `.AppImage`) found in `~/Games`,
   `~/Applications`, your downloads and your desktop. **A** adds one without
   leaving the list; what already has a tile is marked. For anything else, *Choose
   a file…* (**Y**, or the last row) opens the browser: an executable or
@@ -757,7 +771,7 @@ ssh <target> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log
 | `grid_columns` | `5` | Least grid columns of an open folder and of *All software* (`3` to `10`, *Settings › Home › Grid columns*) |
 | `folder_sources` | `[]` | Enabled folders (`steam`, `emulation`, `pcGames`, `applications`, `mine`) |
 | `game_folders` | `[]` | Folders scanned for PC games |
-| `exe_runner` | `""` | `.exe` runner on Linux (e.g. `"wine"`, `"umu-run"`) |
+| `exe_runner` | `""` | `.exe` runner on Linux: empty = automatic (`umu-run` if in `PATH`, else `wine`), or manual override (e.g. `"wine"`, `"umu-run"`) |
 | `quick_pins` | `["mako_output"]` | Graphics options added to the quick menu, in order (`fsr4`, `fsr4_indicator`, `fsr4_steam`, `mako`, `mako_output`, `mako_quality`, `mako_overlay`, `mako_steam`, `mako_flatpak`) |
 | `source_steam` / `source_flatpak` / `source_emulation` | `true` | Enables or hides each source |
 | `source_desktop` | `false` | Includes the system's `.desktop` launchers |
@@ -844,7 +858,7 @@ busctl --system set-property org.shadowblip.InputPlumber \
 | Blurry text | `swaymsg -t get_outputs`: keep `scale 1` in Sway and use *Interface size* |
 | Launcher screen or empty window while the game is running (gamescope) | `DISPLAY=:0 xprop -root GAMESCOPE_FOCUSED_WINDOW` then `xprop -id <game window> STEAM_GAME`: the game window must carry the base layer's appid. The launcher sets it on every window opened by the application's process group (an AppImage frontend that starts the real game); see [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md) §5 |
 | Linux game / `.exe` that does not start | `+x` bit, partition not mounted `noexec`, dependencies (`ldd`), or `exe_runner` present in the service's `PATH`. With `umu-run`, the first start may download GE-Proton: the window is awaited for 3 minutes |
-| *Graphics* says "Not installed" or "Not set up" | FSR 4: `umu-run` in the launcher's `PATH`, then `exe_runner = "umu-run"` ("Not set up": only this setting is missing). MAKO: `mako-launch` in `~/.local/bin` or the `PATH`. Flatpak: `flatpak list --runtime` must show `…VulkanLayer.makorender` |
+| *Graphics* says "Not installed" or "Not set up" | FSR 4: `umu-run` in the launcher's `PATH`, with `exe_runner` left empty (Automatic) or set to `"umu-run"` ("Not set up": another runner is forced). MAKO: `mako-launch` in `~/.local/bin` or the `PATH`. Flatpak: `flatpak list --runtime` must show `…VulkanLayer.makorender` |
 | Greyed-out option in the quick menu | It has no effect on this game; the reason is written below it (setting off for Steam, Flatpak extension missing or of another version than the runtime…) |
 | MAKO has no effect | Was *Load MAKO in games* on **before** the game started? Show *MAKO readings*, then look at `~/.local/state/switch-launcher/mako/mako.toml` and `enhancements in` in `launcher.log` |
 | "Steam is open: close it, then start the game again" | Steam rewrites its options when it closes: the first write waits for it to be closed (`steam -shutdown`). After that, settings change even with Steam open |

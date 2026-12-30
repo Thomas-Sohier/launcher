@@ -128,6 +128,17 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
 - **Session conservée** : revenir à l'accueil laisse l'application en pause en
   première tuile (*En pause*). Lancer une autre application demande d'abord
   confirmation (*Annuler* sélectionné par défaut).
+- **Isolation de processus & protection mémoire (Linux)** : les jeux locaux
+  (hors Steam/Flatpak) démarrent directement dans un scope utilisateur systemd
+  transitoire via `systemd-run --user --scope` (`Delegate=yes`,
+  `OOMPolicy=kill`, `TimeoutStopUSec=5s`, lié à l'unité du launcher),
+  supprimant toute fenêtre de course avant l'adoption cgroup (repli automatique
+  sur `setsid` + adoption si `systemd-run` est absent). Une limite automatique
+  `MemoryHigh` (~85 % de la RAM totale sur les machines ≥ 6 Gio, couplée à
+  `OOMPolicy=kill`) contient les fuites mémoire/GTT d'un jeu au lieu de figer
+  gamescope ou le launcher. La fermeture forcée tente d'abord `cgroup.kill`
+  atomique côté noyau, puis `StopUnit` via D-Bus pour les scopes du launcher,
+  puis `SIGKILL` POSIX en dernier recours.
 - **Menu Alimentation** : *Veille*, *Redémarrer* et *Éteindre* (avec
   confirmation pour les deux dernières).
 - **Extinction de l'écran (session de jeu gamescope)** : à l'accueil, sans
@@ -372,13 +383,17 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
 - **Jeux PC (dossiers locaux)** : ajoutez vos dossiers dans *Paramètres › Bibliothèque ›
   Dossiers locaux › Dossiers de jeux* (une page avec
   *Ajouter un dossier…* et vos dossiers ; retirer demande confirmation). Détection automatique des exécutables (Linux ELF / scripts
-  `#!`, `.AppImage`, `.exe` via `exe_runner` comme `wine`/`umu-run`, `.app` sur
-  macOS) et des jaquettes locales (`cover`, `poster`, `boxart`, `folder`, nom du
-  jeu, `icon`).
+  `#!`, `.AppImage`, `.exe` via `exe_runner` — laissé vide (*Automatique*),
+  `umu-run` est utilisé automatiquement s'il est dans le `PATH` avec un préfixe
+  Wine isolé par jeu et l'éligibilité FSR 4, avec repli sur `wine`, et choix
+  manuel toujours possible dans *Paramètres › Bibliothèque* ou `config.toml` —
+  et `.app` sur macOS) et des jaquettes locales (`cover`, `poster`, `boxart`,
+  `folder`, nom du jeu, `icon`).
 - **Applications ajoutées à la main** : *Paramètres › Applications* liste vos
   applications (vignette, nom, commande). *Ajouter une application…* propose
   dans une seule liste les Flatpak, les entrées du bureau (`.desktop`) et les
-  programmes (`.exe` si `exe_runner` est réglé, `.AppImage`) trouvés dans
+  programmes (`.exe` si `exe_runner` est réglé ou détecté automatiquement via
+  `umu-run`/`wine`, `.AppImage`) trouvés dans
   `~/Games`, `~/Applications`, vos téléchargements et votre bureau. **A** ajoute
   sans quitter la liste ; ce qui a déjà sa tuile est signalé. Pour le reste,
   *Choisir un fichier…* (**Y**, ou dernière ligne) ouvre le navigateur : fichier
@@ -794,7 +809,7 @@ ssh <cible> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log"
 | `grid_columns` | `5` | Colonnes, au moins, de la grille d'un dossier ouvert et de *Tous les logiciels* (`3` à `10`, *Paramètres › Accueil › Colonnes de la grille*) |
 | `folder_sources` | `[]` | Dossiers activés (`steam`, `emulation`, `pcGames`, `applications`, `mine`) |
 | `game_folders` | `[]` | Dossiers scannés pour les jeux PC |
-| `exe_runner` | `""` | Lanceur `.exe` sous Linux (ex. `"wine"`, `"umu-run"`) |
+| `exe_runner` | `""` | Lanceur `.exe` sous Linux : vide = automatique (`umu-run` si dans le `PATH`, sinon `wine`), ou choix manuel (ex. `"wine"`, `"umu-run"`) |
 | `quick_pins` | `["mako_output"]` | Options graphiques ajoutées au menu rapide, dans l'ordre (`fsr4`, `fsr4_indicator`, `fsr4_steam`, `mako`, `mako_output`, `mako_quality`, `mako_overlay`, `mako_steam`, `mako_flatpak`) |
 | `source_steam` / `source_flatpak` / `source_emulation` | `true` | Active ou masque chaque source |
 | `source_desktop` | `false` | Inclut les lanceurs `.desktop` du système |
@@ -882,7 +897,7 @@ busctl --system set-property org.shadowblip.InputPlumber \
 | Texte flou | `swaymsg -t get_outputs` : laisser `scale 1` dans Sway et utiliser *Taille de l'interface* |
 | Écran du launcher ou fenêtre vide alors que le jeu tourne (gamescope) | `DISPLAY=:0 xprop -root GAMESCOPE_FOCUSED_WINDOW` puis `xprop -id <fenêtre du jeu> STEAM_GAME` : la fenêtre du jeu doit porter l'appid de la base layer. Le launcher le pose sur toute fenêtre ouverte par le groupe de process de l'appli (frontend d'AppImage qui lance le vrai jeu) ; voir [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md) §5 |
 | Jeu Linux / `.exe` qui ne démarre pas | Bit `+x`, partition non `noexec`, dépendances (`ldd`), ou `exe_runner` présent dans le `PATH` du service. Avec `umu-run`, le premier démarrage peut télécharger GE-Proton : la fenêtre est attendue 3 minutes |
-| *Graphismes* indique « Non installé » ou « Non configuré » | FSR 4 : `umu-run` dans le `PATH` du launcher, puis `exe_runner = "umu-run"` (« Non configuré » : seul ce réglage manque). MAKO : `mako-launch` dans `~/.local/bin` ou le `PATH`. Flatpak : `flatpak list --runtime` doit montrer `…VulkanLayer.makorender` |
+| *Graphismes* indique « Non installé » ou « Non configuré » | FSR 4 : `umu-run` dans le `PATH` du launcher, avec `exe_runner` laissé vide (Automatique) ou réglé sur `"umu-run"` (« Non configuré » : un autre lanceur est forcé). MAKO : `mako-launch` dans `~/.local/bin` ou le `PATH`. Flatpak : `flatpak list --runtime` doit montrer `…VulkanLayer.makorender` |
 | Option grisée dans le menu rapide | Elle est sans effet sur ce jeu ; la raison est écrite dessous (réglage coupé pour Steam, extension Flatpak absente ou d'une autre version que le runtime…) |
 | MAKO sans effet | *Charger MAKO dans les jeux* était-il actif **avant** le démarrage du jeu ? Afficher *Mesures de MAKO*, puis regarder `~/.local/state/switch-launcher/mako/mako.toml` et `enhancements in` dans `launcher.log` |
 | « Steam est ouvert : fermez-le, puis relancez le jeu » | Steam réécrit ses options en se fermant : la première écriture attend qu'il soit fermé (`steam -shutdown`). Ensuite, les réglages changent même Steam ouvert |

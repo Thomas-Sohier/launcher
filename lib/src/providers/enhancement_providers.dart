@@ -17,6 +17,7 @@ import 'package:switch_launcher/src/features/enhancements/models/enhancement.dar
 import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
 import 'package:switch_launcher/src/lifecycle/linux/steam_launch_options.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
@@ -43,9 +44,7 @@ List<EnhancementPort> Function(String Function() windowsRunner)
 createEnhancementPorts = platformEnhancements;
 
 final enhancementPortsProvider = Provider<List<EnhancementPort>>(
-  (ref) => createEnhancementPorts(
-    () => ref.read(settingsProvider).sources.exeRunner,
-  ),
+  (ref) => createEnhancementPorts(() => ref.read(effectiveExeRunnerProvider)),
 );
 
 /// What this machine lacks, as last read; nothing is said to be missing before
@@ -65,7 +64,7 @@ class MissingEnhancementsNotifier
 
   @override
   ValueMap<String, EnhancementStatus> build() {
-    ref.watch(settingsProvider.select((s) => s.sources.exeRunner));
+    ref.watch(effectiveExeRunnerProvider);
     unawaited(_read(ref.watch(enhancementPortsProvider)));
     return _last;
   }

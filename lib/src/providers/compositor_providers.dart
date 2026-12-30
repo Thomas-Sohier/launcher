@@ -35,6 +35,7 @@ import 'package:switch_launcher/src/lifecycle/linux/systemd_scopes.dart';
 import 'package:switch_launcher/src/providers/bootstrap_cancellation.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
+import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/providers/game_resolution_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
@@ -179,7 +180,7 @@ final processPortProvider = Provider<ProcessPort>((ref) {
         prepareEnhancements: ref.read(enhancementSessionProvider).prepare,
         config: config,
         readCpuTopology: () => ref.read(cpuTopologyProvider.future),
-        exeRunner: ref.read(settingsProvider).sources.exeRunner,
+        exeRunner: ref.read(effectiveExeRunnerProvider),
       );
     },
     onStoreIssue: (issue) =>

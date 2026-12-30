@@ -298,6 +298,12 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   18 s après un premier lancement de SpeedRunners (cause non établie) ; au second
   lancement, erreur X11 journalisée sans plantage et jeu suivi. À la fermeture,
   `SIGCONT NOT delivered to tree` (l'arbre s'est arrêté quand même).
+- [ ] **Lancement direct par scope systemd, protection mémoire & auto `umu-run` (Legion Go)** :
+  valider le lancement synchrone des jeux locaux via `systemd-run --user --scope`
+  (`Delegate=yes`, `OOMPolicy=kill`, `TimeoutStopUSec=5s`), la limite
+  `MemoryHigh` (~85 % de la RAM), la fermeture forcée (`cgroup.kill` →
+  `StopUnit` → `SIGKILL`), et la détection automatique de `umu-run` (avec repli
+  `wine`) pour les jeux `.exe` quand `exe_runner` est vide.
 - [ ] **Cgroup, à valider sur la Legion Go** : jeu Steam/Proton déplacé depuis
   le cgroup de Steam (pause, reprise avec le son, fermeture, Steam intact),
   jeu Flatpak gelé dans le scope de Flatpak (non essayé, Flatpak absent du

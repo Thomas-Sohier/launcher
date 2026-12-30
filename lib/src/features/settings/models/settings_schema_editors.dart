@@ -300,15 +300,16 @@ final _clockEditor = ChoiceEditor<Settings, ClockFormat?>(
   optionLabel: _clockChoiceLabel,
 );
 
-/// What starts a `.exe`. Another command written in the configuration is kept
-/// and shown as it is.
+/// What starts a `.exe`. Empty (`Automatic`) resolves `umu-run` then `wine`
+/// from `PATH`. Another command written in the configuration is kept and shown
+/// as it is.
 final _runnerEditor = ChoiceEditor<Settings, String>(
   options: const ['', 'umu-run', 'wine'],
   isCurrent: (s, runner) => s.sources.exeRunner == runner,
   apply: (s, runner) =>
       s.copyWith(sources: s.sources.copyWith(exeRunner: runner)),
   optionLabel: (runner, strings) => switch (runner) {
-    '' => strings.text('Turned off'),
+    '' => strings.text('Automatic'),
     'wine' => 'Wine',
     _ => runner,
   },
