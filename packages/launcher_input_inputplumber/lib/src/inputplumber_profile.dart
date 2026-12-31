@@ -72,6 +72,8 @@ const _keyboardNavAxisMappings =
   (label: 'Right', direction: 'right', key: 'KeyRight'),
 ];
 
+const _keyboardNavAxes = {'LeftStick'};
+
 final _mappingKeyPattern = RegExp(r'^mapping:\s*(?:#.*)?$');
 final _emptyMappingPattern = RegExp(r'^mapping:\s*\[\s*\](?:\s*#.*)?$');
 final _listItemPattern = RegExp(r'^(\s*)-(\s+.*)?$');
@@ -83,6 +85,18 @@ final _flowGamepadPattern = RegExp(
 );
 final _buttonValuePattern = RegExp(
   r'''^button:\s*['"]?([A-Za-z0-9_]+)['"]?(?:\s*#.*)?$''',
+);
+final _flowSourceAxisPattern = RegExp(
+  r'''^source_event:\s*\{\s*gamepad:\s*\{\s*axis:\s*\{[^}]*\bname:\s*['"]?([A-Za-z0-9_]+)['"]?[^}]*\}\s*\}\s*\}(?:\s*#.*)?$''',
+);
+final _flowGamepadAxisPattern = RegExp(
+  r'''^gamepad:\s*\{\s*axis:\s*\{[^}]*\bname:\s*['"]?([A-Za-z0-9_]+)['"]?[^}]*\}\s*\}(?:\s*#.*)?$''',
+);
+final _flowAxisPattern = RegExp(
+  r'''^axis:\s*\{[^}]*\bname:\s*['"]?([A-Za-z0-9_]+)['"]?[^}]*\}(?:\s*#.*)?$''',
+);
+final _nameValuePattern = RegExp(
+  r'''^name:\s*['"]?([A-Za-z0-9_]+)['"]?(?:\s*#.*)?$''',
 );
 
 /// Minimal valid `DeviceProfile` v1 YAML used when no base profile is readable.
@@ -197,6 +211,7 @@ String patchInputPlumberProfile(
   final kept = <List<String>>[
     for (final item in parsed.items)
       if (!_isButtonInSetItem(item, buttonsToRemove) &&
+          !(keyboardNav && _isAxisInSetItem(item, _keyboardNavAxes)) &&
           !_isGyroFallbackItem(item) &&
           !_isKeyboardNavItem(item))
         item,
@@ -505,17 +520,19 @@ _ParsedMappingBlock _splitMappingItems(List<String> blockLines) {
   );
 }
 
-bool _isButtonInSetItem(List<String> itemLines, Set<String> buttons) {
-  if (itemLines.isEmpty) return false;
+(int fieldIndent, List<(int indent, String text)> fields)? _parseItemFields(
+  List<String> itemLines,
+) {
+  if (itemLines.isEmpty) return null;
   final match = _listItemPattern.firstMatch(itemLines.first);
-  if (match == null) return false;
+  if (match == null) return null;
   final listIndent = match.group(1)!.length;
   final firstRest = (match.group(2) ?? '').trimLeft();
   final fieldIndent = firstRest.isEmpty
       ? _detectFieldIndent(itemLines.skip(1), listIndent)
       : listIndent + match.group(2)!.length - firstRest.length + 1;
 
-  if (fieldIndent == null) return false;
+  if (fieldIndent == null) return null;
 
   final fields = <(int indent, String text)>[];
   if (firstRest.isNotEmpty) {
@@ -526,6 +543,13 @@ bool _isButtonInSetItem(List<String> itemLines, Set<String> buttons) {
     if (trimmed.isEmpty || trimmed.startsWith('#')) continue;
     fields.add((_leadingSpaces(line), trimmed));
   }
+  return (fieldIndent, fields);
+}
+
+bool _isButtonInSetItem(List<String> itemLines, Set<String> buttons) {
+  final parsed = _parseItemFields(itemLines);
+  if (parsed == null) return false;
+  final (fieldIndent, fields) = parsed;
 
   for (var i = 0; i < fields.length; i++) {
     final (indent, text) = fields[i];
@@ -545,6 +569,91 @@ bool _isButtonInSetItem(List<String> itemLines, Set<String> buttons) {
     }
   }
   return false;
+}
+
+bool _isAxisInSetItem(List<String> itemLines, Set<String> axes) {
+  final parsed = _parseItemFields(itemLines);
+  if (parsed == null) return false;
+  final (fieldIndent, fields) = parsed;
+
+  for (var i = 0; i < fields.length; i++) {
+    final (indent, text) = fields[i];
+    if (indent != fieldIndent) continue;
+
+    final flowSource = _flowSourceAxisPattern.firstMatch(text);
+    if (flowSource != null) {
+      return axes.contains(flowSource.group(1));
+    }
+
+    if (text == 'source_event:' ||
+        (text.startsWith('source_event:') &&
+            text.substring('source_event:'.length).trim().startsWith('#'))) {
+      final children = _collectChildren(fields, i + 1, fieldIndent);
+      final axis = _extractGamepadAxis(children);
+      return axis != null && axes.contains(axis);
+    }
+  }
+  return false;
+}
+
+String? _extractGamepadAxis(List<(int indent, String text)> sourceChildren) {
+  if (sourceChildren.isEmpty) return null;
+  final childIndent = sourceChildren.first.$1;
+  String? foundAxis;
+  var topKeys = 0;
+
+  for (var i = 0; i < sourceChildren.length; i++) {
+    final (indent, text) = sourceChildren[i];
+    if (indent != childIndent) continue;
+    topKeys++;
+    if (topKeys > 1) return null;
+
+    final flowGamepad = _flowGamepadAxisPattern.firstMatch(text);
+    if (flowGamepad != null) {
+      foundAxis = flowGamepad.group(1);
+      continue;
+    }
+
+    if (text == 'gamepad:' ||
+        (text.startsWith('gamepad:') &&
+            text.substring('gamepad:'.length).trim().startsWith('#'))) {
+      final gamepadChildren = _collectChildren(sourceChildren, i + 1, indent);
+      if (gamepadChildren.isEmpty) return null;
+      final gpChildIndent = gamepadChildren.first.$1;
+      for (var j = 0; j < gamepadChildren.length; j++) {
+        final (gpIndent, gpText) = gamepadChildren[j];
+        if (gpIndent != gpChildIndent) continue;
+
+        final flowAxis = _flowAxisPattern.firstMatch(gpText);
+        if (flowAxis != null) {
+          foundAxis = flowAxis.group(1);
+          continue;
+        }
+        if (gpText == 'axis:' ||
+            (gpText.startsWith('axis:') &&
+                gpText.substring('axis:'.length).trim().startsWith('#'))) {
+          final axisChildren =
+              _collectChildren(gamepadChildren, j + 1, gpIndent);
+          if (axisChildren.isEmpty) return null;
+          final axisChildIndent = axisChildren.first.$1;
+          for (final (aIndent, aText) in axisChildren) {
+            if (aIndent != axisChildIndent) continue;
+            final nameMatch = _nameValuePattern.firstMatch(aText);
+            if (nameMatch != null) {
+              foundAxis = nameMatch.group(1);
+              break;
+            }
+          }
+        } else {
+          return null;
+        }
+      }
+    } else {
+      return null;
+    }
+  }
+
+  return foundAxis;
 }
 
 int? _detectFieldIndent(Iterable<String> lines, int listIndent) {

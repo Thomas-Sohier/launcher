@@ -417,6 +417,7 @@ class _RenderHeroFlight extends RenderProxyBox {
   void paint(PaintingContext context, Offset offset) {
     if (child == null) return;
     if (_progress >= 1.0 || size.isEmpty || _originRect.isEmpty) {
+      layer = null;
       super.paint(context, offset);
       return;
     }
@@ -429,7 +430,13 @@ class _RenderHeroFlight extends RenderProxyBox {
     final transform = Matrix4.identity()
       ..translateByDouble(dx, dy, 0, 1)
       ..scaleByDouble(sx, sy, 1, 1);
-    context.pushTransform(needsCompositing, offset, transform, super.paint);
+    layer = context.pushTransform(
+      needsCompositing,
+      offset,
+      transform,
+      super.paint,
+      oldLayer: layer as TransformLayer?,
+    );
   }
 }
 

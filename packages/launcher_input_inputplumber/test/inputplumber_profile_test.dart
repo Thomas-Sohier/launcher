@@ -467,6 +467,67 @@ mapping:
       },
     );
 
+    test(
+      'strips existing LeftStick axis mappings while preserving RightStick and dials',
+      () {
+        const base = '''
+version: 1
+kind: DeviceProfile
+name: LegionGo
+mapping:
+  - name: Old Left Stick Block
+    source_event:
+      gamepad:
+        axis:
+          name: LeftStick
+    target_events:
+      - gamepad:
+          axis:
+            name: LeftStick
+  - name: Old Left Stick Flow Axis
+    source_event:
+      gamepad:
+        axis: { name: LeftStick, direction: up }
+    target_events:
+      - keyboard: KeyW
+  - name: Old Left Stick Flow Source
+    source_event: { gamepad: { axis: { name: "LeftStick" } } }
+    target_events:
+      - keyboard: KeyS
+  - name: Keep Right Stick
+    source_event:
+      gamepad:
+        axis:
+          name: RightStick
+    target_events:
+      - gamepad:
+          axis:
+            name: RightStick
+  - name: Keep Left Dial
+    source_event:
+      gamepad:
+        dial:
+          name: LeftStick
+          direction: clockwise
+    target_events:
+      - mouse:
+          wheel:
+            direction: up
+''';
+        final patched = patchInputPlumberProfile(base, keyboardNav: true);
+        expect(patched, isNot(contains('Old Left Stick Block')));
+        expect(patched, isNot(contains('Old Left Stick Flow Axis')));
+        expect(patched, isNot(contains('Old Left Stick Flow Source')));
+        expect(patched, contains('Keep Right Stick'));
+        expect(patched, contains('Keep Left Dial'));
+        expect(
+          RegExp(r'- name: Keyboard Nav LeftStick ').allMatches(patched),
+          hasLength(4),
+        );
+        expect(patchInputPlumberProfile(patched, keyboardNav: true), patched);
+      },
+    );
+
     test('strips Keyboard Nav entries cleanly when disabled', () {
       final enabled = patchInputPlumberProfile(
         null,

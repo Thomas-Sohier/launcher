@@ -265,7 +265,7 @@ typedef XResQueryClientIdsD = int Function(
   Pointer<Int64>,
   Pointer<Pointer<XResClientIdValue>>,
 );
-typedef _XResGetClientPidC = Int64 Function(Pointer<XResClientIdValue>);
+typedef _XResGetClientPidC = Int32 Function(Pointer<XResClientIdValue>);
 typedef XResGetClientPidD = int Function(Pointer<XResClientIdValue>);
 typedef _XResClientIdsDestroyC = Void Function(
   Int64,

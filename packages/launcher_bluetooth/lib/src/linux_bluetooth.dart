@@ -85,6 +85,8 @@ class DBusBluezSource implements BluezSource {
   DBusClient? _client;
   _BluezPairingAgent? _agent;
   bool _agentRegistered = false;
+  bool _closed = false;
+  Future<void>? _registeringAgent;
   late final StreamController<BluezEvent> _events =
       StreamController<BluezEvent>.broadcast(
         onListen: _subscribe,
@@ -235,6 +237,9 @@ class DBusBluezSource implements BluezSource {
   @override
   Future<void> pair(String devicePath) async {
     await _ensureAgentRegistered();
+    if (_closed) {
+      throw StateError('Bluetooth source is closed');
+    }
     await _object(devicePath)
         .callMethod(
           _deviceInterface,
@@ -246,13 +251,43 @@ class DBusBluezSource implements BluezSource {
   }
 
   Future<void> _ensureAgentRegistered() async {
+    if (_closed) {
+      throw StateError('Bluetooth source is closed');
+    }
     if (_agentRegistered) return;
+    final inFlight = _registeringAgent;
+    if (inFlight != null) {
+      await inFlight;
+      if (_closed) throw StateError('Bluetooth source is closed');
+      return;
+    }
+    final future = _registerAgent();
+    _registeringAgent = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_registeringAgent, future)) {
+        _registeringAgent = null;
+      }
+    }
+  }
+
+  Future<void> _registerAgent() async {
     final bus = _bus;
     final path = DBusObjectPath(_agentPath);
     if (_agent == null) {
-      final agent = _BluezPairingAgent(path);
+      final agent = _BluezPairingAgent(
+        path,
+        onReleased: () {
+          _agentRegistered = false;
+        },
+      );
       await bus.registerObject(agent);
       _agent = agent;
+      if (_closed) {
+        await _unregisterAgent();
+        throw StateError('Bluetooth source is closed');
+      }
     }
     final manager = _object(_bluezRootPath);
     try {
@@ -265,6 +300,11 @@ class DBusBluezSource implements BluezSource {
     } on DBusMethodResponseException catch (error) {
       if (error.errorName != 'org.bluez.Error.AlreadyExists') rethrow;
     }
+    _agentRegistered = true;
+    if (_closed) {
+      await _unregisterAgent();
+      throw StateError('Bluetooth source is closed');
+    }
     try {
       await manager
           .callMethod(_agentManagerInterface, 'RequestDefaultAgent', [
@@ -274,7 +314,10 @@ class DBusBluezSource implements BluezSource {
     } on Object catch (error) {
       _log.fine('RequestDefaultAgent skipped: $error');
     }
-    _agentRegistered = true;
+    if (_closed) {
+      await _unregisterAgent();
+      throw StateError('Bluetooth source is closed');
+    }
   }
 
   Future<void> _unregisterAgent() async {
@@ -291,10 +334,14 @@ class DBusBluezSource implements BluezSource {
             ], replySignature: DBusSignature(''))
             .timeout(_actionTimeout);
       }
-    } on Object catch (_) {}
+    } on Object catch (error) {
+      _log.fine('UnregisterAgent failed: $error');
+    }
     try {
       await _bus.unregisterObject(agent);
-    } on Object catch (_) {}
+    } on Object catch (error) {
+      _log.fine('Unregistering pairing agent object failed: $error');
+    }
   }
 
   @override
@@ -338,6 +385,15 @@ class DBusBluezSource implements BluezSource {
 
   @override
   Future<void> close() async {
+    _closed = true;
+    final registering = _registeringAgent;
+    if (registering != null) {
+      try {
+        await registering;
+      } on Object catch (error) {
+        _log.fine('Pairing agent registration ended during close: $error');
+      }
+    }
     await _unregisterAgent();
     await _unsubscribe();
     await _events.close();
@@ -353,15 +409,20 @@ class DBusBluezSource implements BluezSource {
 /// pairing succeeds in headless / dedicated Gamescope sessions where no desktop
 /// Bluetooth agent (like KDE BlueDevil) is running.
 class _BluezPairingAgent extends DBusObject {
-  _BluezPairingAgent(super.path);
+  _BluezPairingAgent(super.path, {this.onReleased});
+
+  final void Function()? onReleased;
 
   @override
   Future<DBusMethodResponse> handleMethodCall(DBusMethodCall methodCall) async {
     if (methodCall.interface != _agentInterface) {
-      return DBusMethodErrorResponse.unknownInterface();
+      return super.handleMethodCall(methodCall);
+    }
+    if (methodCall.name == 'Release') {
+      onReleased?.call();
+      return DBusMethodSuccessResponse();
     }
     return switch (methodCall.name) {
-      'Release' ||
       'Cancel' ||
       'RequestConfirmation' ||
       'RequestAuthorization' ||

@@ -456,6 +456,13 @@ const _frSettings = <String, String>{
   'Cover': 'Jaquette',
   'Background image': 'Image de fond',
   'Search background online': 'Rechercher un fond en ligne',
+  'Downloading background…': 'Téléchargement de l’image de fond…',
+  'Could not search backgrounds online':
+      'Impossible de rechercher les images de fond en ligne',
+  'No background found': 'Aucune image de fond trouvée',
+  'Could not download the background':
+      'Impossible de télécharger l’image de fond',
+  'Could not save the background': 'Impossible d’enregistrer l’image de fond',
   'Background updated': 'Image de fond mise à jour',
   'Background removed': 'Image de fond retirée',
   'Game ID': 'Identifiant du jeu',
@@ -465,4 +472,6 @@ const _frSettings = <String, String>{
   'Keyboard navigation': 'Navigation clavier',
   'Maps D-pad and left stick to arrow keys, A to Enter and B to Escape':
       'D-pad et stick gauche → flèches, A → Entrée, B → Échap',
+  'Could not apply keyboard navigation':
+      'Impossible d’appliquer la navigation clavier',
 };

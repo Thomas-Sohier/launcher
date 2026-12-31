@@ -26,9 +26,10 @@ import 'support/lifecycle_fakes.dart';
 final _guideBinding = Binding(kind: BindingKind.simple, codes: const [316]);
 
 class _RecordingKeyInjector implements KeyInjectorPort {
-  _RecordingKeyInjector({this.available = true});
+  _RecordingKeyInjector({this.available = true, this.failure});
 
   final bool available;
+  final Exception? failure;
   final events = <Object>[];
 
   @override
@@ -36,11 +37,13 @@ class _RecordingKeyInjector implements KeyInjectorPort {
 
   @override
   Future<void> typeCharacter(String character) async {
+    if (failure case final error?) throw error;
     events.add(character);
   }
 
   @override
   Future<void> pressKey(SpecialKey key) async {
+    if (failure case final error?) throw error;
     events.add(key);
   }
 
@@ -315,4 +318,44 @@ void main() {
       expect(env.lifecycle.handleGuideCalls, 1);
     },
   );
+
+  testWidgets('insertText injects multi-rune strings one rune at a time', (
+    tester,
+  ) async {
+    final env = await _pumpApp(tester);
+    final notifier = env.container.read(textEntryProvider.notifier);
+
+    notifier.openExternal(title: 'Clavier virtuel', injector: env.injector);
+    await tester.pumpAndSettle();
+
+    notifier.insertText('aé€');
+    await tester.pumpAndSettle();
+
+    expect(env.container.read(textEntryProvider)?.keyboard.text, 'aé€');
+    expect(env.injector.events, ['a', 'é', '€']);
+  });
+
+  testWidgets('swallows injector exceptions without uncaught async errors', (
+    tester,
+  ) async {
+    final env = await _pumpApp(tester);
+    final failing = _RecordingKeyInjector(
+      failure: const KeyInjectionException('boom'),
+    );
+    final notifier = env.container.read(textEntryProvider.notifier);
+
+    notifier.openExternal(title: 'Clavier virtuel', injector: failing);
+    await tester.pumpAndSettle();
+
+    notifier
+      ..insertText('hi')
+      ..space()
+      ..backspace()
+      ..moveCaret(-1)
+      ..submit();
+    await tester.pumpAndSettle();
+
+    expect(env.container.read(textEntryProvider), isNull);
+    expect(failing.events, isEmpty);
+  });
 }

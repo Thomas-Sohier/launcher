@@ -321,12 +321,12 @@ their respective publishers; no game is provided with this project.</sub>
   walk one column. **X** starts or stops the search, **Y** forgets a device
   (after confirmation). Under
   InputPlumber (Legion Go), external Bluetooth/USB controllers work alongside
-  the built-in pad, and each game's *Controller* tab offers a **Keyboard
-  navigation** toggle (off by default: maps D-pad & left stick to arrow keys,
-  **A** to Enter and **B** to Escape for keyboard-driven apps).
-  the built-in gamepad (hybrid input with synchronized isolation), special
-  Legion buttons route exclusively to D-Bus without leaking inputs to games, and
-  Guide button remapping is hidden when the backend does not support learning.
+  the built-in gamepad (hybrid input with synchronized isolation), each game's
+  *Controller* tab offers a **Keyboard navigation** toggle (off by default: maps
+  D-pad & left stick to arrow keys, **A** to Enter and **B** to Escape for
+  keyboard-driven apps), special Legion buttons route exclusively to D-Bus
+  without leaking inputs to games, and Guide button remapping is hidden when the
+  backend does not support learning.
 
 - **Connections** (*Settings › Connections*, Linux):
   - *Wi-Fi* and *Bluetooth* switches, the same as in the quick menu; **← / →**
@@ -542,7 +542,10 @@ accented letters directly accessible). It takes every button while it is open
 (except volume and the power button). It is used for the profile name, the
 texts of an added application, and—from *Quick menu › Controls › Virtual
 keyboard* in a Gamescope session—for typing directly into a running application
-without pausing it (**+** / **OK** sends Enter and closes; **B** closes).
+without pausing it (**+** / **OK** sends Enter and closes; **B** closes). Under
+Gamescope, it also opens automatically when a text field in a GTK or Qt
+application gains focus (routed through IBus via `GTK_IM_MODULE=ibus` /
+`QT_IM_MODULE=ibus`, observed on `org.freedesktop.IBus.Panel`).
 
 | Input | Action |
 |---|---|

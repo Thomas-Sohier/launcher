@@ -45,6 +45,9 @@ abstract interface class X11Session {
   /// Remplace la propriété CARDINAL [property] de [window].
   Future<void> writeCardinals(int window, String property, List<int> values);
 
+  /// Indique si l'injection clavier synthétique (XTest) est disponible.
+  Future<bool> supportsKeyInjection();
+
   /// Injecte un appui puis un relâchement de touche pour [keysym] via XTest.
   Future<void> sendKeysym(int keysym);
 

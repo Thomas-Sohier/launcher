@@ -59,6 +59,9 @@ class LinuxX11Session implements X11Session {
       _worker.writeCardinals(window, property, values);
 
   @override
+  Future<bool> supportsKeyInjection() => _worker.supportsKeyInjection();
+
+  @override
   Future<void> sendKeysym(int keysym) => _worker.sendKeysym(keysym);
 
   @override

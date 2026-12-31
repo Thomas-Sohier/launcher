@@ -289,7 +289,10 @@ class SettingsNavNotifier extends _SettingsNavBase
     CatalogApplicationSubPage(:final catalogId) => _catalogApplicationRows(
       catalogId,
     ),
-    ArtworkSubPage() => const [0, 1, 2],
+    ArtworkSubPage(:final canBrowseLocal, :final target) =>
+      canBrowseLocal && target.manualEntryId != null
+          ? const [0, 1, 2, 3]
+          : const [0, 1, 2],
   };
 
   List<int> _catalogApplicationRows(String catalogId) {

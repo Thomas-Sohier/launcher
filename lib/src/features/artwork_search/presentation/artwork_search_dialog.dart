@@ -287,6 +287,7 @@ class _ArtworkTile extends StatelessWidget {
                   builder: (context, constraints) => Image.network(
                     candidate.thumbnailUrl.toString(),
                     fit: BoxFit.cover,
+                    cacheWidth: _decodedCacheWidth(context, constraints),
                     errorBuilder: (_, _, _) => AppPlaceholderCover(
                       title: candidate.title,
                       height: constraints.maxHeight,
@@ -335,6 +336,7 @@ class _ArtworkTile extends StatelessWidget {
                 builder: (context, constraints) => Image.network(
                   candidate.thumbnailUrl.toString(),
                   fit: BoxFit.cover,
+                  cacheWidth: _decodedCacheWidth(context, constraints),
                   errorBuilder: (_, _, _) => AppPlaceholderCover(
                     title: candidate.title,
                     height: constraints.maxHeight,
@@ -370,4 +372,11 @@ class _ArtworkTile extends StatelessWidget {
       ),
     );
   }
+}
+
+int? _decodedCacheWidth(BuildContext context, BoxConstraints constraints) {
+  final width = constraints.maxWidth;
+  if (!width.isFinite || width <= 0) return null;
+  final pixels = (width * MediaQuery.devicePixelRatioOf(context)).round();
+  return pixels < 1 ? 1 : pixels;
 }

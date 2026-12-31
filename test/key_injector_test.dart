@@ -10,6 +10,7 @@ class _FakeX11 implements X11Session {
   final List<X11Window> windows = [];
   final Map<(int, String), List<int>> properties = {};
   X11Exception? failure;
+  bool keyInjectionSupported = true;
 
   @override
   int get rootWindow => 1;
@@ -32,6 +33,9 @@ class _FakeX11 implements X11Session {
   ) async {
     properties[(window, property)] = values;
   }
+
+  @override
+  Future<bool> supportsKeyInjection() async => keyInjectionSupported;
 
   @override
   Future<void> sendKeysym(int keysym) async {
@@ -182,6 +186,25 @@ void main() {
 
       expect(primary.sentKeysyms, [0x0061]);
       expect(secondary.sentKeysyms, [0x00E9, 0xff0d]);
+
+      await compositor.close();
+    });
+
+    test('isAvailable delegates to compositor.supportsKeyInjection', () async {
+      final primary = _FakeX11()..keyInjectionSupported = false;
+      final secondary = _FakeX11()..keyInjectionSupported = true;
+      final compositor = GamescopeCompositor(
+        x11: primary,
+        applicationSessions: [secondary],
+        launcherPid: 100,
+      );
+      final injector = LinuxX11KeyInjector(resolveCompositor: () => compositor);
+
+      expect(await injector.isAvailable(), isFalse);
+
+      final appWindow = X11SessionGroup.qualify(1, 42);
+      await compositor.presentApplication(appWindow, fullscreen: true);
+      expect(await injector.isAvailable(), isTrue);
 
       await compositor.close();
     });

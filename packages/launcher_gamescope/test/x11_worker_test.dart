@@ -17,9 +17,11 @@ class _FakeEvent {
 }
 
 class _FakeX11Connection implements X11WorkerConnection {
-  _FakeX11Connection() : _fdSignal = WakeSignal();
+  _FakeX11Connection({this.keyInjectionSupported = true})
+      : _fdSignal = WakeSignal();
 
   final WakeSignal _fdSignal;
+  final bool keyInjectionSupported;
   bool _fdClosed = false;
 
   final Map<int, Map<String, List<int>>> _properties = {
@@ -47,7 +49,7 @@ class _FakeX11Connection implements X11WorkerConnection {
   int get fd => _fdSignal.fd;
 
   @override
-  bool get supportsKeyInjection => true;
+  bool get supportsKeyInjection => keyInjectionSupported;
 
   @override
   List<int> children() => List.of(_children);
@@ -141,6 +143,9 @@ class _FakeX11Connection implements X11WorkerConnection {
 }
 
 X11WorkerConnection _openFake(String? display) => _FakeX11Connection();
+
+X11WorkerConnection _openNoXTest(String? display) =>
+    _FakeX11Connection(keyInjectionSupported: false);
 
 X11WorkerConnection _openFailing(String? display) {
   throw X11Exception('cannot open ${display ?? r'$DISPLAY'}');
@@ -348,6 +353,22 @@ void main() {
           ),
         ),
       );
+    });
+
+    test('supportsKeyInjection returns connection capability', () async {
+      final supported = await X11Worker.start(
+        ':fake',
+        openConnection: _openFake,
+      );
+      addTearDown(supported.close);
+      expect(await supported.supportsKeyInjection(), isTrue);
+
+      final unsupported = await X11Worker.start(
+        ':fake',
+        openConnection: _openNoXTest,
+      );
+      addTearDown(unsupported.close);
+      expect(await unsupported.supportsKeyInjection(), isFalse);
     });
 
     test('sendKeysym forwards keysyms and surfaces X11Exception', () async {

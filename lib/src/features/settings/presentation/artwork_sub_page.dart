@@ -115,6 +115,20 @@ class ArtworkSubPageView extends ConsumerWidget {
                 focused: focusedRow == 2,
               ),
             ),
+            if (canBrowseLocal && target.manualEntryId != null) ...[
+              SizedBox(height: surfaces.consoleRowGap),
+              Touchable(
+                target: const TouchItem(
+                  TouchArea.settingsRow,
+                  SettingsRowTouch(3, NavKey.a),
+                ),
+                child: RowControl(
+                  icon: LucideIcons.folderOpen,
+                  label: strings.text('Choose a local image…'),
+                  focused: focusedRow == 3,
+                ),
+              ),
+            ],
           ],
         ),
       ),

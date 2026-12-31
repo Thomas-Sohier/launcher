@@ -19,6 +19,7 @@ import 'package:switch_launcher/src/features/overlay/application/overlay_provide
 import 'package:switch_launcher/src/features/overlay/presentation/pause_overlay.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_menu.dart';
+import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/features/text_entry/presentation/text_entry_layer.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
@@ -104,14 +105,20 @@ class _NativeOverlaySurface extends ConsumerWidget {
   const _NativeOverlaySurface();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Stack(
-    fit: StackFit.expand,
-    children: [
-      _menu(ref),
-      const Positioned.fill(child: TextEntryLayer()),
-      const Positioned(left: 0, right: 0, bottom: 0, child: ToastLayer()),
-    ],
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final showExternalKeyboard = ref.watch(
+      textEntryProvider.select((s) => s?.externalMode ?? false),
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _menu(ref),
+        if (showExternalKeyboard)
+          const Positioned.fill(child: TextEntryLayer()),
+        const Positioned(left: 0, right: 0, bottom: 0, child: ToastLayer()),
+      ],
+    );
+  }
 
   Widget _menu(WidgetRef ref) {
     if (ref.watch(overlayProvider) == null) {

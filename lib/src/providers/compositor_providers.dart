@@ -262,13 +262,17 @@ List<String> _injectFlatpakRunEnvArgs(
 }
 
 /// Default environment variables forcing Xwayland under a gamescope session,
-/// where window tracking (`_NET_WM_PID`, `STEAM_GAME`, `BASELAYER`) is X11-only.
+/// where window tracking (`_NET_WM_PID`, `STEAM_GAME`, `BASELAYER`) is X11-only,
+/// and routing GTK/Qt input methods through IBus so text-field focus triggers
+/// the launcher's virtual keyboard.
 const _gamescopeX11Env = <String, String>{
   'WAYLAND_DISPLAY': '',
   'GDK_BACKEND': 'x11',
   'QT_QPA_PLATFORM': 'xcb',
   'SDL_VIDEODRIVER': 'x11',
   'ELECTRON_OZONE_PLATFORM_HINT': 'x11',
+  'GTK_IM_MODULE': 'ibus',
+  'QT_IM_MODULE': 'ibus',
 };
 
 /// Prepares [application] with enhancements, VRAM limit env vars, per-game

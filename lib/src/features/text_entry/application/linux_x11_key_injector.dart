@@ -70,7 +70,13 @@ class LinuxX11KeyInjector implements KeyInjectorPort {
   }
 
   @override
-  Future<bool> isAvailable() async => _resolveSender() != null;
+  Future<bool> isAvailable() async {
+    if (_closed) return false;
+    if (_sendKeysym != null) return true;
+    final compositor = _resolveCompositor?.call();
+    if (compositor == null) return false;
+    return compositor.supportsKeyInjection();
+  }
 
   @override
   Future<void> typeCharacter(String character) async {

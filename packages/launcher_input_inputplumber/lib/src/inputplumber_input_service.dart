@@ -330,6 +330,16 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       settings.profileLoaded = false;
       _errors.report('InputPlumber: $e');
       if (!_link.recovering) rethrow;
+      return;
+    }
+    if (identical(settings, _settings) && _wantedMode == InterceptMode.pass) {
+      try {
+        await _applyMode();
+      } on Object catch (e) {
+        _errors.report('InputPlumber: $e');
+        _reconcileMode();
+        if (!_link.recovering) rethrow;
+      }
     }
   }
 

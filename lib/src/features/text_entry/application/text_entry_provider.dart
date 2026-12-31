@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:switch_launcher/src/features/text_entry/application/key_injector_port.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 /// What to ask for. Every text arrives translated.
 class TextEntryRequest {
@@ -149,9 +150,19 @@ class TextEntryNotifier extends Notifier<TextEntryState?> {
     };
   }
 
+  void _inject(Future<void> Function() op) {
+    unawaited(() async {
+      try {
+        await op();
+      } on Object catch (e) {
+        Log.input.warning('external keyboard inject failed: $e');
+      }
+    }());
+  }
+
   bool _typeExternalChar(String char) {
     final injector = _injector;
-    if (injector != null) unawaited(injector.typeCharacter(char));
+    if (injector != null) _inject(() => injector.typeCharacter(char));
     return edit((k) => k.press());
   }
 
@@ -161,7 +172,11 @@ class TextEntryNotifier extends Notifier<TextEntryState?> {
     if (current == null) return false;
     if (current.externalMode) {
       final injector = _injector;
-      if (injector != null) unawaited(injector.typeCharacter(value));
+      if (injector != null) {
+        for (final rune in value.runes) {
+          _inject(() => injector.typeCharacter(String.fromCharCode(rune)));
+        }
+      }
     }
     return edit((k) => k.insert(value));
   }
@@ -172,7 +187,7 @@ class TextEntryNotifier extends Notifier<TextEntryState?> {
     if (current == null) return false;
     if (current.externalMode) {
       final injector = _injector;
-      if (injector != null) unawaited(injector.pressKey(SpecialKey.space));
+      if (injector != null) _inject(() => injector.pressKey(SpecialKey.space));
       edit((k) => k.space());
       return true;
     }
@@ -185,7 +200,9 @@ class TextEntryNotifier extends Notifier<TextEntryState?> {
     if (current == null) return false;
     if (current.externalMode) {
       final injector = _injector;
-      if (injector != null) unawaited(injector.pressKey(SpecialKey.backspace));
+      if (injector != null) {
+        _inject(() => injector.pressKey(SpecialKey.backspace));
+      }
       edit((k) => k.backspace());
       return true;
     }
@@ -199,8 +216,9 @@ class TextEntryNotifier extends Notifier<TextEntryState?> {
     if (current.externalMode) {
       final injector = _injector;
       if (injector != null && delta != 0) {
-        unawaited(
-          injector.pressKey(delta < 0 ? SpecialKey.left : SpecialKey.right),
+        _inject(
+          () =>
+              injector.pressKey(delta < 0 ? SpecialKey.left : SpecialKey.right),
         );
       }
       edit((k) => k.moveCaret(delta));
@@ -219,7 +237,7 @@ class TextEntryNotifier extends Notifier<TextEntryState?> {
     _onClose = null;
     state = null;
     if (current.externalMode) {
-      if (injector != null) unawaited(injector.pressKey(SpecialKey.enter));
+      if (injector != null) _inject(() => injector.pressKey(SpecialKey.enter));
       onClose?.call();
     } else {
       _complete(current.keyboard.text);

@@ -18,6 +18,7 @@ const int propertyNotify = 28;
 const int _xEventBytes = 192; // sizeof(XEvent) sur LP64.
 const int _maxCardinals = 1024;
 const int _xkShiftL = 0xffe1;
+const int _xkShiftR = 0xffe2;
 const int _maxScratchKeycodes = 4;
 
 /// Opérations X11 synchrones utilisées par le worker isolate.
@@ -125,10 +126,7 @@ class XConnection implements X11WorkerConnection {
           data,
         );
         if (status != 0) {
-          // Xlib returns 1 when _XReply fails (e.g. BadWindow on a vanished
-          // transient Qt/GLX window with our non-fatal error handler): treat as
-          // absent instead of aborting the launch.
-          return null;
+          throw X11Exception('XGetWindowProperty($property) status $status');
         }
         final buffer = data.value;
         if (buffer == nullptr) return null;
@@ -158,8 +156,11 @@ class XConnection implements X11WorkerConnection {
         return null;
       }
       try {
-        final pid = xres.getClientPid(ids.value);
-        return pid > 0 ? pid : null;
+        for (var i = 0; i < numIds.value; i++) {
+          final pid = xres.getClientPid(ids.value + i);
+          if (pid > 0) return pid;
+        }
+        return null;
       } finally {
         xres.clientIdsDestroy(numIds.value, ids.value);
       }
@@ -223,7 +224,10 @@ class XConnection implements X11WorkerConnection {
 
     final display = _display;
     final (keycode, shifted) = _resolveKeycode(display, keysym);
-    final shiftKeycode = shifted ? _x.keysymToKeycode(display, _xkShiftL) : 0;
+    var shiftKeycode = shifted ? _x.keysymToKeycode(display, _xkShiftL) : 0;
+    if (shifted && shiftKeycode == 0) {
+      shiftKeycode = _x.keysymToKeycode(display, _xkShiftR);
+    }
 
     if (shifted && shiftKeycode != 0) {
       xtest.fakeKeyEvent(display, shiftKeycode, 1, 0);
@@ -377,6 +381,16 @@ class XConnection implements X11WorkerConnection {
   void close() {
     if (_closed) return;
     _closed = true;
+    if (_scratchKeycodes.isNotEmpty) {
+      using((arena) {
+        final sym = arena<Uint64>()..value = 0; // NoSymbol
+        for (final keycode in _scratchKeycodes) {
+          _x.changeKeyboardMapping(_handle, keycode, 1, sym, 1);
+        }
+        _x.sync(_handle, 0);
+      });
+      _scratchKeycodes.clear();
+    }
     _x.closeDisplay(_handle);
   }
 }

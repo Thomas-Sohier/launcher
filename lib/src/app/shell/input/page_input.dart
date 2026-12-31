@@ -36,11 +36,16 @@ import 'package:switch_launcher/src/providers/diagnostics_providers.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
 class SettingsInput extends ShellInput {
-  SettingsInput(super.ref, this._routes)
-    : _browser = FileBrowserInput(ref),
-      _gameConfig = GameConfigInput(ref, _routes);
+  SettingsInput(
+    super.ref,
+    this._routes, {
+    void Function(CatalogApplication)? launchApp,
+  }) : _launchApp = launchApp,
+       _browser = FileBrowserInput(ref),
+       _gameConfig = GameConfigInput(ref, _routes);
 
   final ShellRoutes _routes;
+  final void Function(CatalogApplication)? _launchApp;
   final FileBrowserInput _browser;
   final GameConfigInput _gameConfig;
 
@@ -143,7 +148,7 @@ class SettingsInput extends ShellInput {
                   catalogId,
                   CatalogAppField.values[rowIndex],
                 );
-              case ArtworkSubPage(:final target):
+              case ArtworkSubPage(:final target, :final canBrowseLocal):
                 if (rowIndex == 0) {
                   sfx(SoundEffect.select);
                   ref.read(artworkSearchControllerProvider).open(target);
@@ -158,6 +163,18 @@ class SettingsInput extends ShellInput {
                         .mapProviderId(
                           catalogId: target.catalogId,
                           title: target.title,
+                        ),
+                  );
+                } else if (rowIndex == 3 &&
+                    canBrowseLocal &&
+                    target.manualEntryId != null) {
+                  sfx(SoundEffect.select);
+                  run(
+                    ref
+                        .read(filePanelProvider.notifier)
+                        .open(
+                          FolderPicker.applicationImage,
+                          target: target.manualEntryId!,
                         ),
                   );
                 } else {
@@ -600,17 +617,30 @@ class SettingsInput extends ShellInput {
     modal.show(prompt);
   }
 
+  void _launchFromSettings(CatalogApplication app) {
+    if (_launchApp case final launch?) {
+      sfx(SoundEffect.select);
+      _routes.leaveSettings();
+      launch(app);
+      return;
+    }
+    final ctrl = ref.read(appControllerProvider);
+    if (ctrl == null) return sfx(SoundEffect.boundary);
+    sfx(SoundEffect.select);
+    _routes.leaveSettings();
+    run(ctrl.launch(app));
+  }
+
   void _activateApplicationRow(String id, ApplicationRowDef row) {
     final entry = ref.read(configProvider).value?.entryById(id);
     if (entry == null) return;
     final actions = ref.read(settingsActionsProvider);
-    sfx(SoundEffect.select);
+    if (row.kind != ApplicationRowKind.launch) {
+      sfx(SoundEffect.select);
+    }
     switch (row.kind) {
       case ApplicationRowKind.launch:
-        final ctrl = ref.read(appControllerProvider);
-        if (ctrl == null) return sfx(SoundEffect.boundary);
-        _routes.leaveSettings();
-        run(ctrl.launch(entry.toCatalogApplication()));
+        _launchFromSettings(entry.toCatalogApplication());
       case ApplicationRowKind.text:
         run(actions.editApplicationText(id, row));
       case ApplicationRowKind.browse:
@@ -654,13 +684,12 @@ class SettingsInput extends ShellInput {
         .firstOrNull;
     if (app == null) return;
     final actions = ref.read(settingsActionsProvider);
-    sfx(SoundEffect.select);
+    if (field != CatalogAppField.launch) {
+      sfx(SoundEffect.select);
+    }
     switch (field) {
       case CatalogAppField.launch:
-        final ctrl = ref.read(appControllerProvider);
-        if (ctrl == null) return sfx(SoundEffect.boundary);
-        _routes.leaveSettings();
-        run(ctrl.launch(app));
+        _launchFromSettings(app);
       case CatalogAppField.cover:
         ref
             .read(settingsNavProvider.notifier)

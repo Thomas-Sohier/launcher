@@ -575,7 +575,10 @@ tant qu'il est ouvert (volume et bouton power exceptés). Il sert au nom du
 profil, aux textes d'une application ajoutée et — depuis *Menu rapide ›
 Réglages › Clavier virtuel* en session Gamescope — à saisir directement dans
 une application en cours sans la mettre en pause (**+** / **OK** envoie Entrée
-et ferme ; **B** ferme).
+et ferme ; **B** ferme). En session Gamescope, il s'ouvre aussi automatiquement
+lorsqu'un champ texte d'une application GTK ou Qt prend le focus (routé vers
+IBus via `GTK_IM_MODULE=ibus` / `QT_IM_MODULE=ibus`, observé sur
+`org.freedesktop.IBus.Panel`).
 
 | Entrée | Action |
 |---|---|

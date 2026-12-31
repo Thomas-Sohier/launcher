@@ -1117,6 +1117,21 @@ void main() {
       );
     });
 
+    test('updating profile in pass mode re-applies SetInterceptActivation',
+        () async {
+      await svc.setApplicationForeground(foreground: true);
+      src.activations.clear();
+      src.modes.clear();
+
+      await svc.setKeyboardNav(true);
+      expect(src.activations, hasLength(1));
+      expect(src.modes, isEmpty);
+
+      await svc.setPaddleMappings({'LeftPaddle1': 'South'});
+      expect(src.activations, hasLength(2));
+      expect(src.modes, isEmpty);
+    });
+
     test(
       'setInterceptActivation is only sent once per profile/epoch and '
       'superseded mode requests are coalesced',

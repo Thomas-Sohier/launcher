@@ -218,6 +218,8 @@ no_equals_token
         expect(prepared.launchSpec.environment['GDK_BACKEND'], 'x11');
         expect(prepared.launchSpec.environment['QT_QPA_PLATFORM'], 'xcb');
         expect(prepared.launchSpec.environment['SDL_VIDEODRIVER'], 'x11');
+        expect(prepared.launchSpec.environment['GTK_IM_MODULE'], 'ibus');
+        expect(prepared.launchSpec.environment['QT_IM_MODULE'], 'ibus');
         expect(
           prepared.launchSpec.arguments,
           containsAllInOrder([
@@ -227,6 +229,8 @@ no_equals_token
             '--env=QT_QPA_PLATFORM=xcb',
             '--env=SDL_VIDEODRIVER=x11',
             '--env=ELECTRON_OZONE_PLATFORM_HINT=x11',
+            '--env=GTK_IM_MODULE=ibus',
+            '--env=QT_IM_MODULE=ibus',
             'com.edde746.plezy',
           ]),
         );

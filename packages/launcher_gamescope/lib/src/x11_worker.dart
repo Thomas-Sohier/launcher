@@ -40,6 +40,11 @@ final class _WriteCardinalsCommand extends _WorkerCommand {
   final List<int> values;
 }
 
+final class _SupportsKeyInjectionCommand extends _WorkerCommand {
+  const _SupportsKeyInjectionCommand(this.id);
+  final int id;
+}
+
 final class _SendKeysymCommand extends _WorkerCommand {
   const _SendKeysymCommand(this.id, this.keysym);
   final int id;
@@ -182,6 +187,9 @@ class X11Worker {
       _request<void>(
         (id) => _WriteCardinalsCommand(id, window, property, List.of(values)),
       );
+
+  Future<bool> supportsKeyInjection() =>
+      _request<bool>(_SupportsKeyInjectionCommand.new);
 
   Future<void> sendKeysym(int keysym) =>
       _request<void>((id) => _SendKeysymCommand(id, keysym));
@@ -394,6 +402,8 @@ void _handleCommand(
         connection.writeCardinals(window, property, values);
         return null;
       });
+    case _SupportsKeyInjectionCommand(:final id):
+      _reply(out, id, () => connection.supportsKeyInjection);
     case _SendKeysymCommand(:final id, :final keysym):
       _reply(out, id, () {
         connection.sendKeysym(keysym);

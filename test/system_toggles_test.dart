@@ -35,6 +35,9 @@ class _X11 implements X11Session {
   }
 
   @override
+  Future<bool> supportsKeyInjection() async => true;
+
+  @override
   Future<void> sendKeysym(int keysym) async {}
 
   @override

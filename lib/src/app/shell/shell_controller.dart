@@ -62,6 +62,7 @@ import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/feedback_providers.dart';
+import 'package:switch_launcher/src/providers/key_injector_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
@@ -69,6 +70,7 @@ import 'package:switch_launcher/src/providers/screenshot_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
+import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
 /// État du Shell : pilote le mode actuel et coordonne les entrées manette.
 final shellControllerProvider = NotifierProvider<ShellController, ShellMode>(
@@ -110,6 +112,12 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   /// The Controllers page was opened from Settings, where B goes back.
   bool _controllersInSettings = false;
 
+  static const _autoKeyboardCooldown = Duration(milliseconds: 1500);
+  DateTime? _lastAutoKeyboardDismiss;
+  bool _openingAutoKeyboard = false;
+  bool _textInputFocused = false;
+  Future<void>? _closingAutoKeyboard;
+
   ScreenBlanker get _blanker => ref.read(screenBlankerProvider);
 
   @override
@@ -118,7 +126,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     final previous = stateOrNull;
     _feedback = ShellInput(ref);
     _home = HomeInput(ref, this, toggleQuickMenu: () => _quickMenu.toggle());
-    _settings = SettingsInput(ref, this);
+    _settings = SettingsInput(ref, this, launchApp: _home.launch);
     _controllers = ControllersInput(ref, this);
     _gameConfig = GameConfigInput(ref, this);
     _power = PowerMenuInput(ref);
@@ -207,6 +215,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       }),
       input.onLearned.listen(_onLearned),
       input.onError.listen(ref.read(inputErrorReporterProvider).report),
+      ref.read(textInputFocusProvider).focusChanges.listen(_onTextInputFocus),
     ];
 
     // Puts the player's touchpad, gyroscope, brightness and volume choices back
@@ -610,9 +619,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     }
     ref.read(settingsNavProvider.notifier).stopLearning();
     ref.read(filePanelProvider.notifier).hide();
-    ref.read(settingsNavProvider.notifier)
-      ..dismissPrompt()
-      ..closeSubPage();
+    final settingsNav = ref.read(settingsNavProvider.notifier)..dismissPrompt();
+    while (settingsNav.closeSubPage()) {}
     ref.read(gameConfigNavProvider.notifier).openGlobal();
     state = ShellMode.home;
     _router.go('/');
@@ -686,6 +694,86 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
 
   void _closeTextEntry() =>
       ref.read(textEntryProvider.notifier).cancel(notifyClose: false);
+
+  void _trackClosingQuickMenu(LifecycleControllerPort ctrl) {
+    final closing = ctrl.closeQuickMenu();
+    _closingAutoKeyboard = closing;
+    unawaited(
+      closing.whenComplete(() {
+        if (identical(_closingAutoKeyboard, closing)) {
+          _closingAutoKeyboard = null;
+        }
+      }),
+    );
+  }
+
+  void _onTextInputFocus(bool focused) {
+    _textInputFocused = focused;
+    if (!focused) {
+      if (ref.read(textEntryProvider)?.externalMode == true) {
+        ref.read(textEntryProvider.notifier).cancel(notifyClose: false);
+        final ctrl = _lifecycle;
+        if (ctrl != null) _trackClosingQuickMenu(ctrl);
+      }
+      return;
+    }
+    if (_openingAutoKeyboard || !_canAutoOpenKeyboard()) return;
+    _openingAutoKeyboard = true;
+    unawaited(_openAutoKeyboard());
+  }
+
+  bool _canAutoOpenKeyboard() {
+    if (!ref.read(applicationOnScreenProvider)) return false;
+    if (ref.read(overlayProvider) != null) return false;
+    if (ref.read(modalProvider) != null) return false;
+    if (ref.read(textEntryProvider) != null) return false;
+    final dismissedAt = _lastAutoKeyboardDismiss;
+    if (dismissedAt != null &&
+        ref.read(clockProvider)().difference(dismissedAt) <
+            _autoKeyboardCooldown) {
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> _openAutoKeyboard() async {
+    try {
+      while (_closingAutoKeyboard != null) {
+        final closing = _closingAutoKeyboard!;
+        await closing;
+        if (!ref.mounted) return;
+      }
+      if (!_textInputFocused || !_canAutoOpenKeyboard()) return;
+      final injector = ref.read(keyInjectorProvider);
+      if (!await injector.isAvailable()) return;
+      if (!ref.mounted || !_textInputFocused || !_canAutoOpenKeyboard()) return;
+      final ctrl = _lifecycle;
+      if (ctrl != null && !await ctrl.openQuickMenu()) return;
+      if (!ref.mounted || !_textInputFocused || !_canAutoOpenKeyboard()) {
+        if (ctrl != null) {
+          if (ref.mounted) {
+            _trackClosingQuickMenu(ctrl);
+          } else {
+            unawaited(ctrl.closeQuickMenu());
+          }
+        }
+        return;
+      }
+      ref
+          .read(textEntryProvider.notifier)
+          .openExternal(
+            title: _feedback.strings.text('Virtual keyboard'),
+            injector: injector,
+            onClose: () {
+              _lastAutoKeyboardDismiss = ref.read(clockProvider)();
+              final lifecycle = _lifecycle;
+              if (lifecycle != null) _trackClosingQuickMenu(lifecycle);
+            },
+          );
+    } finally {
+      _openingAutoKeyboard = false;
+    }
+  }
 
   bool get _applicationOnScreen {
     final ctrl = _lifecycle;

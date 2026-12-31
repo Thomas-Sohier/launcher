@@ -34,6 +34,7 @@ class _FakeX11 implements X11Session {
   final StreamController<X11Event> controller = StreamController.broadcast();
   X11Exception? failure;
   X11Exception? nextWriteFailure;
+  bool keyInjectionSupported = true;
   bool closed = false;
 
   @override
@@ -73,6 +74,12 @@ class _FakeX11 implements X11Session {
     _check();
     properties[(window, property)] = values;
     writes.add((window, property, values));
+  }
+
+  @override
+  Future<bool> supportsKeyInjection() async {
+    _check();
+    return keyInjectionSupported;
   }
 
   @override
@@ -232,6 +239,51 @@ void main() {
     expect(x11.properties[(12, 'STEAM_GAME')], [appId]);
     expect(x11.properties.containsKey((13, 'STEAM_GAME')), isFalse);
     await sub.cancel();
+  });
+
+  test('échec écriture appid sur fenêtre de remplacement : non annoncée et '
+      'non mise en cache', () async {
+    final events = <CompositorWindowEvent>[];
+    final sub = compositor.onWindow.listen(events.add);
+    x11.windows.add(const X11Window(id: 11, pid: 42));
+    final window = await compositor.findWindow({42});
+    await compositor.presentApplication(window!.id, fullscreen: true);
+    final appId = x11.baselayer();
+
+    // La fenêtre de remplacement disparaît avant l'écriture de STEAM_GAME.
+    x11.properties[(12, '_NET_WM_PID')] = [42];
+    x11.nextWriteFailure = const X11Exception('BadWindow');
+    x11.controller.add(const X11Event(X11EventKind.windowCreated, 12));
+    await Future<void>.delayed(Duration.zero);
+    expect(events, isEmpty);
+
+    // Un second événement pour la même fenêtre (ou une nouvelle lecture) doit
+    // toujours pouvoir l'annoncer puisqu'elle n'a pas été ajoutée à _announced.
+    x11.controller.add(
+      const X11Event(X11EventKind.propertyChanged, 12, property: '_NET_WM_PID'),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(events, hasLength(1));
+    expect(events.single.change, CompositorWindowChange.opened);
+    expect(events.single.window.id, 12);
+    expect(x11.properties[(12, 'STEAM_GAME')], [appId]);
+    await sub.cancel();
+  });
+
+  test('supportsKeyInjection route vers la session active', () async {
+    final second = _FakeX11(77)..keyInjectionSupported = false;
+    final groupCompositor = GamescopeCompositor(
+      x11: x11,
+      applicationSessions: [second],
+      launcherPid: _launcherPid,
+    );
+    expect(await groupCompositor.supportsKeyInjection(), isTrue);
+
+    second.windows.add(const X11Window(id: 10, pid: 42));
+    final window = await groupCompositor.findWindow({42});
+    await groupCompositor.presentApplication(window!.id, fullscreen: true);
+    expect(await groupCompositor.supportsKeyInjection(), isFalse);
+    await groupCompositor.close();
   });
 
   test('une fenêtre adoptée prend l\'appid de l\'application et la relaie '

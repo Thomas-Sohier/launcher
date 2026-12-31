@@ -1,6 +1,6 @@
-// Settings › Applications › <App> › Artwork sub-page: 2-entry list
-// (Cover & Background image) opened from ApplicationSubPage and
-// CatalogApplicationSubPage, and returning to the parent on B.
+// Settings › Applications › <App> › Artwork sub-page: Cover, Background image,
+// Game ID (and Choose a local image… for manual apps) opened from
+// ApplicationSubPage and CatalogApplicationSubPage, returning to the parent on B.
 
 import 'dart:io';
 
@@ -18,6 +18,8 @@ import 'package:switch_launcher/src/features/artwork_search/application/game_met
 import 'package:switch_launcher/src/features/artwork_search/models/artwork_search_state.dart';
 import 'package:switch_launcher/src/features/artwork_search/models/game_metadata.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
+import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
+import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_hints.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
@@ -130,8 +132,8 @@ Future<_Harness> _harness({
 }
 
 void main() {
-  test('opens ArtworkSubPage from ApplicationSubPage, walks 2 rows, and '
-      'returns to parent on B', () async {
+  test('opens ArtworkSubPage from ApplicationSubPage, walks 4 rows, opens '
+      'local image picker on row 3, and returns to parent on B', () async {
     final h = await _harness();
     await h.openCategory('Applications');
     await h.press([NavKey.down, NavKey.a]);
@@ -164,14 +166,35 @@ void main() {
       ('B', 'Back'),
     ]);
 
-    // Walk the 3 rows [0, 1, 2] and clamp at boundaries.
+    // Walk the 4 rows [0, 1, 2, 3] and clamp at boundaries.
     expect(h.notifier.up(), isFalse);
     expect(h.nav.rowIndex, 0);
     expect(h.notifier.down(), isTrue);
     expect(h.nav.rowIndex, 1);
     expect(h.notifier.down(), isTrue);
     expect(h.nav.rowIndex, 2);
+    expect(h.notifier.down(), isTrue);
+    expect(h.nav.rowIndex, 3);
     expect(h.notifier.down(), isFalse);
+    expect(h.nav.rowIndex, 3);
+
+    // Hints on row 3 (Choose a local image…): A Choose, B Back.
+    final hints3 = h.container.read(settingsHintsProvider);
+    expect(hints3.map((e) => (e.button, e.label)).toList(), [
+      ('A', 'Choose'),
+      ('B', 'Back'),
+    ]);
+
+    // Pressing A on row 3 opens the local image file picker for 'one'.
+    await h.press([NavKey.a]);
+    final panel = h.container.read(filePanelProvider);
+    expect(panel, isNotNull);
+    expect(panel!.picker, FolderPicker.applicationImage);
+    expect(panel.target, 'one');
+    h.container.read(filePanelProvider.notifier).hide();
+    await pumpEventQueue();
+
+    expect(h.notifier.up(), isTrue);
     expect(h.nav.rowIndex, 2);
     expect(h.notifier.up(), isTrue);
     expect(h.nav.rowIndex, 1);
@@ -294,5 +317,54 @@ void main() {
     expect(find.text('Default'), findsOneWidget);
     expect(find.text('Background image'), findsOneWidget);
     expect(find.text('Custom'), findsOneWidget);
+    expect(find.text('Choose a local image…'), findsNothing);
+  });
+
+  testWidgets('ArtworkSubPageView renders Choose a local image… when '
+      'canBrowseLocal is true', (tester) async {
+    final target = ArtworkSearchTarget(
+      catalogId: manualCatalogId('one'),
+      title: 'One',
+      manualEntryId: 'one',
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          gameMetadataStoreProvider.overrideWithValue(
+            MemoryGameMetadataStore(),
+          ),
+        ],
+        child: MaterialApp(
+          home: LauncherScope(
+            theme: LauncherTheme(accent: Colors.cyan),
+            strings: const AppStrings('en'),
+            assetsRoot: '',
+            child: LauncherStyleScope.settings(
+              child: Material(
+                child: ArtworkSubPageView(
+                  target: target,
+                  canBrowseLocal: true,
+                  settings: const Settings(),
+                  fixedNav: SettingsNavState(
+                    cursor: ContentCursor(
+                      3,
+                      subPage: ArtworkSubPage(
+                        target: target,
+                        canBrowseLocal: true,
+                        parent: const ApplicationSubPage('one', 1),
+                        returnRow: 0,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Choose a local image…'), findsOneWidget);
   });
 }

@@ -164,22 +164,23 @@ class GamescopeCompositor implements CompositorPort {
       return null;
     }
     if (pid == null) return null;
-    _knownPids[id] = pid;
-    _announced.add(id);
-    Log.gamescope.info('window opened: id=$id pid=$pid');
     final appId = _currentAppId;
     if (appId != null && pid == _currentAppPid && _appIds[id] == null) {
       try {
         await _sessions.write(id, _appIdProperty, [appId]);
-        _appIds[id] = appId;
-        _currentAppWindow = id;
-        Log.gamescope.info(
-          'window $id replaces the presented one: reuses appid $appId',
-        );
       } on X11Exception {
         return null;
       }
+      _appIds[id] = appId;
+      _currentAppWindow = id;
+      Log.gamescope.info(
+        'window $id replaces the presented one: reuses appid $appId',
+      );
     }
+    if (_announced.contains(id)) return null;
+    _knownPids[id] = pid;
+    _announced.add(id);
+    Log.gamescope.info('window opened: id=$id pid=$pid');
     return CompositorWindowEvent(
       CompositorWindowChange.opened,
       CompositorWindow(id: id, pid: pid),
@@ -290,6 +291,12 @@ class GamescopeCompositor implements CompositorPort {
   /// lui-même (`features/idle/`).
   @override
   Future<void> wakeDisplay() async {}
+
+  /// Indique si l'injection clavier synthétique est disponible sur la session
+  /// X11 de l'application en cours (ou la session principale si aucune n'est
+  /// connue).
+  Future<bool> supportsKeyInjection() =>
+      _guard(() => _sessions.supportsKeyInjection(_currentAppWindow ?? 0));
 
   /// Injecte un appui puis un relâchement de touche dans la session X11 de
   /// l'application en cours (ou la session principale si aucune n'est connue).
