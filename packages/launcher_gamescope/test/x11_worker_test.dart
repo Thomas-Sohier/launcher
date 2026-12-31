@@ -38,6 +38,7 @@ class _FakeX11Connection implements X11WorkerConnection {
 
   int selectEventsCalls = 0;
   int drainEventsCalls = 0;
+  final List<int> sentKeysyms = [];
 
   @override
   int get root => _fakeRoot;
@@ -46,12 +47,21 @@ class _FakeX11Connection implements X11WorkerConnection {
   int get fd => _fdSignal.fd;
 
   @override
+  bool get supportsKeyInjection => true;
+
+  @override
   List<int> children() => List.of(_children);
+
+  @override
+  int? clientPid(int window) => null;
 
   @override
   List<int>? readCardinals(int window, String property) {
     if (property == 'STATS') {
       return [selectEventsCalls, drainEventsCalls];
+    }
+    if (property == 'SENT_KEYSYMS') {
+      return List.of(sentKeysyms);
     }
     if (property == 'FAIL') {
       throw const X11Exception('BadWindow');
@@ -88,6 +98,14 @@ class _FakeX11Connection implements X11WorkerConnection {
       return;
     }
     (_properties[window] ??= {})[property] = List.of(values);
+  }
+
+  @override
+  void sendKeysym(int keysym) {
+    if (keysym == 0xdead) {
+      throw const X11Exception('XTest unavailable');
+    }
+    sentKeysyms.add(keysym);
   }
 
   @override
@@ -328,6 +346,29 @@ void main() {
             'message',
             'X11 connection is closed',
           ),
+        ),
+      );
+    });
+
+    test('sendKeysym forwards keysyms and surfaces X11Exception', () async {
+      final worker = await X11Worker.start(
+        ':fake',
+        openConnection: _openFake,
+      );
+      addTearDown(worker.close);
+
+      await worker.sendKeysym(0x0061);
+      await worker.sendKeysym(0xff0d);
+      expect(
+        await worker.readCardinals(_fakeRoot, 'SENT_KEYSYMS'),
+        [0x0061, 0xff0d],
+      );
+
+      await expectLater(
+        worker.sendKeysym(0xdead),
+        throwsA(
+          isA<X11Exception>()
+              .having((e) => e.message, 'message', 'XTest unavailable'),
         ),
       );
     });

@@ -368,8 +368,18 @@ class SettingsInput extends ShellInput {
     run(ref.read(filePanelProvider.notifier).open(FolderPicker.application));
   }
 
-  /// Row 0 adds an application, the others open theirs.
+  /// Row -1 syncs the library, row 0 adds an application, the others open
+  /// theirs.
   void _activateApplicationList(int index) {
+    if (index == -1) {
+      if (ref.read(librarySyncProgressProvider) != null) {
+        sfx(SoundEffect.boundary);
+        return;
+      }
+      sfx(SoundEffect.select);
+      run(ref.read(artworkSearchControllerProvider).syncLibrary());
+      return;
+    }
     sfx(SoundEffect.select);
     if (index == 0) {
       ref.read(settingsNavProvider.notifier).openAddApplication();
@@ -384,9 +394,9 @@ class SettingsInput extends ShellInput {
     }
   }
 
-  /// The manual application on row [index] of the list; null on "Add…" or on
-  /// an auto-detected catalogue row.
-  MenuEntry? _application(int index) => index == 0
+  /// The manual application on row [index] of the list; null on header actions
+  /// or on an auto-detected catalogue row.
+  MenuEntry? _application(int index) => index <= 0
       ? null
       : ref.read(configProvider).value?.allEntries.elementAtOrNull(index - 1);
 

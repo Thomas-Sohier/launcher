@@ -19,6 +19,7 @@ import 'package:switch_launcher/src/features/overlay/application/overlay_provide
 import 'package:switch_launcher/src/features/overlay/presentation/pause_overlay.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_menu.dart';
+import 'package:switch_launcher/src/features/text_entry/presentation/text_entry_layer.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 
@@ -107,6 +108,7 @@ class _NativeOverlaySurface extends ConsumerWidget {
     fit: StackFit.expand,
     children: [
       _menu(ref),
+      const Positioned.fill(child: TextEntryLayer()),
       const Positioned(left: 0, right: 0, bottom: 0, child: ToastLayer()),
     ],
   );

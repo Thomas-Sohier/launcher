@@ -345,6 +345,33 @@ void main() {
       expect((await source.artwork(scanned.single))!.bytes, _png);
     });
 
+    test(
+      'FlatpakApps follows symlinked .desktop exports and skips broken links',
+      () async {
+        final target = tree.path(
+          'home/.local/share/flatpak/app/com.example.App/export/com.example.App.desktop',
+        );
+        tree.write(
+          'home/.local/share/flatpak/app/com.example.App/export/com.example.App.desktop',
+          '[Desktop Entry]\nType=Application\nName=Linked App\nExec=flatpak run com.example.App\n',
+        );
+        final exportsDir = Directory(
+          tree.path('home/.local/share/flatpak/exports/share/applications'),
+        )..createSync(recursive: true);
+        Link(
+          p.join(exportsDir.path, 'com.example.App.desktop'),
+        ).createSync(target);
+        Link(
+          p.join(exportsDir.path, 'com.example.Broken.desktop'),
+        ).createSync(p.join(exportsDir.path, 'does-not-exist.desktop'));
+
+        final apps = await FlatpakApps(tree.environment()).scan();
+        expect(apps.map((a) => a.sourceId), ['com.example.App']);
+        expect(apps.single.title, 'Linked App');
+      },
+      skip: Platform.isWindows,
+    );
+
     test('icons: absolute path, theme size, pixmaps, none', () async {
       tree.write('abs/icon.png', _png);
       tree.write('usr/share/pixmaps/pix.png', _jpeg);

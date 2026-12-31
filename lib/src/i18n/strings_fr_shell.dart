@@ -339,6 +339,7 @@ const _frShell = <String, String>{
   'Game folders are not supported on this platform':
       'Les dossiers de jeux ne sont pas pris en charge sur cette plateforme',
   // Virtual keyboard.
+  'Virtual keyboard': 'Clavier virtuel',
   'Delete': 'Effacer',
   'Space': 'Espace',
   'Cursor': 'Curseur',

@@ -303,9 +303,10 @@ class SettingsNavState {
   /// sub-page or on a list.
   RowDef? get row => switch (cursor) {
     SidebarCursor() => null,
+    ContentCursor(:final rowIndex) when rowIndex < 0 => null,
     ContentCursor(:final rowIndex, :final subPage) => switch (subPage) {
       null => category.rows.elementAtOrNull(rowIndex),
-      SubMenuSubPage(:final returnRow) =>
+      SubMenuSubPage(:final returnRow) when returnRow >= 0 =>
         category.rows
             .elementAtOrNull(returnRow)
             ?.subRows

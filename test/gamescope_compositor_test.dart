@@ -28,6 +28,7 @@ class _FakeX11 implements X11Session {
   final Map<(int, String), List<int>> properties = {};
   final List<X11Window> windows = [];
   final List<(int, String, List<int>)> writes = [];
+  final List<int> sentKeysyms = [];
   int listWindowsCalls = 0;
   int readCalls = 0;
   final StreamController<X11Event> controller = StreamController.broadcast();
@@ -72,6 +73,12 @@ class _FakeX11 implements X11Session {
     _check();
     properties[(window, property)] = values;
     writes.add((window, property, values));
+  }
+
+  @override
+  Future<void> sendKeysym(int keysym) async {
+    _check();
+    sentKeysyms.add(keysym);
   }
 
   @override

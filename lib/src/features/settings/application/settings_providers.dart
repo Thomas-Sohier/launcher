@@ -223,14 +223,16 @@ class SettingsNavNotifier extends _SettingsNavBase
     ];
   }
 
-  /// "Add an application", then one row per application the filter lets
-  /// through: row `i + 1` is manual application `i`, followed by auto-detected
-  /// catalogue applications (Steam, Flatpak, emulation, local game folders).
+  /// "Sync library" (-1) beside "Add an application" (0), then one row per
+  /// application the filter lets through: row `i + 1` is manual application
+  /// `i`, followed by auto-detected catalogue applications (Steam, Flatpak,
+  /// emulation, local game folders).
   List<int> _applicationListRows() {
     final filter = ref.read(applicationFilterProvider);
     final detected = ref.read(detectedApplicationsProvider);
     final manualCount = _applications.length;
     return [
+      -1,
       0,
       for (final (index, entry) in _applications.indexed)
         if (filter.matches(entry)) index + 1,

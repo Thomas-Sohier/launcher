@@ -275,6 +275,11 @@ class GamescopeCompositor implements CompositorPort {
   @override
   Future<void> wakeDisplay() async {}
 
+  /// Injecte un appui puis un relâchement de touche dans la session X11 de
+  /// l'application en cours (ou la session principale si aucune n'est connue).
+  Future<void> sendKeysym(int keysym) =>
+      _guard(() => _sessions.sendKeysym(_currentAppWindow ?? 0, keysym));
+
   @override
   Future<void> close() async {
     await _stopListening();

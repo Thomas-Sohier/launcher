@@ -15,6 +15,7 @@ import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
+import 'package:switch_launcher/src/features/home/application/launch_origin_tracker.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/home/presentation/home_screen.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/dock.dart';
@@ -424,6 +425,7 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
     GameMetadata? metadata,
     String? emptyMessage,
   }) {
+    final tracker = ref.read(launchOriginTrackerProvider);
     if (!folderOpen) {
       return TileRow(
         entries: entries,
@@ -434,6 +436,7 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
         sessionId: sessionId,
         played: played,
         metadata: metadata,
+        originTracker: tracker,
       );
     }
     return TileGrid(
@@ -443,6 +446,7 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
       metrics: widget.metrics,
       favorites: selection.favorites,
       sessionId: sessionId,
+      originTracker: tracker,
       emptyMessage: emptyMessage,
       played: played,
       metadata: metadata,

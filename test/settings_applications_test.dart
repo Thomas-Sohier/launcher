@@ -962,6 +962,32 @@ void main() {
       expect(tester.getTopLeft(find.text('App 59')), top);
     });
 
+    testWidgets('Sync library button is reachable beside Add an application', (
+      tester,
+    ) async {
+      final container = await pump(tester, 2);
+      final nav = container.read(settingsNavProvider.notifier);
+      final apps = kSettingsSchema.indexWhere((c) => c.listsApplications);
+      nav.selectCategory(apps);
+      nav.intoContent();
+      expect(container.read(settingsNavProvider).rowIndex, 0);
+
+      // Left moves to Sync library (-1); another Left has no sibling (sidebar).
+      expect(nav.alongLine(-1), isTrue);
+      expect(container.read(settingsNavProvider).rowIndex, -1);
+      expect(nav.alongLine(-1), isFalse);
+
+      // Right moves back to Add an application (0).
+      expect(nav.alongLine(1), isTrue);
+      expect(container.read(settingsNavProvider).rowIndex, 0);
+      expect(nav.alongLine(1), isFalse);
+
+      // Down from Sync library goes straight to the first application (row 1).
+      expect(nav.alongLine(-1), isTrue);
+      expect(nav.down(), isTrue);
+      expect(container.read(settingsNavProvider).rowIndex, 1);
+    });
+
     testWidgets('long values never overflow', (tester) async {
       final container = await pump(tester, 1);
       final nav = container.read(settingsNavProvider.notifier);

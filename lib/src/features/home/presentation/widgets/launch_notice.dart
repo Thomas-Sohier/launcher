@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/energy/application/energy_log.dart';
 import 'package:switch_launcher/src/features/energy/models/energy_forecast.dart';
+import 'package:switch_launcher/src/features/home/application/launch_origin_tracker.dart';
 import 'package:switch_launcher/src/features/home/application/launch_profile_latch.dart';
 import 'package:switch_launcher/src/features/perf_profiles/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
@@ -23,11 +24,19 @@ import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/widgets/app_artwork.dart';
 
-class LaunchNotice extends ConsumerWidget {
+class LaunchNotice extends ConsumerStatefulWidget {
   const LaunchNotice({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LaunchNotice> createState() => _LaunchNoticeState();
+}
+
+class _LaunchNoticeState extends ConsumerState<LaunchNotice> {
+  String? _trackedId;
+  Rect? _originRect;
+
+  @override
+  Widget build(BuildContext context) {
     // From the A press until the player is back at the launcher: a Steam
     // game has no process to follow for a while, and its window is found
     // before it draws. Behind a drawing game the screen is not seen, and it
@@ -109,6 +118,13 @@ class LaunchNotice extends ConsumerWidget {
               );
             }),
           );
+    if (id == null || closing) {
+      _trackedId = null;
+      _originRect = null;
+    } else if (id != _trackedId) {
+      _trackedId = id;
+      _originRect = ref.read(launchOriginTrackerProvider).rectOf(id);
+    }
     return ModalScope(
       builder: (context) => _notice(
         context,
@@ -118,6 +134,7 @@ class LaunchNotice extends ConsumerWidget {
         estimate,
         latched,
         handedOver,
+        originRect: _originRect,
         closing: closing,
       ),
     );
@@ -148,6 +165,7 @@ class LaunchNotice extends ConsumerWidget {
     Duration? batteryEstimate,
     bool latched,
     bool handedOver, {
+    Rect? originRect,
     bool closing = false,
   }) {
     final strings = context.launcher.strings;
@@ -178,6 +196,7 @@ class LaunchNotice extends ConsumerWidget {
                 child: SizedBox.expand(
                   child: LaunchScreen(
                     handedOver: closing ? false : handedOver,
+                    originRect: closing ? null : originRect,
                     title: snapshot,
                     status: strings.text(closing ? 'Closing…' : 'Starting…'),
                     artwork: fileImage(

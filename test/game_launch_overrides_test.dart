@@ -194,5 +194,61 @@ no_equals_token
         expect(prepared.launchSpec.arguments, ['/games/App']);
       },
     );
+
+    test(
+      'forceX11ForGamescope injects X11 env and Flatpak --nosocket=wayland',
+      () async {
+        final app = _game(
+          'flatpak:com.edde746.plezy',
+          const ApplicationLaunchSpec(
+            executable: 'flatpak',
+            arguments: ['run', 'com.edde746.plezy'],
+          ),
+        );
+        final prepared = await applyLaunchConfig(
+          app,
+          prepareEnhancements: (a) async => a,
+          config: const GamePerfProfile(),
+          readCpuTopology: () async => topology,
+          exeRunner: '',
+          forceX11ForGamescope: true,
+        );
+
+        expect(prepared.launchSpec.environment['WAYLAND_DISPLAY'], '');
+        expect(prepared.launchSpec.environment['GDK_BACKEND'], 'x11');
+        expect(prepared.launchSpec.environment['QT_QPA_PLATFORM'], 'xcb');
+        expect(prepared.launchSpec.environment['SDL_VIDEODRIVER'], 'x11');
+        expect(
+          prepared.launchSpec.arguments,
+          containsAllInOrder([
+            'run',
+            '--nosocket=wayland',
+            '--env=GDK_BACKEND=x11',
+            '--env=QT_QPA_PLATFORM=xcb',
+            '--env=SDL_VIDEODRIVER=x11',
+            '--env=ELECTRON_OZONE_PLATFORM_HINT=x11',
+            'com.edde746.plezy',
+          ]),
+        );
+      },
+    );
+
+    test('customEnv overrides gamescope X11 defaults', () async {
+      final app = _game(
+        'local:app',
+        const ApplicationLaunchSpec(executable: '/usr/bin/app'),
+      );
+      final prepared = await applyLaunchConfig(
+        app,
+        prepareEnhancements: (a) async => a,
+        config: const GamePerfProfile(customEnv: {'GDK_BACKEND': 'wayland'}),
+        readCpuTopology: () async => topology,
+        exeRunner: '',
+        forceX11ForGamescope: true,
+      );
+
+      expect(prepared.launchSpec.environment['GDK_BACKEND'], 'wayland');
+      expect(prepared.launchSpec.environment['QT_QPA_PLATFORM'], 'xcb');
+    });
   });
 }

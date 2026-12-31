@@ -9,6 +9,7 @@
 
 import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart';
 import 'package:launcher_ui/src/theme/launch_style.dart';
 import 'package:launcher_ui/src/theme/launcher_motion.dart';
 import 'package:launcher_ui/src/theme/launcher_style.dart';
@@ -29,6 +30,7 @@ class LaunchScreen extends StatefulWidget {
     this.batteryEstimate,
     this.message,
     this.handedOver = false,
+    this.originRect,
   });
 
   final String title;
@@ -59,6 +61,11 @@ class LaunchScreen extends StatefulWidget {
 
   /// Right-aligned at the bottom: put the one that must not move last.
   final List<ControllerHint> hints;
+
+  /// Screen rectangle of the tile that started the launch, when known. When
+  /// provided (and animations are enabled), the cover flies from this rect into
+  /// its centered position as a shared-element Hero transition.
+  final Rect? originRect;
 
   /// What the screen decodes for [artwork], to warm the image cache with.
   static ImageProvider artworkProvider(
@@ -315,34 +322,114 @@ class _LaunchScreenState extends State<LaunchScreen> {
         : image == null
         ? null
         : image.width / image.height;
+    final content = ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: launch.artworkMaxWidth,
+        maxHeight: launch.artworkMaxHeight,
+      ),
+      // Still decoding: the room is kept, so the title does not jump.
+      child: ratio == null
+          ? const SizedBox.expand()
+          : AspectRatio(
+              aspectRatio: ratio,
+              child: DecoratedBox(
+                decoration: launch.artworkShadow,
+                child: ClipRRect(
+                  borderRadius: launch.artworkBorder,
+                  child: _usesFallback
+                      ? widget.fallback
+                      : RawImage(image: image, fit: BoxFit.cover),
+                ),
+              ),
+            ),
+    );
+    final originRect = widget.originRect;
+    if (originRect != null && motion.enabled) {
+      return TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: motion.slow,
+        curve: motion.standard,
+        builder: (context, progress, child) => _HeroFlightTransform(
+          originRect: originRect,
+          progress: progress,
+          child: child,
+        ),
+        child: content,
+      );
+    }
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: launch.entranceScale, end: 1),
       duration: motion.slow,
       curve: motion.standard,
       builder: (context, scale, child) =>
           Transform.scale(scale: scale, child: child),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: launch.artworkMaxWidth,
-          maxHeight: launch.artworkMaxHeight,
-        ),
-        // Still decoding: the room is kept, so the title does not jump.
-        child: ratio == null
-            ? const SizedBox.expand()
-            : AspectRatio(
-                aspectRatio: ratio,
-                child: DecoratedBox(
-                  decoration: launch.artworkShadow,
-                  child: ClipRRect(
-                    borderRadius: launch.artworkBorder,
-                    child: _usesFallback
-                        ? widget.fallback
-                        : RawImage(image: image, fit: BoxFit.cover),
-                  ),
-                ),
-              ),
-      ),
+      child: content,
     );
+  }
+}
+
+class _HeroFlightTransform extends SingleChildRenderObjectWidget {
+  const _HeroFlightTransform({
+    required this.originRect,
+    required this.progress,
+    super.child,
+  });
+
+  final Rect originRect;
+  final double progress;
+
+  @override
+  _RenderHeroFlight createRenderObject(BuildContext context) =>
+      _RenderHeroFlight(originRect: originRect, progress: progress);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderHeroFlight renderObject,
+  ) {
+    renderObject
+      ..originRect = originRect
+      ..progress = progress;
+  }
+}
+
+class _RenderHeroFlight extends RenderProxyBox {
+  _RenderHeroFlight({required Rect originRect, required double progress})
+    : _originRect = originRect,
+      _progress = progress;
+
+  Rect _originRect;
+  double _progress;
+
+  set originRect(Rect value) {
+    if (_originRect == value) return;
+    _originRect = value;
+    markNeedsPaint();
+  }
+
+  set progress(double value) {
+    if (_progress == value) return;
+    _progress = value;
+    markNeedsPaint();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (child == null) return;
+    if (_progress >= 1.0 || size.isEmpty || _originRect.isEmpty) {
+      super.paint(context, offset);
+      return;
+    }
+    final targetOrigin = localToGlobal(Offset.zero);
+    final current = Rect.lerp(_originRect, targetOrigin & size, _progress)!;
+    final sx = current.width / size.width;
+    final sy = current.height / size.height;
+    final dx = current.left - targetOrigin.dx;
+    final dy = current.top - targetOrigin.dy;
+    final transform = Matrix4.identity()
+      ..translateByDouble(dx, dy, 0, 1)
+      ..scaleByDouble(sx, sy, 1, 1);
+    context.pushTransform(needsCompositing, offset, transform, super.paint);
   }
 }
 

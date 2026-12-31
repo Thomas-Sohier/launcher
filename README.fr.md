@@ -197,8 +197,10 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
     **WireGuard** (← / → : *Désactivé* ou un tunnel, un seul à la fois) ;
     tuiles **Mode nuit**, **Microphone**, **Pavé tactile** et **Gyroscope**
     (les deux dernières avec InputPlumber seulement ; choix mémorisé et remis
-    après une veille ou un redémarrage) ; puis les options épinglées depuis la
-    configuration de jeu.
+    après une veille ou un redémarrage) ; **Clavier virtuel** quand une
+    application tourne sous Gamescope (ouvre le clavier à la manette en overlay
+    sans mettre l'appli en pause et y injecte directement les frappes via X11
+    XTest) ; puis les options épinglées depuis la configuration de jeu.
   - *Graphismes* : une micro-barre « Pipeline » résume la chaîne active
     (`OptiScaler → MAKO`) et chaque moteur détecté (**MAKO** et **OptiScaler**)
     s'ouvre en dépliant exclusif avec sous-titre de rôle et pastille d'état
@@ -331,7 +333,9 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   *Paramètres › Manettes*) liste les manettes connectées (intégrée, Bluetooth et
   USB, avec pastille de batterie) et gère l'appairage **Bluetooth** via BlueZ
   (activer le Bluetooth, rechercher des manettes, appairer et connecter,
-  déconnecter, oublier). **← / →** passent des manettes aux appareils Bluetooth
+  déconnecter, oublier — avec un agent BlueZ `NoInputNoOutput` intégré pour que
+  l'appairage fonctionne en session Gamescope dédiée sans environnement de
+  bureau). **← / →** passent des manettes aux appareils Bluetooth
   affichés à côté, **↑ / ↓** parcourent une colonne. **X** lance ou arrête la
   recherche, **Y** oublie un appareil (après confirmation). Sous InputPlumber (Legion
   Go), les manettes externes Bluetooth/USB fonctionnent en parallèle de la
@@ -561,7 +565,10 @@ Un panneau en bas de l'écran pour saisir un texte à la manette (AZERTY si
 l'interface est en français, sinon QWERTY ; couche de symboles pour les lignes
 de commande, lettres accentuées en accès direct). Il prend toutes les touches
 tant qu'il est ouvert (volume et bouton power exceptés). Il sert au nom du
-profil et aux textes d'une application ajoutée.
+profil, aux textes d'une application ajoutée et — depuis *Menu rapide ›
+Réglages › Clavier virtuel* en session Gamescope — à saisir directement dans
+une application en cours sans la mettre en pause (**+** / **OK** envoie Entrée
+et ferme ; **B** ferme).
 
 | Entrée | Action |
 |---|---|

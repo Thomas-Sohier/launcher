@@ -190,6 +190,10 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
             _lifecycle?.handleGuide();
           case ModalSurface():
             _dismissModal();
+          case TextEntrySurface()
+              when ref.read(textEntryProvider)?.externalMode == true:
+            ref.read(textEntryProvider.notifier).cancel(notifyClose: false);
+            _lifecycle?.handleGuide();
           case TextEntrySurface() when ref.read(modalProvider) != null:
             _dismissModal();
           case _:
@@ -680,7 +684,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     }
   }
 
-  void _closeTextEntry() => ref.read(textEntryProvider.notifier).cancel();
+  void _closeTextEntry() =>
+      ref.read(textEntryProvider.notifier).cancel(notifyClose: false);
 
   bool get _applicationOnScreen {
     final ctrl = _lifecycle;

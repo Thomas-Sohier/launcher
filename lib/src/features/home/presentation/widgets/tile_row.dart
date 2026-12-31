@@ -13,6 +13,7 @@ import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/artwork_search/models/game_metadata.dart';
+import 'package:switch_launcher/src/features/home/application/launch_origin_tracker.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_cache.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_title_band.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
@@ -28,6 +29,7 @@ class TileRow extends StatefulWidget {
     this.sessionId,
     this.played,
     this.metadata,
+    this.originTracker,
   });
 
   final List<CatalogNode> entries;
@@ -44,6 +46,7 @@ class TileRow extends StatefulWidget {
   /// Time played with the selected application (`42 h`).
   final String? played;
   final GameMetadata? metadata;
+  final LaunchOriginTracker? originTracker;
 
   @override
   State<TileRow> createState() => _TileRowState();
@@ -175,6 +178,7 @@ class _TileRowState extends State<TileRow> {
       focused: selected && widget.focused,
       favorite: widget.favorites.contains(entry.id),
       session: entry.id == widget.sessionId,
+      originTracker: widget.originTracker,
     );
   }
 }

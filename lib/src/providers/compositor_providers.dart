@@ -53,6 +53,11 @@ sealed class CompositorBoot {
     CompositorBootFailure() => null,
   };
 
+  CompositorPort? get compositor => switch (this) {
+    CompositorBootSuccess(:final compositor) => compositor,
+    CompositorBootFailure() => null,
+  };
+
   String? get warning => switch (this) {
     CompositorBootSuccess() => null,
     CompositorBootFailure(:final warning) => warning,
@@ -65,10 +70,17 @@ sealed class CompositorBoot {
 }
 
 class CompositorBootSuccess extends CompositorBoot {
-  const CompositorBootSuccess(this.controller, {this.warnings = const []});
+  const CompositorBootSuccess(
+    this.controller, {
+    this.compositor,
+    this.warnings = const [],
+  });
 
   @override
   final LifecycleControllerPort controller;
+
+  @override
+  final CompositorPort? compositor;
 
   @override
   final List<CompositorWarning> warnings;
@@ -181,6 +193,9 @@ final processPortProvider = Provider<ProcessPort>((ref) {
         config: config,
         readCpuTopology: () => ref.read(cpuTopologyProvider.future),
         exeRunner: ref.read(effectiveExeRunnerProvider),
+        forceX11ForGamescope: isGamescopeSession(
+          ref.read(compositorEnvironmentProvider),
+        ),
       );
     },
     onStoreIssue: (issue) =>
@@ -246,6 +261,16 @@ List<String> _injectFlatpakRunEnvArgs(
   return spec.arguments;
 }
 
+/// Default environment variables forcing Xwayland under a gamescope session,
+/// where window tracking (`_NET_WM_PID`, `STEAM_GAME`, `BASELAYER`) is X11-only.
+const _gamescopeX11Env = <String, String>{
+  'WAYLAND_DISPLAY': '',
+  'GDK_BACKEND': 'x11',
+  'QT_QPA_PLATFORM': 'xcb',
+  'SDL_VIDEODRIVER': 'x11',
+  'ELECTRON_OZONE_PLATFORM_HINT': 'x11',
+};
+
 /// Prepares [application] with enhancements, VRAM limit env vars, per-game
 /// launch overrides (custom environment variables and custom runner), display
 /// scale env vars, and CPU affinity. CPU affinity strategy is chosen from the
@@ -260,6 +285,7 @@ Future<CatalogApplication> applyLaunchConfig(
   required Future<CpuTopology> Function() readCpuTopology,
   required String exeRunner,
   bool Function(String command)? commandExists,
+  bool forceX11ForGamescope = false,
 }) async {
   // The Steam client is no game: what is set here would reach every game it
   // starts.
@@ -276,18 +302,35 @@ Future<CatalogApplication> applyLaunchConfig(
     ),
     _ => const <String, String>{},
   };
-  final mergedEnv = {...vramEnv, ...validCustomEnv};
+  final gamescopeEnv = forceX11ForGamescope
+      ? _gamescopeX11Env
+      : const <String, String>{};
+  final mergedEnv = {...gamescopeEnv, ...vramEnv, ...validCustomEnv};
   if (mergedEnv.isNotEmpty) {
     final spec = prepared.launchSpec;
-    final flatpakVramArgs = vramEnv.isEmpty
-        ? const <String>[]
-        : [for (final key in vramEnv.keys) '--env=$key=${mergedEnv[key]}'];
-    final nextArgs = flatpakVramArgs.isEmpty
+    final flatpakExtraArgs = <String>[
+      if (forceX11ForGamescope &&
+          !spec.arguments.contains('--nosocket=wayland') &&
+          !spec.arguments.contains('--socket=wayland'))
+        '--nosocket=wayland',
+      if (forceX11ForGamescope)
+        for (final entry in _gamescopeX11Env.entries)
+          if (entry.key != 'WAYLAND_DISPLAY' &&
+              !validCustomEnv.containsKey(entry.key))
+            '--env=${entry.key}=${entry.value}',
+      for (final key in vramEnv.keys) '--env=$key=${mergedEnv[key]}',
+    ];
+    final nextArgs = flatpakExtraArgs.isEmpty
         ? spec.arguments
-        : _injectFlatpakRunEnvArgs(spec, flatpakVramArgs);
+        : _injectFlatpakRunEnvArgs(spec, flatpakExtraArgs);
     prepared = prepared.withLaunchSpec(
       spec.copyWith(
-        environment: {...spec.environment, ...mergedEnv},
+        environment: {
+          ...gamescopeEnv,
+          ...spec.environment,
+          ...vramEnv,
+          ...validCustomEnv,
+        },
         arguments: nextArgs,
       ),
     );
@@ -433,7 +476,11 @@ final compositorBootProvider = FutureProvider<CompositorBoot>((ref) async {
     // launcher se présente lui-même dès que sa fenêtre existe.
     unawaited(started.presentLauncher());
     Log.app.info('compositor boot done');
-    return CompositorBootSuccess(started, warnings: warnings);
+    return CompositorBootSuccess(
+      started,
+      compositor: connected,
+      warnings: warnings,
+    );
   } catch (e, st) {
     final reason = e is CompositorException ? e.message : '$e';
     Log.app.severe('compositor unavailable, launching disabled', e, st);

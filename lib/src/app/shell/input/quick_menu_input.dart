@@ -32,11 +32,13 @@ import 'package:switch_launcher/src/features/quick_menu/models/perf_presentation
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_port.dart';
 import 'package:switch_launcher/src/features/system_toggles/application/system_toggles_provider.dart';
+import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/providers/audio_route_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
+import 'package:switch_launcher/src/providers/key_injector_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
@@ -116,7 +118,9 @@ class QuickMenuInput extends ShellInput {
     // A retained session leaves the home in charge, under the default profile.
     final retained =
         !overGuide && ctrl?.guideState == GuideSessionState.retained;
-    if (!overGuide && !retained && ctrl != null && ctrl.hasActive) {
+    final overRunningApp =
+        !overGuide && !retained && ctrl != null && ctrl.hasActive;
+    if (overRunningApp) {
       // Above a running application only; the Guide owns the other states.
       if (ctrl.guideState != GuideSessionState.closed) return;
       loading = ref.read(quickSettingsProvider.notifier).load();
@@ -127,6 +131,9 @@ class QuickMenuInput extends ShellInput {
         return;
       }
     }
+    final keyboardCheck = overRunningApp
+        ? ref.read(keyInjectorProvider).isAvailable()
+        : null;
     final complete = ref.read(settingsProvider).quickMenuComplete;
     final target = overGuide || onProfile;
     final initial = target
@@ -168,17 +175,21 @@ class QuickMenuInput extends ShellInput {
             .load(appId: game?.applicationId, appTitle: game?.title),
       },
     );
+    final canKeyboard = keyboardCheck != null && await keyboardCheck;
     final current = ref.read(modalProvider);
     if (current is! QuickMenuState) return;
+    final withKeyboard = canKeyboard
+        ? current.copyWith(canOpenExternalKeyboard: true)
+        : current;
     // The first row that does something is only known now, unless the player
     // already moved.
     final untouched = current == initial && !target && _last == initial;
     modal.show(
       withVisibleSelection(
         ref,
-        untouched && !quickItemActs(ref, current.selected)
-            ? current.at(QuickSectionToggle.graphicsExperts)
-            : current,
+        untouched && !quickItemActs(ref, withKeyboard.selected)
+            ? withKeyboard.at(QuickSectionToggle.graphicsExperts)
+            : withKeyboard,
       ),
     );
   }
@@ -310,6 +321,8 @@ class QuickMenuInput extends ShellInput {
         run(_switchScope());
       case QuickRow.wireGuard:
         run(_toggleTunnel());
+      case QuickRow.virtualKeyboard:
+        _openVirtualKeyboard();
       case QuickRow.optimize:
         _optimize();
       case final QuickRow row when row.isTile || row.systemToggle != null:
@@ -357,7 +370,7 @@ class QuickMenuInput extends ShellInput {
         }
       case QuickRow.hdr:
         run(_toggle(QuickRow.hdr));
-      case QuickRow.optimize:
+      case QuickRow.optimize || QuickRow.virtualKeyboard:
         sfx(SoundEffect.boundary);
       case QuickRow.gpuClock
           when direction < 0 && _gpuAtMinimum(ref.read(quickSettingsProvider)):
@@ -424,6 +437,23 @@ class QuickMenuInput extends ShellInput {
       }
       await Future.wait([quick.load(), epp.refresh()]);
     });
+  }
+
+  /// Hides the Quick Menu without releasing view 1 and opens the external
+  /// virtual keyboard over the running app.
+  void _openVirtualKeyboard() {
+    _airplane.disarm();
+    sfx(SoundEffect.select);
+    modal.hide();
+    final injector = ref.read(keyInjectorProvider);
+    final ctrl = lifecycle;
+    ref
+        .read(textEntryProvider.notifier)
+        .openExternal(
+          title: strings.text('Virtual keyboard'),
+          injector: injector,
+          onClose: ctrl == null ? null : () => unawaited(ctrl.closeQuickMenu()),
+        );
   }
 
   /// Starts the assistant on the game behind the menu, or stops it.
@@ -695,6 +725,7 @@ class QuickMenuInput extends ShellInput {
             QuickRow.hdr ||
             QuickRow.scope ||
             QuickRow.optimize ||
+            QuickRow.virtualKeyboard ||
             QuickRow.advanced:
           break; // never adjusted
         case QuickRow.brightness || QuickRow.volume:

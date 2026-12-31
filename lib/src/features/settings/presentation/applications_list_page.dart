@@ -85,7 +85,7 @@ class ApplicationsList extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (fixed == null) ...[
-                    const _SyncLibraryButton(),
+                    _SyncLibraryButton(fixedNav: fixed),
                     SizedBox(width: style.settings.metaGap),
                   ],
                   _AddButton(fixedNav: fixed),
@@ -174,9 +174,11 @@ class _FilterTrack extends StatelessWidget {
   }
 }
 
-/// Row 0 of the list.
+/// Row -1 of the list, beside [_AddButton] (row 0).
 class _SyncLibraryButton extends ConsumerWidget {
-  const _SyncLibraryButton();
+  const _SyncLibraryButton({required this.fixedNav});
+
+  final SettingsNavState? fixedNav;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -184,16 +186,19 @@ class _SyncLibraryButton extends ConsumerWidget {
     final colors = style.colors;
     final strings = context.launcher.strings;
     final progress = ref.watch(librarySyncProgressProvider);
+    final focused = fixedNav != null
+        ? fixedNav!.rowIndex == -1
+        : ref.watch(settingsNavProvider.select((n) => n.rowIndex == -1));
     final label = progress != null
         ? '${strings.text('Syncing…')} ${progress.done}/${progress.total}'
         : strings.text('Sync library');
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: progress != null
-          ? null
-          : () => ref.read(artworkSearchControllerProvider).syncLibrary(),
+    return Touchable(
+      target: const TouchItem(
+        TouchArea.settingsRow,
+        SettingsRowTouch(-1, NavKey.a),
+      ),
       child: DecoratedBox(
-        decoration: style.surfaces.consoleCard(focused: false),
+        decoration: style.surfaces.consoleCard(focused: focused),
         child: Padding(
           padding: style.settings.primaryButtonPadding,
           child: Row(

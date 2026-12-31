@@ -204,7 +204,7 @@ class _ShellHost extends ConsumerWidget {
                 const Positioned.fill(child: ArtworkSearchDialog()),
                 // Virtual keyboard, above the page and under the toasts.
                 const Positioned.fill(
-                  child: RepaintBoundary(child: TextEntryLayer()),
+                  child: RepaintBoundary(child: _MainViewTextEntryLayer()),
                 ),
                 // RepaintBoundary limite les invalidations de peinture du toast ; il ne
                 // constitue pas une garantie de build ou de cache raster.
@@ -226,6 +226,21 @@ class _ShellHost extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+/// Renders [TextEntryLayer] on the main view except when the native Guide view
+/// is visible and already hosting it.
+class _MainViewTextEntryLayer extends ConsumerWidget {
+  const _MainViewTextEntryLayer();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final nativeWindowVisible = ref.watch(
+      launcherViewsProvider.select((view) => view is GuideViewMenu),
+    );
+    if (nativeWindowVisible) return const SizedBox.shrink();
+    return const TextEntryLayer();
   }
 }
 

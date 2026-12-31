@@ -215,7 +215,8 @@ ValueList<SettingsHint> _browsingHints(
         nav.subPage == null &&
         nav.category.listsApplications) ...[
       (button: 'X', label: strings.text('Filter')),
-      if (nav.rowIndex != 0) (button: 'Y', label: strings.text('Profile')),
+      if ((nav.rowIndex ?? 0) > 0)
+        (button: 'Y', label: strings.text('Profile')),
     ],
     if (clear != null) (button: 'Y', label: strings.text(clear)),
     if (nav.row?.help.isNotEmpty ?? false)
@@ -276,7 +277,11 @@ String? _actionLabel(
       break;
     case null:
       if (category.listsApplications) {
-        return rowIndex == 0 ? 'Add' : 'Open';
+        return switch (rowIndex) {
+          -1 => 'Run',
+          0 => 'Add',
+          _ => 'Open',
+        };
       }
   }
   final row = nav.row;

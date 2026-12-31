@@ -45,6 +45,9 @@ abstract interface class X11Session {
   /// Remplace la propriété CARDINAL [property] de [window].
   Future<void> writeCardinals(int window, String property, List<int> values);
 
+  /// Injecte un appui puis un relâchement de touche pour [keysym] via XTest.
+  Future<void> sendKeysym(int keysym);
+
   /// Création/destruction de fenêtres et changements de propriétés.
   Stream<X11Event> get events;
 

@@ -10,6 +10,7 @@
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/features/home/application/launch_origin_tracker.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/catalog_tile.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
@@ -54,12 +55,31 @@ class TileCache {
     required bool focused,
     required bool favorite,
     required bool session,
+    LaunchOriginTracker? originTracker,
   }) {
-    final key = (left, top, width, height, radius, focused, favorite, session);
+    final key = (
+      left,
+      top,
+      width,
+      height,
+      radius,
+      focused,
+      favorite,
+      session,
+      originTracker,
+    );
     final cached = _placed[entry.id];
     if (cached != null && identical(cached.entry, entry) && cached.key == key) {
       return cached.widget;
     }
+    final cover = tile(
+      entry: entry,
+      width: width,
+      height: height,
+      radius: radius,
+      favorite: favorite,
+      session: session,
+    );
     final widget = Positioned(
       key: ValueKey(entry.id),
       left: left,
@@ -75,14 +95,13 @@ class TileCache {
             raise: context.style.focus.tileRaise,
             child: DecoratedBox(
               decoration: home.tileShadow(radius, selected: focused),
-              child: tile(
-                entry: entry,
-                width: width,
-                height: height,
-                radius: radius,
-                favorite: favorite,
-                session: session,
-              ),
+              child: originTracker != null
+                  ? TileOriginAnchor(
+                      id: entry.id,
+                      tracker: originTracker,
+                      child: cover,
+                    )
+                  : cover,
             ),
           );
         },

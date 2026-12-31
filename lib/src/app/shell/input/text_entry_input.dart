@@ -70,13 +70,13 @@ class TextEntryInput extends ShellInput {
       case NavKey.b:
         _cancel();
       case NavKey.x:
-        _edit((k) => k.backspace());
+        sfx(_entry.backspace() ? SoundEffect.select : SoundEffect.boundary);
       case NavKey.y:
-        _edit((k) => k.space());
+        sfx(_entry.space() ? SoundEffect.select : SoundEffect.boundary);
       case NavKey.l:
-        cursor(moved: _entry.edit((k) => k.moveCaret(-1)));
+        cursor(moved: _entry.moveCaret(-1));
       case NavKey.r:
-        cursor(moved: _entry.edit((k) => k.moveCaret(1)));
+        cursor(moved: _entry.moveCaret(1));
       case NavKey.plus:
         _submit();
       case NavKey.minus:
@@ -138,19 +138,25 @@ class TextEntryInput extends ShellInput {
       case LogicalKeyboardKey.escape:
         if (first) _cancel();
       case LogicalKeyboardKey.backspace:
-        _edit((k) => k.backspace());
+        sfx(_entry.backspace() ? SoundEffect.select : SoundEffect.boundary);
       case LogicalKeyboardKey.delete:
         _edit((k) => k.deleteForward());
       case LogicalKeyboardKey.arrowLeft:
-        cursor(moved: _entry.edit((k) => k.moveCaret(-1)));
+        cursor(moved: _entry.moveCaret(-1));
       case LogicalKeyboardKey.arrowRight:
-        cursor(moved: _entry.edit((k) => k.moveCaret(1)));
+        cursor(moved: _entry.moveCaret(1));
       case LogicalKeyboardKey.home:
         cursor(moved: _entry.edit((k) => k.moveCaret(-k.length)));
       case LogicalKeyboardKey.end:
         cursor(moved: _entry.edit((k) => k.moveCaret(k.length)));
       default:
-        if (printable) _edit((k) => k.insert(character));
+        if (printable) {
+          sfx(
+            _entry.insertText(character)
+                ? SoundEffect.select
+                : SoundEffect.boundary,
+          );
+        }
     }
     return true;
   }
@@ -166,7 +172,7 @@ class TextEntryInput extends ShellInput {
     final state = ref.read(textEntryProvider);
     if (state == null) return;
     if (state.keyboard.focusedKey.kind == VirtualKeyKind.ok) return _submit();
-    _edit((k) => k.press());
+    sfx(_entry.pressFocused() ? SoundEffect.select : SoundEffect.boundary);
   }
 
   void _submit() =>

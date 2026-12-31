@@ -184,8 +184,11 @@ their respective publishers; no game is provided with this project.</sub>
     airplane = all radios off) and a **WireGuard** line (← / →: *Turned off* or
     one tunnel, only one at a time); **Night light**, **Microphone**,
     **Touchpad** and **Gyroscope** tiles (the last two with InputPlumber only;
-    the choice is remembered and restored after sleep or a restart); then the
-    options pinned from the game configuration.
+    the choice is remembered and restored after sleep or a restart); **Virtual
+    keyboard** while an application is running in Gamescope (opens the
+    controller keyboard in the overlay without pausing the app and types
+    directly into it via X11 XTest); then the options pinned from the game
+    configuration.
   - *Graphics*: an active pipeline micro-bar summarises the image chain
     (`OptiScaler → MAKO`) and each detected engine (**MAKO** and
     **OptiScaler**) opens as an exclusive accordion with its role subtitle and
@@ -311,7 +314,9 @@ their respective publishers; no game is provided with this project.</sub>
 - **Controllers & Bluetooth hub**: *Controllers* (from the dock or *Settings ›
   Controllers*) lists connected controllers (built-in, Bluetooth and USB, with
   battery badges) and manages **Bluetooth** pairing directly via BlueZ (turn
-  Bluetooth on, scan for controllers, pair & connect, disconnect, forget). **← / →**
+  Bluetooth on, scan for controllers, pair & connect, disconnect, forget — with
+  a built-in `NoInputNoOutput` BlueZ pairing agent so pairing works in
+  dedicated Gamescope sessions without a desktop environment). **← / →**
   go from the controllers to the Bluetooth devices shown next to them, **↑ / ↓**
   walk one column. **X** starts or stops the search, **Y** forgets a device
   (after confirmation). Under
@@ -528,8 +533,10 @@ Each category of *Settings* opens on the row you left it on, until you leave
 A panel at the bottom of the screen to type text with the controller (AZERTY when
 the interface is in French, otherwise QWERTY; a symbol layer for command lines,
 accented letters directly accessible). It takes every button while it is open
-(except volume and the power button). It is used for the profile name and the
-texts of an added application.
+(except volume and the power button). It is used for the profile name, the
+texts of an added application, and—from *Quick menu › Controls › Virtual
+keyboard* in a Gamescope session—for typing directly into a running application
+without pausing it (**+** / **OK** sends Enter and closes; **B** closes).
 
 | Input | Action |
 |---|---|

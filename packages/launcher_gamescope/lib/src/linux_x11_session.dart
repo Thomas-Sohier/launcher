@@ -59,5 +59,8 @@ class LinuxX11Session implements X11Session {
       _worker.writeCardinals(window, property, values);
 
   @override
+  Future<void> sendKeysym(int keysym) => _worker.sendKeysym(keysym);
+
+  @override
   Future<void> close() => _worker.close();
 }

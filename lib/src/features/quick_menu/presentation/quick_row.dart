@@ -112,6 +112,14 @@ class QuickRowItem extends ConsumerWidget {
     if (row == QuickRow.advanced || row is QuickSectionToggle) {
       return _Fold(label: label, open: open, focused: focused);
     }
+    if (row == QuickRow.virtualKeyboard) {
+      return ConsoleActionRow(
+        icon: quickIcon(row),
+        label: label,
+        focused: focused,
+        disabledReason: reason,
+      );
+    }
     if (row == QuickRow.optimize) {
       return ConsoleActionRow(
         label: label,

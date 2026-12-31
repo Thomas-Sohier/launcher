@@ -53,6 +53,7 @@ mixin _SettingsNavMovement on _SettingsNavBase {
   /// First row of the line [index] is drawn on: itself for a full-width row.
   int _lineOf(int index) {
     if (state.subPage != null) return index;
+    if (state.category.listsApplications && index <= 0) return -1;
     final rows = state.category.rows;
     var first = index;
     while (rows.elementAtOrNull(first)?.besidePrevious ?? false) {

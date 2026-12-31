@@ -91,6 +91,44 @@ typedef QueryTreeD = int Function(
 typedef ErrorHandlerC = Void Function(Pointer<Void>, Pointer<Void>);
 typedef _SetErrorHandlerC = Pointer<Void> Function(Pointer<Void>);
 typedef SetErrorHandlerD = Pointer<Void> Function(Pointer<Void>);
+typedef _KeysymToKeycodeC = Uint8 Function(Pointer<Void>, Uint64);
+typedef KeysymToKeycodeD = int Function(Pointer<Void>, int);
+typedef _DisplayKeycodesC = Int32 Function(
+  Pointer<Void>,
+  Pointer<Int32>,
+  Pointer<Int32>,
+);
+typedef DisplayKeycodesD = int Function(
+  Pointer<Void>,
+  Pointer<Int32>,
+  Pointer<Int32>,
+);
+typedef _GetKeyboardMappingC = Pointer<Uint64> Function(
+  Pointer<Void>,
+  Uint8,
+  Int32,
+  Pointer<Int32>,
+);
+typedef GetKeyboardMappingD = Pointer<Uint64> Function(
+  Pointer<Void>,
+  int,
+  int,
+  Pointer<Int32>,
+);
+typedef _ChangeKeyboardMappingC = Int32 Function(
+  Pointer<Void>,
+  Int32,
+  Int32,
+  Pointer<Uint64>,
+  Int32,
+);
+typedef ChangeKeyboardMappingD = int Function(
+  Pointer<Void>,
+  int,
+  int,
+  Pointer<Uint64>,
+  int,
+);
 
 /// Erreur X asynchrone (ex. BadWindow sur une fenêtre détruite entre-temps) :
 /// le gestionnaire par défaut de Xlib quitterait le processus, on l'ignore et
@@ -145,6 +183,22 @@ class Xlib {
         setErrorHandler =
             lib.lookupFunction<_SetErrorHandlerC, SetErrorHandlerD>(
           'XSetErrorHandler',
+        ),
+        keysymToKeycode =
+            lib.lookupFunction<_KeysymToKeycodeC, KeysymToKeycodeD>(
+          'XKeysymToKeycode',
+        ),
+        displayKeycodes =
+            lib.lookupFunction<_DisplayKeycodesC, DisplayKeycodesD>(
+          'XDisplayKeycodes',
+        ),
+        getKeyboardMapping =
+            lib.lookupFunction<_GetKeyboardMappingC, GetKeyboardMappingD>(
+          'XGetKeyboardMapping',
+        ),
+        changeKeyboardMapping =
+            lib.lookupFunction<_ChangeKeyboardMappingC, ChangeKeyboardMappingD>(
+          'XChangeKeyboardMapping',
         );
 
   static Xlib load() {
@@ -174,4 +228,117 @@ class Xlib {
   final GetPropertyD getProperty;
   final QueryTreeD queryTree;
   final SetErrorHandlerD setErrorHandler;
+  final KeysymToKeycodeD keysymToKeycode;
+  final DisplayKeycodesD displayKeycodes;
+  final GetKeyboardMappingD getKeyboardMapping;
+  final ChangeKeyboardMappingD changeKeyboardMapping;
+}
+
+final class XResClientIdSpec extends Struct {
+  @Uint64()
+  external int client;
+
+  @Uint32()
+  external int mask;
+}
+
+final class XResClientIdValue extends Struct {
+  external XResClientIdSpec spec;
+
+  @Int64()
+  external int length;
+
+  external Pointer<Void> value;
+}
+
+typedef _XResQueryClientIdsC = Int32 Function(
+  Pointer<Void>,
+  Int64,
+  Pointer<XResClientIdSpec>,
+  Pointer<Int64>,
+  Pointer<Pointer<XResClientIdValue>>,
+);
+typedef XResQueryClientIdsD = int Function(
+  Pointer<Void>,
+  int,
+  Pointer<XResClientIdSpec>,
+  Pointer<Int64>,
+  Pointer<Pointer<XResClientIdValue>>,
+);
+typedef _XResGetClientPidC = Int64 Function(Pointer<XResClientIdValue>);
+typedef XResGetClientPidD = int Function(Pointer<XResClientIdValue>);
+typedef _XResClientIdsDestroyC = Void Function(
+  Int64,
+  Pointer<XResClientIdValue>,
+);
+typedef XResClientIdsDestroyD = void Function(
+  int,
+  Pointer<XResClientIdValue>,
+);
+
+/// Liaisons FFI optionnelles vers `libXRes.so.1` pour obtenir le vrai PID hôte
+/// d'un client X11 (y compris dans un bac à sable Flatpak sans `_NET_WM_PID`).
+class XRes {
+  XRes._(DynamicLibrary lib)
+      : queryClientIds =
+            lib.lookupFunction<_XResQueryClientIdsC, XResQueryClientIdsD>(
+          'XResQueryClientIds',
+        ),
+        getClientPid =
+            lib.lookupFunction<_XResGetClientPidC, XResGetClientPidD>(
+          'XResGetClientPid',
+        ),
+        clientIdsDestroy =
+            lib.lookupFunction<_XResClientIdsDestroyC, XResClientIdsDestroyD>(
+          'XResClientIdsDestroy',
+        );
+
+  static const int clientIdLocalClientPidMask = 2;
+
+  static XRes? tryLoad() {
+    if (!Platform.isLinux) return null;
+    try {
+      return XRes._(DynamicLibrary.open('libXRes.so.1'));
+    } on ArgumentError {
+      return null;
+    }
+  }
+
+  final XResQueryClientIdsD queryClientIds;
+  final XResGetClientPidD getClientPid;
+  final XResClientIdsDestroyD clientIdsDestroy;
+}
+
+typedef _XTestFakeKeyEventC = Int32 Function(
+  Pointer<Void>,
+  Uint32,
+  Int32,
+  Uint64,
+);
+typedef XTestFakeKeyEventD = int Function(
+  Pointer<Void>,
+  int,
+  int,
+  int,
+);
+
+/// Liaisons FFI optionnelles vers `libXtst.so.6` pour injecter des frappes
+/// clavier synthétiques via l'extension XTest.
+class XTest {
+  XTest._(DynamicLibrary lib)
+      : fakeKeyEvent =
+            lib.lookupFunction<_XTestFakeKeyEventC, XTestFakeKeyEventD>(
+          'XTestFakeKeyEvent',
+        );
+
+  static XTest? tryLoad() {
+    if (!Platform.isLinux) return null;
+    try {
+      return XTest._(DynamicLibrary.open('libXtst.so.6'));
+    } on ArgumentError {
+      return null;
+    }
+  }
+
+  final XTestFakeKeyEventD fakeKeyEvent;
 }

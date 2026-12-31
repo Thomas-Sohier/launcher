@@ -40,6 +40,12 @@ final class _WriteCardinalsCommand extends _WorkerCommand {
   final List<int> values;
 }
 
+final class _SendKeysymCommand extends _WorkerCommand {
+  const _SendKeysymCommand(this.id, this.keysym);
+  final int id;
+  final int keysym;
+}
+
 final class _StopCommand extends _WorkerCommand {
   const _StopCommand();
 }
@@ -176,6 +182,9 @@ class X11Worker {
       _request<void>(
         (id) => _WriteCardinalsCommand(id, window, property, List.of(values)),
       );
+
+  Future<void> sendKeysym(int keysym) =>
+      _request<void>((id) => _SendKeysymCommand(id, keysym));
 
   Future<T> _request<T>(_WorkerCommand Function(int id) build) {
     final port = _commandPort;
@@ -366,7 +375,15 @@ void _handleCommand(
     case _ListWindowsCommand(:final id):
       _reply(out, id, () => _listWindows(connection));
     case _ReadCardinalsCommand(:final id, :final window, :final property):
-      _reply(out, id, () => connection.readCardinals(window, property));
+      _reply(out, id, () {
+        final values = connection.readCardinals(window, property);
+        if (values != null && values.isNotEmpty) return values;
+        if (property == '_NET_WM_PID') {
+          final pid = connection.clientPid(window);
+          if (pid != null) return [pid];
+        }
+        return values;
+      });
     case _WriteCardinalsCommand(
         :final id,
         :final window,
@@ -375,6 +392,11 @@ void _handleCommand(
       ):
       _reply(out, id, () {
         connection.writeCardinals(window, property, values);
+        return null;
+      });
+    case _SendKeysymCommand(:final id, :final keysym):
+      _reply(out, id, () {
+        connection.sendKeysym(keysym);
         return null;
       });
     case _StopCommand():
@@ -401,7 +423,8 @@ List<X11Window> _listWindows(X11WorkerConnection connection) => [
 /// pas faire échouer la liste des autres.
 int? _pidOf(X11WorkerConnection connection, int window) {
   try {
-    return connection.readCardinals(window, '_NET_WM_PID')?.firstOrNull;
+    return connection.readCardinals(window, '_NET_WM_PID')?.firstOrNull ??
+        connection.clientPid(window);
   } on X11Exception {
     return null;
   }

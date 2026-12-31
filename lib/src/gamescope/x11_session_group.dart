@@ -46,6 +46,13 @@ class X11SessionGroup {
     return session.writeCardinals(xid, property, values);
   }
 
+  /// Injecte un appui/relâchement de touche dans la session encodée par
+  /// [window], ou la session principale (0) si [window] vaut 0.
+  Future<void> sendKeysym(int window, int keysym) {
+    final session = window == 0 ? primary : _decode(window).$1;
+    return session.sendKeysym(keysym);
+  }
+
   StreamController<(int, X11Event)>? _merged;
   final List<StreamSubscription<X11Event>> _subscriptions = [];
 

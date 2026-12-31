@@ -15,6 +15,10 @@ import 'package:logging/logging.dart';
 final _log = Logger('bluetooth');
 
 const _bluezService = 'org.bluez';
+const _bluezRootPath = '/org/bluez';
+const _agentManagerInterface = 'org.bluez.AgentManager1';
+const _agentInterface = 'org.bluez.Agent1';
+const _agentPath = '/org/switchlauncher/BluetoothAgent';
 const _adapterInterface = 'org.bluez.Adapter1';
 const _deviceInterface = 'org.bluez.Device1';
 const _batteryInterface = 'org.bluez.Battery1';
@@ -79,6 +83,8 @@ class DBusBluezSource implements BluezSource {
 
   final DBusHub? _hub;
   DBusClient? _client;
+  _BluezPairingAgent? _agent;
+  bool _agentRegistered = false;
   late final StreamController<BluezEvent> _events =
       StreamController<BluezEvent>.broadcast(
         onListen: _subscribe,
@@ -228,6 +234,7 @@ class DBusBluezSource implements BluezSource {
 
   @override
   Future<void> pair(String devicePath) async {
+    await _ensureAgentRegistered();
     await _object(devicePath)
         .callMethod(
           _deviceInterface,
@@ -236,6 +243,58 @@ class DBusBluezSource implements BluezSource {
           replySignature: DBusSignature(''),
         )
         .timeout(_connectTimeout);
+  }
+
+  Future<void> _ensureAgentRegistered() async {
+    if (_agentRegistered) return;
+    final bus = _bus;
+    final path = DBusObjectPath(_agentPath);
+    if (_agent == null) {
+      final agent = _BluezPairingAgent(path);
+      await bus.registerObject(agent);
+      _agent = agent;
+    }
+    final manager = _object(_bluezRootPath);
+    try {
+      await manager
+          .callMethod(_agentManagerInterface, 'RegisterAgent', [
+            path,
+            const DBusString('NoInputNoOutput'),
+          ], replySignature: DBusSignature(''))
+          .timeout(_actionTimeout);
+    } on DBusMethodResponseException catch (error) {
+      if (error.errorName != 'org.bluez.Error.AlreadyExists') rethrow;
+    }
+    try {
+      await manager
+          .callMethod(_agentManagerInterface, 'RequestDefaultAgent', [
+            path,
+          ], replySignature: DBusSignature(''))
+          .timeout(_actionTimeout);
+    } on Object catch (error) {
+      _log.fine('RequestDefaultAgent skipped: $error');
+    }
+    _agentRegistered = true;
+  }
+
+  Future<void> _unregisterAgent() async {
+    final agent = _agent;
+    if (agent == null) return;
+    _agent = null;
+    final wasRegistered = _agentRegistered;
+    _agentRegistered = false;
+    try {
+      if (wasRegistered) {
+        await _object(_bluezRootPath)
+            .callMethod(_agentManagerInterface, 'UnregisterAgent', [
+              DBusObjectPath(_agentPath),
+            ], replySignature: DBusSignature(''))
+            .timeout(_actionTimeout);
+      }
+    } on Object catch (_) {}
+    try {
+      await _bus.unregisterObject(agent);
+    } on Object catch (_) {}
   }
 
   @override
@@ -279,6 +338,7 @@ class DBusBluezSource implements BluezSource {
 
   @override
   Future<void> close() async {
+    await _unregisterAgent();
     await _unsubscribe();
     await _events.close();
     await _client?.close();
@@ -287,6 +347,32 @@ class DBusBluezSource implements BluezSource {
 
   static String _stringPath(DBusValue value) =>
       value is DBusObjectPath ? value.value : value.asString();
+}
+
+/// Minimal BlueZ `org.bluez.Agent1` with `NoInputNoOutput` capability so
+/// pairing succeeds in headless / dedicated Gamescope sessions where no desktop
+/// Bluetooth agent (like KDE BlueDevil) is running.
+class _BluezPairingAgent extends DBusObject {
+  _BluezPairingAgent(super.path);
+
+  @override
+  Future<DBusMethodResponse> handleMethodCall(DBusMethodCall methodCall) async {
+    if (methodCall.interface != _agentInterface) {
+      return DBusMethodErrorResponse.unknownInterface();
+    }
+    return switch (methodCall.name) {
+      'Release' ||
+      'Cancel' ||
+      'RequestConfirmation' ||
+      'RequestAuthorization' ||
+      'AuthorizeService' ||
+      'DisplayPinCode' ||
+      'DisplayPasskey' => DBusMethodSuccessResponse(),
+      'RequestPinCode' => DBusMethodSuccessResponse([const DBusString('0000')]),
+      'RequestPasskey' => DBusMethodSuccessResponse([const DBusUint32(0)]),
+      _ => DBusMethodErrorResponse.unknownMethod(),
+    };
+  }
 }
 
 /// Timer factory injected into [LinuxBluetooth] for deterministic tests.

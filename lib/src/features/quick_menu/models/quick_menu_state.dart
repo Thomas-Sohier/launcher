@@ -101,6 +101,9 @@ enum QuickRow implements QuickItem {
   touchpad,
   gyroscope,
 
+  /// Opens the virtual keyboard over a running application.
+  virtualKeyboard,
+
   /// Which profile the settings below go to: the default one or the game's.
   scope,
   performance,
@@ -194,6 +197,7 @@ bool isQuickInstantItem(QuickItem item) =>
     item == QuickRow.advanced ||
     item == QuickRow.optimize ||
     item == QuickRow.wireGuard ||
+    item == QuickRow.virtualKeyboard ||
     isQuickToggleItem(item);
 
 /// A value picked directly by a finger, instead of step by step.
@@ -316,6 +320,7 @@ class QuickMachine {
     QuickRow.hdr => toggles[row.systemToggle!] is ToggleReady,
     QuickRow.touchpad => sensors.touchpad != null,
     QuickRow.gyroscope => sensors.gyroscope != null,
+    QuickRow.virtualKeyboard => true,
     QuickRow.scope => perf.hasGame,
     QuickRow.performance => settings.profiles.isNotEmpty,
     // Outside the custom profile, adjusting it switches to that profile first.
@@ -490,9 +495,10 @@ List<QuickSectionLines> quickTabSections(
     ),
     (
       section: QuickSection.comfort,
-      lines: const [
-        [QuickRow.nightLight, QuickRow.microphone],
-        [QuickRow.touchpad, QuickRow.gyroscope],
+      lines: [
+        const [QuickRow.nightLight, QuickRow.microphone],
+        const [QuickRow.touchpad, QuickRow.gyroscope],
+        if (menu.canOpenExternalKeyboard) const [QuickRow.virtualKeyboard],
       ],
     ),
     if (pins.isNotEmpty)
@@ -577,6 +583,7 @@ class QuickMenuState implements LauncherModal {
     this.graphicsExpertsOpen = false,
     this.tab = QuickMenuTab.controls,
     this.help,
+    this.canOpenExternalKeyboard = false,
   });
 
   final QuickItem selected;
@@ -593,6 +600,10 @@ class QuickMenuState implements LauncherModal {
   /// Optional help bubble shown over the quick menu for the focused row.
   final HelpBubbleState? help;
 
+  /// True when opened directly over a running app and external key injection
+  /// is available, enabling [QuickRow.virtualKeyboard].
+  final bool canOpenExternalKeyboard;
+
   QuickMenuState copyWith({
     QuickItem? selected,
     bool? advancedOpen,
@@ -602,6 +613,7 @@ class QuickMenuState implements LauncherModal {
     QuickMenuTab? tab,
     HelpBubbleState? help,
     bool clearHelp = false,
+    bool? canOpenExternalKeyboard,
   }) => QuickMenuState(
     selected: selected ?? this.selected,
     advancedOpen: advancedOpen ?? this.advancedOpen,
@@ -611,6 +623,8 @@ class QuickMenuState implements LauncherModal {
     graphicsExpertsOpen: graphicsExpertsOpen ?? this.graphicsExpertsOpen,
     tab: tab ?? this.tab,
     help: clearHelp ? null : (help ?? this.help),
+    canOpenExternalKeyboard:
+        canOpenExternalKeyboard ?? this.canOpenExternalKeyboard,
   );
 
   QuickMenuState at(QuickItem row) => copyWith(selected: row, clearHelp: true);
@@ -664,7 +678,8 @@ class QuickMenuState implements LauncherModal {
       other.expandedGraphics == expandedGraphics &&
       other.graphicsExpertsOpen == graphicsExpertsOpen &&
       other.tab == tab &&
-      other.help == help;
+      other.help == help &&
+      other.canOpenExternalKeyboard == canOpenExternalKeyboard;
 
   @override
   int get hashCode => Object.hash(
@@ -674,5 +689,6 @@ class QuickMenuState implements LauncherModal {
     graphicsExpertsOpen,
     tab,
     help,
+    canOpenExternalKeyboard,
   );
 }

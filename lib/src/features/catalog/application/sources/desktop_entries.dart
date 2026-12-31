@@ -95,12 +95,20 @@ Stream<(String, File)> listDesktopFiles(Directory root) async* {
   }
   entities.sort((a, b) => a.path.compareTo(b.path));
   for (final entity in entities) {
-    if (entity is File && entity.path.endsWith('.desktop')) {
-      final relative = p.posix.joinAll(
-        p.split(p.relative(entity.path, from: root.path)),
-      );
-      yield (relative.replaceAll('/', '-'), entity);
+    if (!entity.path.endsWith('.desktop')) continue;
+    final File file;
+    if (entity is File) {
+      file = entity;
+    } else if (entity is Link &&
+        await FileSystemEntity.type(entity.path) == FileSystemEntityType.file) {
+      file = File(entity.path);
+    } else {
+      continue;
     }
+    final relative = p.posix.joinAll(
+      p.split(p.relative(entity.path, from: root.path)),
+    );
+    yield (relative.replaceAll('/', '-'), file);
   }
 }
 
