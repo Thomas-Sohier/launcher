@@ -156,19 +156,29 @@ class GamescopeCompositor implements CompositorPort {
   /// création de la fenêtre).
   Future<CompositorWindowEvent?> _opened(int id) async {
     if (_announced.contains(id)) return null;
-    final pid = await _pidOf(id);
+    final int? pid;
+    try {
+      pid = await _pidOf(id);
+    } on X11Exception {
+      // Transient window destroyed before its PID could be read.
+      return null;
+    }
     if (pid == null) return null;
     _knownPids[id] = pid;
     _announced.add(id);
     Log.gamescope.info('window opened: id=$id pid=$pid');
     final appId = _currentAppId;
     if (appId != null && pid == _currentAppPid && _appIds[id] == null) {
-      await _sessions.write(id, _appIdProperty, [appId]);
-      _appIds[id] = appId;
-      _currentAppWindow = id;
-      Log.gamescope.info(
-        'window $id replaces the presented one: reuses appid $appId',
-      );
+      try {
+        await _sessions.write(id, _appIdProperty, [appId]);
+        _appIds[id] = appId;
+        _currentAppWindow = id;
+        Log.gamescope.info(
+          'window $id replaces the presented one: reuses appid $appId',
+        );
+      } on X11Exception {
+        return null;
+      }
     }
     return CompositorWindowEvent(
       CompositorWindowChange.opened,
@@ -188,7 +198,13 @@ class GamescopeCompositor implements CompositorPort {
         final pid = window.pid;
         if (pid == null || !pids.contains(pid)) continue;
         final id = X11SessionGroup.qualify(i, window.id);
-        await _ensureAppId(id);
+        try {
+          await _ensureAppId(id);
+        } on X11Exception {
+          // Transient window (e.g. Qt/GLX probe) vanished between listWindows
+          // and tagging: skip it instead of aborting the launch.
+          continue;
+        }
         _knownPids[id] = pid;
         _announced.add(id);
         return CompositorWindow(id: id, pid: pid);

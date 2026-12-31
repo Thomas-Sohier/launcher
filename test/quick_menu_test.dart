@@ -170,6 +170,9 @@ class _Pad implements ControllerProfilePort {
 
   @override
   Future<void> setGyroConfig(GyroConfig config) async => gyros.add(config);
+
+  @override
+  Future<void> setKeyboardNav(bool enabled) async {}
 }
 
 class _Sounds extends SoundEffects {

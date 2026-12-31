@@ -99,6 +99,7 @@ class _FakeControllerProfilePort implements ControllerProfilePort {
   final targets = <GamepadTarget>[];
   final paddles = <Map<String, String>>[];
   final gyros = <GyroConfig>[];
+  final keyboardNavs = <bool>[];
 
   @override
   bool get isSupported => true;
@@ -120,6 +121,11 @@ class _FakeControllerProfilePort implements ControllerProfilePort {
   @override
   Future<void> setGyroConfig(GyroConfig config) async {
     gyros.add(config);
+  }
+
+  @override
+  Future<void> setKeyboardNav(bool enabled) async {
+    keyboardNavs.add(enabled);
   }
 }
 
@@ -150,6 +156,9 @@ class _GatedPort implements ControllerProfilePort {
 
   @override
   Future<void> setGyroConfig(GyroConfig config) async {}
+
+  @override
+  Future<void> setKeyboardNav(bool enabled) async {}
 }
 
 /// Applique la valeur puis échoue, comme un appel expiré côté client.
@@ -175,6 +184,12 @@ class _TimingOutPort extends _FakeControllerProfilePort {
   @override
   Future<void> setGyroConfig(GyroConfig config) async {
     await super.setGyroConfig(config);
+    _expire();
+  }
+
+  @override
+  Future<void> setKeyboardNav(bool enabled) async {
+    await super.setKeyboardNav(enabled);
     _expire();
   }
 }
@@ -299,6 +314,16 @@ void main() {
 
       await port.setGyroConfig(const GyroConfig(mode: GyroMode.native));
       expect(source.loadedYamls.last, isNot(contains('Gyro Fallback')));
+
+      await port.setKeyboardNav(true);
+      expect(
+        source.loadedYamls.last,
+        contains('$keyboardNavEntryPrefix DPadUp'),
+      );
+      expect(source.loadedYamls.last, contains('- keyboard: KeyEnter'));
+
+      await port.setKeyboardNav(false);
+      expect(source.loadedYamls.last, isNot(contains(keyboardNavEntryPrefix)));
     },
   );
 
@@ -642,11 +667,12 @@ void main() {
 
     await container.read(controllerProfileApplierProvider).restoreHome();
 
-    expect(toasts, hasLength(3));
+    expect(toasts, hasLength(4));
     expect(toasts.every((t) => t.isError), isTrue);
     expect(toasts[0].message, contains('Could not switch virtual controller'));
     expect(toasts[1].message, contains('Could not apply back-paddle mappings'));
     expect(toasts[2].message, contains('Could not apply gyro settings'));
+    expect(toasts[3].message, contains('Could not apply keyboard navigation'));
   });
 
   test(
@@ -895,6 +921,82 @@ void main() {
 
       // Let toast dismiss timer and Riverpod scheduled refresh settle.
       await tester.pump(const Duration(seconds: 5));
+    },
+  );
+
+  test(
+    'ControllerProfile keyboardNav serialization, equality, and override',
+    () {
+      expect(ControllerProfile.empty.keyboardNav, isNull);
+      expect(ControllerProfile.empty.isEmpty, isTrue);
+
+      final enabled = ControllerProfile.empty.withKeyboardNav(true);
+      expect(enabled.isEmpty, isFalse);
+      expect(enabled.keyboardNav, isTrue);
+      expect(enabled.toJson(), {'keyboardNav': true});
+      expect(ControllerProfile.fromJson(enabled.toJson()), enabled);
+      expect(
+        ControllerProfile.fromJson(enabled.toJson()).hashCode,
+        enabled.hashCode,
+      );
+
+      final disabled = ControllerProfile.empty.withKeyboardNav(false);
+      expect(disabled.isEmpty, isFalse);
+      expect(disabled.keyboardNav, isFalse);
+      expect(disabled, isNot(enabled));
+      expect(ControllerProfile.fromJson(disabled.toJson()), disabled);
+
+      // Game inherits from global, or overrides it explicitly.
+      expect(ControllerProfile.empty.over(enabled).keyboardNav, isTrue);
+      expect(disabled.over(enabled).keyboardNav, isFalse);
+      expect(ControllerProfile.empty.keyboardNavOver(enabled), isTrue);
+      expect(disabled.keyboardNavOver(enabled), isFalse);
+      expect(
+        ControllerProfile.empty.keyboardNavOver(ControllerProfile.empty),
+        isFalse,
+      );
+
+      // Clearing returns to empty.
+      expect(enabled.withKeyboardNav(null).isEmpty, isTrue);
+
+      // ControllerProfiles.keyboardNavFor resolution.
+      final profiles = ControllerProfiles(
+        global: enabled,
+        apps: {'game-off': disabled},
+      );
+      expect(profiles.keyboardNavFor(null), isTrue);
+      expect(profiles.keyboardNavFor('game-inherit'), isTrue);
+      expect(profiles.keyboardNavFor('game-off'), isFalse);
+    },
+  );
+
+  test(
+    'ControllerProfileEditor and ControllerProfileApplier apply keyboardNav',
+    () async {
+      final port = _FakeControllerProfilePort();
+      final container = _container(port, ControllerProfiles.empty);
+      final editor = container.read(controllerProfileEditorProvider);
+      final applier = container.read(controllerProfileApplierProvider);
+
+      await applier.restoreHome();
+      expect(port.keyboardNavs, [false]);
+
+      await editor.setKeyboardNav('steam:42', true);
+      expect(
+        container
+            .read(controllerProfilesProvider)
+            .forApp('steam:42')
+            .keyboardNav,
+        isTrue,
+      );
+      // Home is still active, so keyboardNav remains false on the port.
+      expect(port.keyboardNavs, [false]);
+
+      await applier.apply('steam:42');
+      expect(port.keyboardNavs, [false, true]);
+
+      await applier.restoreHome();
+      expect(port.keyboardNavs, [false, true, false]);
     },
   );
 }

@@ -201,6 +201,13 @@ class GameConfigValues {
       label: gamepadTargetChoiceLabel,
       globalLabel: gamepadTargetLabel,
     ),
+    GameConfigKeyboardNavItem() => _row(
+      const [false, true],
+      controllers.keyboardNavFor(game?.id),
+      controllers.global.keyboardNav ?? false,
+      overridden: !isGlobal && ownController.keyboardNav != null,
+      label: (on) => strings.switchState(on: on),
+    ),
     GameConfigGyroModeItem() => _row(
       GyroMode.values,
       gyro.mode,

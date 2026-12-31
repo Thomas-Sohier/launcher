@@ -16,6 +16,29 @@ mixin _SettingsNavSubPages on _SettingsNavBase {
     return _open((row) => CatalogApplicationSubPage(catalogId, row));
   }
 
+  /// Opens the Artwork sub-page (Cover & Background image) from an application
+  /// or catalogue application sub-page.
+  bool openArtwork({
+    required ArtworkSearchTarget target,
+    required bool canBrowseLocal,
+  }) {
+    final parent = state.subPage;
+    if (_busy || parent == null) return false;
+    state = SettingsNavState(
+      categoryIndex: state.categoryIndex,
+      cursor: ContentCursor(
+        0,
+        subPage: ArtworkSubPage(
+          target: target,
+          canBrowseLocal: canBrowseLocal,
+          parent: parent,
+          returnRow: state.rowIndex ?? 0,
+        ),
+      ),
+    );
+    return true;
+  }
+
   /// Opens the performance profile of an auto-detected catalogue application.
   bool openCatalogApplicationProfile(String catalogId) {
     final app = ref
@@ -221,6 +244,13 @@ mixin _SettingsNavSubPages on _SettingsNavBase {
   bool closeSubPage() {
     final page = state.subPage;
     if (page == null) return false;
+    if (page case ArtworkSubPage(:final parent, :final returnRow)) {
+      state = SettingsNavState(
+        categoryIndex: state.categoryIndex,
+        cursor: ContentCursor(returnRow, subPage: parent),
+      );
+      return true;
+    }
     if (page case WifiNetworkSubPage(:final list?)) {
       final row = ref
           .read(connectionEntriesProvider(list.list))

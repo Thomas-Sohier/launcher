@@ -124,25 +124,28 @@ class GyroConfig {
 
 /// Virtual controller overrides applied globally or for a single game.
 ///
-/// A `null` [targetGamepad] or [gyro] inherits from the layer below
-/// (game -> global -> defaults). [paddleMappings] entries override matching
-/// paddles from the layer below.
+/// A `null` [targetGamepad], [gyro], or [keyboardNav] inherits from the layer
+/// below (game -> global -> defaults). [paddleMappings] entries override
+/// matching paddles from the layer below.
 @immutable
 class ControllerProfile {
   const ControllerProfile._({
     this.targetGamepad,
     required this.paddleMappings,
     this.gyro,
+    this.keyboardNav,
   });
 
   factory ControllerProfile({
     GamepadTarget? targetGamepad,
     Map<String, String> paddleMappings = const {},
     GyroConfig? gyro,
+    bool? keyboardNav,
   }) => ControllerProfile._(
     targetGamepad: targetGamepad,
     paddleMappings: Map.unmodifiable(paddleMappings),
     gyro: gyro,
+    keyboardNav: keyboardNav,
   );
 
   static const empty = ControllerProfile._(paddleMappings: {});
@@ -178,31 +181,54 @@ class ControllerProfile {
   /// Gyroscope override, or `null` to inherit.
   final GyroConfig? gyro;
 
+  /// Keyboard navigation profile override (D-pad & left stick -> arrow keys,
+  /// A -> Enter, B -> Escape), or `null` to inherit.
+  final bool? keyboardNav;
+
   bool get isEmpty =>
-      targetGamepad == null && paddleMappings.isEmpty && gyro == null;
+      targetGamepad == null &&
+      paddleMappings.isEmpty &&
+      gyro == null &&
+      keyboardNav == null;
 
   /// The gyro in force with this profile over [base]; off when neither sets
   /// one.
   GyroConfig gyroOver(ControllerProfile base) =>
       gyro ?? base.gyro ?? GyroConfig.off;
 
+  /// Whether keyboard navigation is enabled with this profile over [base];
+  /// `false` when neither sets it.
+  bool keyboardNavOver(ControllerProfile base) =>
+      keyboardNav ?? base.keyboardNav ?? false;
+
   /// Merges this profile over [base]: explicit fields here win, others inherit.
   ControllerProfile over(ControllerProfile base) => ControllerProfile(
     targetGamepad: targetGamepad ?? base.targetGamepad,
     paddleMappings: {...base.paddleMappings, ...paddleMappings},
     gyro: gyro ?? base.gyro,
+    keyboardNav: keyboardNav ?? base.keyboardNav,
   );
 
   ControllerProfile withTarget(GamepadTarget? target) => ControllerProfile(
     targetGamepad: target,
     paddleMappings: paddleMappings,
     gyro: gyro,
+    keyboardNav: keyboardNav,
   );
 
   ControllerProfile withGyro(GyroConfig? gyro) => ControllerProfile(
     targetGamepad: targetGamepad,
     paddleMappings: paddleMappings,
     gyro: gyro,
+    keyboardNav: keyboardNav,
+  );
+
+  // ignore: avoid_positional_boolean_parameters
+  ControllerProfile withKeyboardNav(bool? value) => ControllerProfile(
+    targetGamepad: targetGamepad,
+    paddleMappings: paddleMappings,
+    gyro: gyro,
+    keyboardNav: value,
   );
 
   /// Sets [paddle] to [target], or removes the mapping when [target] is null
@@ -218,6 +244,7 @@ class ControllerProfile {
       targetGamepad: targetGamepad,
       paddleMappings: next,
       gyro: gyro,
+      keyboardNav: keyboardNav,
     );
   }
 
@@ -225,6 +252,7 @@ class ControllerProfile {
     if (targetGamepad != null) 'targetGamepad': targetGamepad!.name,
     if (paddleMappings.isNotEmpty) 'paddleMappings': paddleMappings,
     if (gyro != null) 'gyro': gyro!.toJson(),
+    if (keyboardNav != null) 'keyboardNav': keyboardNav,
   };
 
   factory ControllerProfile.fromJson(Object? raw) {
@@ -255,11 +283,19 @@ class ControllerProfile {
     }
     final rawGyro = raw['gyro'];
     final gyro = rawGyro is Map ? GyroConfig.fromJson(rawGyro) : null;
-    if (target == null && paddles.isEmpty && gyro == null) return empty;
+    final rawKeyboardNav = raw['keyboardNav'];
+    final keyboardNav = rawKeyboardNav is bool ? rawKeyboardNav : null;
+    if (target == null &&
+        paddles.isEmpty &&
+        gyro == null &&
+        keyboardNav == null) {
+      return empty;
+    }
     return ControllerProfile(
       targetGamepad: target,
       paddleMappings: paddles,
       gyro: gyro,
+      keyboardNav: keyboardNav,
     );
   }
 
@@ -268,12 +304,14 @@ class ControllerProfile {
       other is ControllerProfile &&
       other.targetGamepad == targetGamepad &&
       other.gyro == gyro &&
+      other.keyboardNav == keyboardNav &&
       mapEquals(other.paddleMappings, paddleMappings);
 
   @override
   int get hashCode => Object.hash(
     targetGamepad,
     gyro,
+    keyboardNav,
     Object.hashAllUnordered(
       paddleMappings.entries.map((e) => Object.hash(e.key, e.value)),
     ),
@@ -311,6 +349,8 @@ class ControllerProfiles {
   ControllerProfile of(String? appId) => appId == null ? global : forApp(appId);
 
   GyroConfig gyroFor(String? appId) => of(appId).gyroOver(global);
+
+  bool keyboardNavFor(String? appId) => of(appId).keyboardNavOver(global);
 
   /// Resolves the effective profile for [appId]: game over global, falling back
   /// to [defaultTarget] when neither specifies a virtual gamepad target.

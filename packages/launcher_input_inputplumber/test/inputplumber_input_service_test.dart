@@ -1088,6 +1088,35 @@ void main() {
       expect(src.loadedProfileYamls, hasLength(3));
     });
 
+    test('setKeyboardNav caches base YAML, preserves paddles/gyro, and clears',
+        () async {
+      src.loadedProfileYamls.clear();
+      await svc.setPaddleMappings({'LeftPaddle1': 'North'});
+      await svc.setKeyboardNav(true);
+      expect(src.loadedProfileYamls, hasLength(2));
+      expect(src.loadedProfileYamls.last, contains('button: North'));
+      expect(
+        src.loadedProfileYamls.last,
+        contains('$keyboardNavEntryPrefix DPadUp'),
+      );
+      expect(src.loadedProfileYamls.last, contains('- keyboard: KeyEnter'));
+      expect(src.loadedProfileYamls.last, contains('- dbus: ui_guide'));
+      expect(src.loadedProfileYamls.last, contains('- dbus: ui_quick'));
+
+      // Re-applying identical value skips redundant reload.
+      await svc.setKeyboardNav(true);
+      expect(src.loadedProfileYamls, hasLength(2));
+
+      // Disabling removes Keyboard Nav entries while keeping paddles.
+      await svc.setKeyboardNav(false);
+      expect(src.loadedProfileYamls, hasLength(3));
+      expect(src.loadedProfileYamls.last, contains('button: North'));
+      expect(
+        src.loadedProfileYamls.last,
+        isNot(contains(keyboardNavEntryPrefix)),
+      );
+    });
+
     test(
       'setInterceptActivation is only sent once per profile/epoch and '
       'superseded mode requests are coalesced',

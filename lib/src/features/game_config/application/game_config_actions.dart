@@ -132,6 +132,8 @@ class GameConfigActions {
         await _saveOption(gameId, option, value! as String);
       case GameConfigControllerTargetItem():
         await _setTarget(gameId, value as GamepadTarget?);
+      case GameConfigKeyboardNavItem():
+        await _setKeyboardNav(gameId, value as bool?);
       case GameConfigGyroModeItem():
         await _setGyro(gameId, values.gyro.copyWith(mode: value! as GyroMode));
       case GameConfigGyroActivationItem():
@@ -179,6 +181,8 @@ class GameConfigActions {
         await _saveOption(gameId, option, null);
       case GameConfigControllerTargetItem():
         await _setTarget(gameId, null);
+      case GameConfigKeyboardNavItem():
+        await _setKeyboardNav(gameId, null);
       case GameConfigGyroModeItem():
         await _setGyro(gameId, null);
       case GameConfigGyroActivationItem():
@@ -444,6 +448,20 @@ class GameConfigActions {
 
   Future<void> _setTarget(String? gameId, GamepadTarget? target) =>
       _controller.setTarget(gameId, target);
+
+  Future<void> _setKeyboardNav(String? gameId, bool? enabled) async {
+    final loaded = await _controllers.loaded();
+    if (!_ref.mounted) return;
+    final before = loaded.of(gameId).keyboardNav;
+    if (await _controller.setKeyboardNav(gameId, enabled) || !_ref.mounted) {
+      return;
+    }
+    final kept = _ref.read(controllerProfilesProvider).of(gameId).keyboardNav;
+    if (kept != enabled || enabled == before) return;
+    await (gameId == null
+        ? _controllers.setGlobalKeyboardNav(before)
+        : _controllers.setAppKeyboardNav(gameId, before));
+  }
 
   Future<void> _setPaddle(String? gameId, String paddle, String? button) async {
     final loaded = await _controllers.loaded();

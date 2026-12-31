@@ -534,6 +534,7 @@ void main() {
         ),
         controllerOverride: ControllerProfile(
           targetGamepad: GamepadTarget.ds5,
+          keyboardNav: true,
           paddleMappings: const {'LeftPaddle1': 'South'},
         ),
         strings: const AppStrings('en'),
@@ -543,11 +544,23 @@ void main() {
         GameConfigCategory.graphics,
         GameConfigCategory.controller,
         GameConfigCategory.controller,
+        GameConfigCategory.controller,
       ]);
       expect(entries[0].valueText, '40 FPS');
       expect(entries[1].valueText, '×3');
       expect(entries[2].valueText, 'DualSense');
-      expect(entries[3].valueText, 'South');
+      expect(entries[3].target, const GameConfigKeyboardNavItem());
+      expect(entries[3].valueText, 'On');
+      expect(entries[3].globalText, 'Off');
+      expect(entries[4].valueText, 'South');
+
+      final controllerItems = buildGameConfigCategoryItems(
+        GameConfigCategory.controller,
+        includeResetAll: false,
+        includeControllerProfile: true,
+      );
+      expect(controllerItems[0], isA<GameConfigControllerTargetItem>());
+      expect(controllerItems[1], isA<GameConfigKeyboardNavItem>());
     });
 
     test(
@@ -1157,6 +1170,9 @@ class _FakeControllerProfilePort implements ControllerProfilePort {
 
   @override
   Future<void> setGyroConfig(GyroConfig config) async {}
+
+  @override
+  Future<void> setKeyboardNav(bool enabled) async {}
 }
 
 class _FailingPerfStore implements PerfProfileStore {

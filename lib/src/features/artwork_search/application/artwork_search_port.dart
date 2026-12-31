@@ -14,6 +14,13 @@ abstract interface class ArtworkSearchPort {
     String? steamGridDbApiKey,
   });
 
+  /// Searches online providers for widescreen hero/background images matching
+  /// [query]. Supports free text, Steam AppIDs, and SteamGridDB IDs.
+  Future<List<ArtworkCandidate>> searchHeroes(
+    String query, {
+    String? steamGridDbApiKey,
+  });
+
   /// Fetches rich game metadata (summary, genres, developer, release year,
   /// Metacritic, controller support) by external ID or title.
   Future<GameMetadata?> fetchMetadata({

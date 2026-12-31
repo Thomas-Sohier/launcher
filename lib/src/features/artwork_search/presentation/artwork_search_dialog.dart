@@ -100,7 +100,9 @@ class _ArtworkSearchPanelState extends State<_ArtworkSearchPanel> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              strings.text('Game info'),
+              state.kind == ArtworkKind.hero
+                  ? strings.text('Search background online')
+                  : strings.text('Game info'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: style.text.consoleDialogTitle,
@@ -136,11 +138,15 @@ class _ArtworkSearchPanelState extends State<_ArtworkSearchPanel> {
     final modal = style.modal;
     final strings = context.launcher.strings;
 
+    final isHero = state.kind == ArtworkKind.hero;
+
     switch (state.status) {
       case ArtworkSearchStatus.loading:
       case ArtworkSearchStatus.downloading:
         final label = state.status == ArtworkSearchStatus.downloading
-            ? strings.text('Downloading cover…')
+            ? strings.text(
+                isHero ? 'Downloading background…' : 'Downloading cover…',
+              )
             : strings.text('Searching…');
         return SizedBox(
           height: modal.artworkStatusHeight,
@@ -163,7 +169,11 @@ class _ArtworkSearchPanelState extends State<_ArtworkSearchPanel> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  strings.text('Could not search covers online'),
+                  strings.text(
+                    isHero
+                        ? 'Could not search backgrounds online'
+                        : 'Could not search covers online',
+                  ),
                   style: style.text.consoleRowLabel,
                   textAlign: TextAlign.center,
                 ),
@@ -186,7 +196,9 @@ class _ArtworkSearchPanelState extends State<_ArtworkSearchPanel> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    strings.text('No cover found'),
+                    strings.text(
+                      isHero ? 'No background found' : 'No cover found',
+                    ),
                     style: style.text.consoleRowLabel,
                     textAlign: TextAlign.center,
                   ),
@@ -221,6 +233,7 @@ class _ArtworkSearchPanelState extends State<_ArtworkSearchPanel> {
                 key: key,
                 candidate: candidate,
                 focused: focused,
+                isHero: isHero,
               );
             },
           ),
@@ -234,10 +247,12 @@ class _ArtworkTile extends StatelessWidget {
     super.key,
     required this.candidate,
     required this.focused,
+    required this.isHero,
   });
 
   final ArtworkCandidate candidate;
   final bool focused;
+  final bool isHero;
 
   @override
   Widget build(BuildContext context) {
@@ -257,6 +272,54 @@ class _ArtworkTile extends StatelessWidget {
       if (candidate.releaseYear case final year?) '$year',
       if (idTag != null) idTag,
     ].join(' · ');
+
+    if (isHero) {
+      return ConsoleCard(
+        focused: focused,
+        padding: modal.artworkCardPadding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: ClipRRect(
+                borderRadius: radius,
+                child: LayoutBuilder(
+                  builder: (context, constraints) => Image.network(
+                    candidate.thumbnailUrl.toString(),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => AppPlaceholderCover(
+                      title: candidate.title,
+                      height: constraints.maxHeight,
+                      showCaption: false,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(height: modal.titleGap),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    candidate.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: style.text.consoleRowLabel,
+                  ),
+                ),
+                SizedBox(width: modal.itemIconGap),
+                Text(
+                  metaLine,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: style.text.consoleRowDescription,
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
 
     return ConsoleCard(
       focused: focused,

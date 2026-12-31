@@ -564,12 +564,10 @@ void main() {
     await h.until(() => !h.one.fullscreen);
 
     await h.go(ApplicationField.image);
-    await h.press([NavKey.a, NavKey.down, NavKey.down, NavKey.a, NavKey.a]);
-    expect(h.browser!.target, 'one');
     await h.press([NavKey.a]);
-    await h.until(() => h.one.icon == '/apps/cover.png');
-    await h.press([NavKey.y]);
-    await h.until(() => h.one.icon == null);
+    expect(h.nav.subPage, isA<ArtworkSubPage>());
+    await h.press([NavKey.b]);
+    expect(h.nav.subPage, isA<ApplicationSubPage>());
 
     await h.go(ApplicationField.workingFolder);
     // The root, then "Use this folder".
@@ -634,11 +632,7 @@ void main() {
 
   for (final (name, field, keys) in [
     ('the keyboard', ApplicationField.name, [NavKey.a]),
-    (
-      'the browser',
-      ApplicationField.image,
-      [NavKey.a, NavKey.down, NavKey.down, NavKey.a],
-    ),
+    ('the browser', ApplicationField.workingFolder, [NavKey.a]),
     ('the prompt', ApplicationField.remove, [NavKey.a]),
     ('a value being set', ApplicationField.guideButton, [NavKey.a]),
   ]) {

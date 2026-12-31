@@ -79,6 +79,7 @@ class OnlineArtworkSearch implements ArtworkSearchPort {
   static const _maxSteamResults = 12;
   static const _maxSteamGridGames = 3;
   static const _maxSteamGridPerGame = 8;
+  static const _maxSteamGridHeroes = 12;
 
   @override
   Future<List<ArtworkCandidate>> search(
@@ -102,6 +103,53 @@ class OnlineArtworkSearch implements ArtworkSearchPort {
 
     final settled = await Future.wait(futures);
     return settled.expand((e) => e).toList(growable: false);
+  }
+
+  @override
+  Future<List<ArtworkCandidate>> searchHeroes(
+    String query, {
+    String? steamGridDbApiKey,
+  }) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return const [];
+
+    final apiKey = steamGridDbApiKey?.trim() ?? '';
+    final parsed = parseArtworkQuery(trimmed);
+    return switch (parsed) {
+      SteamIdQuery(:final appId) => _searchHeroesBySteamId(
+        appId,
+        apiKey: apiKey,
+      ),
+      SteamGridDbIdQuery(:final gameId) when apiKey.isNotEmpty =>
+        _fetchSteamGridHeroes(gameId, 'SGDB #$gameId', apiKey),
+      SteamGridDbIdQuery() => Future.value(const []),
+      TextArtworkQuery(:final term) => _searchHeroesByText(
+        term,
+        apiKey: apiKey,
+      ),
+    };
+  }
+
+  Future<List<ArtworkCandidate>> _searchHeroesByText(
+    String term, {
+    required String apiKey,
+  }) async {
+    final futures = <Future<List<ArtworkCandidate>>>[
+      if (apiKey.isNotEmpty) _searchSteamGridDbHeroes(term, apiKey),
+      _searchSteamStoreHeroes(term),
+    ];
+    return _combineSettled(futures);
+  }
+
+  Future<List<ArtworkCandidate>> _searchHeroesBySteamId(
+    int appId, {
+    required String apiKey,
+  }) async {
+    final futures = <Future<List<ArtworkCandidate>>>[
+      if (apiKey.isNotEmpty) _fetchSteamGridHeroesBySteamId(appId, apiKey),
+      _singleSteamHeroCandidate(appId),
+    ];
+    return _combineSettled(futures);
   }
 
   Future<List<ArtworkCandidate>> _searchByText(
@@ -263,14 +311,23 @@ class OnlineArtworkSearch implements ArtworkSearchPort {
   }
 
   Future<List<ArtworkCandidate>> _singleSteamCandidate(int appId) async {
-    String name = 'Steam #$appId';
+    final name = await _resolveSteamTitle(appId);
+    return [_steamCandidate(appId, name)];
+  }
+
+  Future<List<ArtworkCandidate>> _singleSteamHeroCandidate(int appId) async {
+    final name = await _resolveSteamTitle(appId);
+    return [_steamHeroCandidate(appId, name)];
+  }
+
+  Future<String> _resolveSteamTitle(int appId) async {
     try {
       final details = await _fetchSteamAppDetails(appId, french: true);
-      if (details != null) name = details.title;
+      if (details != null) return details.title;
     } catch (_) {
-      // Keep fallback name; CDN cover may still exist.
+      // Keep fallback name; CDN artwork may still exist.
     }
-    return [_steamCandidate(appId, name)];
+    return 'Steam #$appId';
   }
 
   ArtworkCandidate _steamCandidate(int id, String name) => ArtworkCandidate(
@@ -289,7 +346,33 @@ class OnlineArtworkSearch implements ArtworkSearchPort {
     height: 900,
   );
 
+  ArtworkCandidate _steamHeroCandidate(int id, String name) => ArtworkCandidate(
+    id: 'steam-hero:$id',
+    title: name,
+    thumbnailUrl: _steamCdnBase.replace(
+      path: '/steam/apps/$id/library_hero.jpg',
+    ),
+    imageUrl: _steamCdnBase.replace(path: '/steam/apps/$id/library_hero.jpg'),
+    fallbackImageUrl: _steamCdnBase.replace(path: '/steam/apps/$id/header.jpg'),
+    provider: ArtworkProviderKind.steamStore,
+    steamAppId: id,
+    width: 1920,
+    height: 620,
+  );
+
   Future<List<ArtworkCandidate>> _searchSteamStore(String query) async {
+    final matches = await _searchSteamStoreEntries(query);
+    return [for (final (:id, :name) in matches) _steamCandidate(id, name)];
+  }
+
+  Future<List<ArtworkCandidate>> _searchSteamStoreHeroes(String query) async {
+    final matches = await _searchSteamStoreEntries(query);
+    return [for (final (:id, :name) in matches) _steamHeroCandidate(id, name)];
+  }
+
+  Future<List<({int id, String name})>> _searchSteamStoreEntries(
+    String query,
+  ) async {
     final uri = _steamStoreBase.replace(
       path: '/api/storesearch/',
       queryParameters: {'term': query, 'l': 'english', 'cc': 'US'},
@@ -298,13 +381,13 @@ class OnlineArtworkSearch implements ArtworkSearchPort {
     final rawItems = payload is Map<String, dynamic> ? payload['items'] : null;
     if (rawItems is! List) return const [];
 
-    final results = <ArtworkCandidate>[];
+    final results = <({int id, String name})>[];
     for (final entry in rawItems.take(_maxSteamResults)) {
       if (entry is! Map<String, dynamic>) continue;
       final id = entry['id'];
       final name = entry['name'];
       if (id is! int || name is! String || name.trim().isEmpty) continue;
-      results.add(_steamCandidate(id, name.trim()));
+      results.add((id: id, name: name.trim()));
     }
     return results;
   }
@@ -389,7 +472,7 @@ class OnlineArtworkSearch implements ArtworkSearchPort {
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
-  Future<List<ArtworkCandidate>> _searchSteamGridDb(
+  Future<List<(int, String, int?)>> _autocompleteSteamGridDb(
     String query,
     String apiKey,
   ) async {
@@ -418,6 +501,14 @@ class OnlineArtworkSearch implements ArtworkSearchPort {
         matchedGames.add((id, name.trim(), releaseYear));
       }
     }
+    return matchedGames;
+  }
+
+  Future<List<ArtworkCandidate>> _searchSteamGridDb(
+    String query,
+    String apiKey,
+  ) async {
+    final matchedGames = await _autocompleteSteamGridDb(query, apiKey);
     if (matchedGames.isEmpty) return const [];
 
     final gridBatches = await Future.wait(
@@ -431,6 +522,71 @@ class OnlineArtworkSearch implements ArtworkSearchPort {
       ),
     );
     return [for (final batch in gridBatches) ...batch];
+  }
+
+  Future<List<ArtworkCandidate>> _searchSteamGridDbHeroes(
+    String query,
+    String apiKey,
+  ) async {
+    final matchedGames = await _autocompleteSteamGridDb(query, apiKey);
+    if (matchedGames.isEmpty) return const [];
+
+    final heroBatches = await Future.wait(
+      matchedGames.map(
+        (match) => _fetchSteamGridHeroes(
+          match.$1,
+          match.$2,
+          apiKey,
+          releaseYear: match.$3,
+        ),
+      ),
+    );
+    return [for (final batch in heroBatches) ...batch];
+  }
+
+  Future<List<ArtworkCandidate>> _fetchSteamGridHeroesBySteamId(
+    int appId,
+    String apiKey,
+  ) async {
+    final headers = {HttpHeaders.authorizationHeader: 'Bearer $apiKey'};
+    final heroesUri = _steamGridDbBase.replace(
+      path: '/api/v2/heroes/steam/$appId',
+      queryParameters: {'limit': '$_maxSteamGridHeroes'},
+    );
+    try {
+      final heroesPayload = await _getJson(heroesUri, headers: headers);
+      return _parseSteamGridItems(
+        heroesPayload,
+        fallbackTitle: 'Steam #$appId',
+        steamAppId: appId,
+      );
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<List<ArtworkCandidate>> _fetchSteamGridHeroes(
+    int gameId,
+    String gameName,
+    String apiKey, {
+    int? releaseYear,
+  }) async {
+    final headers = {HttpHeaders.authorizationHeader: 'Bearer $apiKey'};
+    final heroesUri = _steamGridDbBase.replace(
+      path: '/api/v2/heroes/game/$gameId',
+      queryParameters: {'limit': '$_maxSteamGridHeroes'},
+    );
+    try {
+      final heroesPayload = await _getJson(heroesUri, headers: headers);
+      return _parseSteamGridItems(
+        heroesPayload,
+        fallbackTitle: gameName,
+        steamGridDbId: gameId,
+        releaseYear: releaseYear,
+      );
+    } catch (_) {
+      return const [];
+    }
   }
 
   Future<List<ArtworkCandidate>> _fetchSteamGridBySteamId(

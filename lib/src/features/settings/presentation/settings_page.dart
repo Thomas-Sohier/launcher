@@ -16,6 +16,7 @@ import 'package:switch_launcher/src/features/settings/application/settings_hints
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/presentation/application_page.dart';
+import 'package:switch_launcher/src/features/settings/presentation/artwork_sub_page.dart';
 import 'package:switch_launcher/src/features/settings/presentation/catalog_application_page.dart';
 import 'package:switch_launcher/src/features/settings/presentation/connection_pages.dart';
 import 'package:switch_launcher/src/features/settings/presentation/library_pages.dart';
@@ -137,7 +138,7 @@ class _SettingsContentHost extends ConsumerWidget {
           child: ContentSwitcher(
             value: switch (subPage) {
               null => 0,
-              WifiNetworkSubPage() => 2,
+              WifiNetworkSubPage() || ArtworkSubPage() => 2,
               _ => 1,
             },
             axis: Axis.horizontal,
@@ -159,6 +160,14 @@ class _SettingsContentHost extends ConsumerWidget {
                 application: detectedApp,
                 settings: settings,
               ),
+              ArtworkSubPage(:final target, :final canBrowseLocal) =>
+                ArtworkSubPageView(
+                  key: ValueKey(target.catalogId),
+                  target: target,
+                  canBrowseLocal: canBrowseLocal,
+                  settings: settings,
+                  fixedNav: fixed,
+                ),
               AddApplicationSubPage() => AddApplicationList(
                 fixedNav: fixed,
                 fixedInstalled: preview?.installed,

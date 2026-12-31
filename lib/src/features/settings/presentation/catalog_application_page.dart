@@ -3,6 +3,7 @@
 // favourite/hidden toggles, and performance profile.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
@@ -154,6 +155,24 @@ class _CatalogApplicationPageState
               ),
               sectionGap,
               ConsoleSectionLabel(strings.text('Presentation')),
+              SizedBox(height: surfaces.consoleRowGap),
+              KeyedSubtree(
+                key: _scroll.keyFor(CatalogAppField.launch.index),
+                child: Touchable(
+                  target: TouchItem(
+                    TouchArea.settingsRow,
+                    SettingsRowTouch(CatalogAppField.launch.index, NavKey.a),
+                  ),
+                  child: RowControl(
+                    icon: LucideIcons.play,
+                    label: strings.text('Launch'),
+                    description: strings.text(
+                      'Start the application now (even if hidden from home)',
+                    ),
+                    focused: focusedRow == CatalogAppField.launch.index,
+                  ),
+                ),
+              ),
               SizedBox(height: surfaces.consoleRowGap),
               KeyedSubtree(
                 key: _scroll.keyFor(CatalogAppField.cover.index),

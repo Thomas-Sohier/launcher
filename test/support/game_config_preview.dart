@@ -246,6 +246,9 @@ class _ControllerPort implements ControllerProfilePort {
 
   @override
   Future<void> setGyroConfig(GyroConfig config) async {}
+
+  @override
+  Future<void> setKeyboardNav(bool enabled) async {}
 }
 
 class _DetectedEnhancement implements EnhancementPort {

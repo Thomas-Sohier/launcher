@@ -73,6 +73,9 @@ class _MutableControllerPort implements ControllerProfilePort {
 
   @override
   Future<void> setGyroConfig(GyroConfig config) async {}
+
+  @override
+  Future<void> setKeyboardNav(bool enabled) async {}
 }
 
 class _ObstacleEnhancementPort implements EnhancementPort {

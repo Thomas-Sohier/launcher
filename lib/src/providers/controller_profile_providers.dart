@@ -52,6 +52,9 @@ final class InputPlumberControllerProfile implements ControllerProfilePort {
   Future<void> setGyroConfig(GyroConfig config) =>
       _service.setGyroFallback(_toInputPlumberGyroFallback(config));
 
+  @override
+  Future<void> setKeyboardNav(bool enabled) => _service.setKeyboardNav(enabled);
+
   static InputPlumberGyroFallback? _toInputPlumberGyroFallback(
     GyroConfig config,
   ) {
@@ -165,6 +168,15 @@ class ControllerProfilesNotifier extends Notifier<ControllerProfiles> {
   Future<void> setAppGyro(String appId, GyroConfig? config) =>
       _update((p) => p.withApp(appId, p.forApp(appId).withGyro(config)));
 
+  // ignore: avoid_positional_boolean_parameters
+  Future<void> setGlobalKeyboardNav(bool? enabled) =>
+      _update((p) => p.withGlobal(p.global.withKeyboardNav(enabled)));
+
+  // ignore: avoid_positional_boolean_parameters
+  Future<void> setAppKeyboardNav(String appId, bool? enabled) => _update(
+    (p) => p.withApp(appId, p.forApp(appId).withKeyboardNav(enabled)),
+  );
+
   Future<void> resetApp(String appId) => _update((p) => p.withoutApp(appId));
 
   Future<bool> _update(
@@ -224,6 +236,7 @@ class ControllerProfileApplier {
   GamepadTarget? _appliedTarget;
   Map<String, String>? _appliedPaddles;
   GyroConfig? _appliedGyro;
+  bool? _appliedKeyboardNav;
 
   late final _writes = LatestWins<String?>(_write);
 
@@ -270,6 +283,7 @@ class ControllerProfileApplier {
     final target = profile.targetGamepad ?? fallback;
     final paddles = profile.paddleMappings;
     final gyro = profiles.gyroFor(appId);
+    final keyboardNav = profiles.keyboardNavFor(appId);
 
     if (_appliedTarget != target) {
       _appliedTarget = null;
@@ -299,6 +313,16 @@ class ControllerProfileApplier {
         'Could not apply gyro settings',
       )) {
         _appliedGyro = gyro;
+      }
+    }
+    if (_appliedKeyboardNav != keyboardNav) {
+      _appliedKeyboardNav = null;
+      if (await _attempt(
+        () => port.setKeyboardNav(keyboardNav),
+        'Failed to apply keyboard navigation ($keyboardNav)',
+        'Could not apply keyboard navigation',
+      )) {
+        _appliedKeyboardNav = keyboardNav;
       }
     }
   }

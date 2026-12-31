@@ -57,6 +57,7 @@ sealed class GameConfigItem {
     GameConfigGpuManualItem() ||
     GameConfigVramManualItem() ||
     GameConfigHdrItem() ||
+    GameConfigKeyboardNavItem() ||
     GameConfigGyroInvertYItem() => true,
     _ => false,
   };
@@ -271,6 +272,28 @@ final class GameConfigControllerTargetItem extends GameConfigItem {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is GameConfigControllerTargetItem && other.section == section;
+
+  @override
+  int get hashCode => Object.hash(runtimeType, section);
+}
+
+/// Maps D-pad / left stick to arrow keys, A to Enter and B to Escape.
+@immutable
+final class GameConfigKeyboardNavItem extends GameConfigItem {
+  const GameConfigKeyboardNavItem({super.section})
+    : super(
+        label: 'Keyboard navigation',
+        description:
+            'Maps D-pad and left stick to arrow keys, A to Enter and B to Escape',
+      );
+
+  @override
+  String get id => 'controller.keyboardNav';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is GameConfigKeyboardNavItem && other.section == section;
 
   @override
   int get hashCode => Object.hash(runtimeType, section);

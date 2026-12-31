@@ -339,7 +339,10 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   affichés à côté, **↑ / ↓** parcourent une colonne. **X** lance ou arrête la
   recherche, **Y** oublie un appareil (après confirmation). Sous InputPlumber (Legion
   Go), les manettes externes Bluetooth/USB fonctionnent en parallèle de la
-  manette intégrée (entrées hybrides avec isolation synchronisée), les boutons
+  manette intégrée (entrées hybrides avec isolation synchronisée), l'onglet
+  *Manette* d'un jeu propose une bascule **Navigation clavier** (désactivée par
+  défaut : D-pad et stick gauche → flèches, **A** → Entrée, **B** → Échap pour
+  les applis pilotées au clavier), les boutons
   spéciaux Legion sont routés exclusivement vers D-Bus sans fuite vers les jeux,
   et le remapping du bouton Guide est masqué lorsque le backend ne supporte pas
   l'apprentissage.
@@ -400,12 +403,16 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   sans quitter la liste ; ce qui a déjà sa tuile est signalé. Pour le reste,
   *Choisir un fichier…* (**Y**, ou dernière ligne) ouvre le navigateur : fichier
   exécutable ou `.desktop`. **A** sur une application ouvre sa page :
-  - *Identité* : nom, sous-titre, badge (au clavier virtuel), image
-    (**Y** la retire) ;
-  - *Lancement* : fichier (le remplacer change aussi nom, commande et dossier),
-    commande, arguments (`"deux mots"`, `\` pour échapper ; aucun shell),
-    dossier de travail (**Y** l'efface), plein
-    écran (Sway seulement) ;
+  - *Lancement* : bouton **Lancer** direct depuis la fiche (pratique si
+    l'appli est masquée de l'accueil), fichier (le remplacer change aussi nom,
+    commande et dossier), commande, arguments (`"deux mots"`, `\` pour
+    échapper ; aucun shell), dossier de travail (**Y** l'efface), plein écran
+    (Sway seulement) ;
+  - *Infos du jeu* (sous-menu) : **Jaquette** (recherche en ligne, **Y**
+    réinitialise), **Image de fond** (recherche de bannière, **Y** retire) et
+    **Identifiant du jeu** (ID Steam / SteamGridDB, utilisé automatiquement
+    pour la recherche de jaquette et de fond) ;
+  - *Identité* : nom, sous-titre, badge (au clavier virtuel) ;
   - *Comportement* : bouton Guide (*Ouvre le menu Guide*, *Revient à
     l'accueil* ou *La ferme*) et, si le menu s'ouvre, ce que devient
     l'application (*La met en pause*, *La laisse affichée* pour le streaming,

@@ -125,7 +125,10 @@ class XConnection implements X11WorkerConnection {
           data,
         );
         if (status != 0) {
-          throw X11Exception('XGetWindowProperty($property) status $status');
+          // Xlib returns 1 when _XReply fails (e.g. BadWindow on a vanished
+          // transient Qt/GLX window with our non-fatal error handler): treat as
+          // absent instead of aborting the launch.
+          return null;
         }
         final buffer = data.value;
         if (buffer == nullptr) return null;

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:switch_launcher/src/features/artwork_search/models/artwork_search_state.dart';
 import 'package:switch_launcher/src/features/settings/models/connection_entry.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_schema.dart';
 
@@ -42,6 +43,31 @@ final class CatalogApplicationSubPage extends SettingsSubPage {
 
   @override
   int get hashCode => Object.hash(catalogId, returnRow);
+}
+
+/// Applications › <Application> › Artwork: Cover & Background image.
+final class ArtworkSubPage extends SettingsSubPage {
+  const ArtworkSubPage({
+    required this.target,
+    required this.canBrowseLocal,
+    required this.parent,
+    required int returnRow,
+  }) : super(returnRow);
+
+  final ArtworkSearchTarget target;
+  final bool canBrowseLocal;
+  final SettingsSubPage parent;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ArtworkSubPage &&
+      target == other.target &&
+      canBrowseLocal == other.canBrowseLocal &&
+      parent == other.parent &&
+      returnRow == other.returnRow;
+
+  @override
+  int get hashCode => Object.hash(target, canBrowseLocal, parent, returnRow);
 }
 
 /// Applications › Add an application: the installed applications, then

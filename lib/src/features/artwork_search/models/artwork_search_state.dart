@@ -32,14 +32,17 @@ class ArtworkSearchTarget {
   int get hashCode => Object.hash(catalogId, title, manualEntryId);
 }
 
+enum ArtworkKind { cover, hero }
+
 enum ArtworkSearchStatus { loading, ready, downloading, error }
 
-/// Modal state for searching and picking an online cover image.
+/// Modal state for searching and picking an online cover or hero image.
 @immutable
 class ArtworkSearchState implements LauncherModal {
   const ArtworkSearchState({
     required this.target,
     required this.query,
+    this.kind = ArtworkKind.cover,
     this.status = ArtworkSearchStatus.loading,
     this.results = const [],
     this.selectedIndex = 0,
@@ -51,6 +54,7 @@ class ArtworkSearchState implements LauncherModal {
 
   final ArtworkSearchTarget target;
   final String query;
+  final ArtworkKind kind;
   final ArtworkSearchStatus status;
   final List<ArtworkCandidate> results;
   final int selectedIndex;
@@ -88,6 +92,7 @@ class ArtworkSearchState implements LauncherModal {
 
   ArtworkSearchState copyWith({
     String? query,
+    ArtworkKind? kind,
     ArtworkSearchStatus? status,
     List<ArtworkCandidate>? results,
     int? selectedIndex,
@@ -97,6 +102,7 @@ class ArtworkSearchState implements LauncherModal {
   }) => ArtworkSearchState(
     target: target,
     query: query ?? this.query,
+    kind: kind ?? this.kind,
     status: status ?? this.status,
     results: results ?? this.results,
     selectedIndex: selectedIndex ?? this.selectedIndex,
@@ -109,6 +115,7 @@ class ArtworkSearchState implements LauncherModal {
       other is ArtworkSearchState &&
       other.target == target &&
       other.query == query &&
+      other.kind == kind &&
       other.status == status &&
       listEquals(other.results, results) &&
       other.selectedIndex == selectedIndex &&
@@ -119,6 +126,7 @@ class ArtworkSearchState implements LauncherModal {
   int get hashCode => Object.hash(
     target,
     query,
+    kind,
     status,
     Object.hashAll(results),
     selectedIndex,

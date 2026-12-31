@@ -13,6 +13,7 @@ import 'package:switch_launcher/src/shared/editing/row_editor.dart';
 
 /// The rows of the sub-page, in order.
 enum ApplicationField {
+  launch,
   image,
   favorite,
   hidden,
@@ -32,6 +33,9 @@ enum ApplicationField {
 
 /// What A does on a row.
 enum ApplicationRowKind {
+  /// Launches the application immediately (useful when hidden from home).
+  launch,
+
   /// Asks for a text with the virtual keyboard.
   text,
 
@@ -164,11 +168,18 @@ bool _hidden(MenuEntry entry, Settings settings) =>
     settings.home.hiddenEntryIds.contains(manualCatalogId(entry.id));
 
 final List<ApplicationRowDef> kApplicationRows = List.unmodifiable([
+  const ApplicationRowDef(
+    ApplicationField.launch,
+    ApplicationRowKind.launch,
+    'Launch',
+    section: 'Presentation',
+    icon: LucideIcons.play,
+    description: 'Start the application now (even if hidden from home)',
+  ),
   ApplicationRowDef(
     ApplicationField.image,
     ApplicationRowKind.coverMenu,
     'Game info',
-    section: 'Presentation',
     icon: LucideIcons.info,
     describe: (e) => e.icon == null
         ? 'Search online (Steam / SteamGridDB) or choose a local image'
@@ -287,4 +298,4 @@ final List<ApplicationRowDef> kApplicationRows = List.unmodifiable([
 
 /// Rows of a [CatalogApplicationSubPage] (auto-detected Steam, Flatpak,
 /// emulation, or local game folder title).
-enum CatalogAppField { cover, favorite, hidden, performance }
+enum CatalogAppField { launch, cover, favorite, hidden, performance }

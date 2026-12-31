@@ -13,6 +13,7 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_network/launcher_network.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/features/artwork_search/models/artwork_search_state.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/installed_applications.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
@@ -288,6 +289,7 @@ class SettingsNavNotifier extends _SettingsNavBase
     CatalogApplicationSubPage(:final catalogId) => _catalogApplicationRows(
       catalogId,
     ),
+    ArtworkSubPage() => const [0, 1, 2],
   };
 
   List<int> _catalogApplicationRows(String catalogId) {
@@ -313,6 +315,10 @@ class SettingsNavNotifier extends _SettingsNavBase
     switch (state.subPage) {
       case ApplicationSubPage(:final id, :final returnRow)
           when config.entryById(id) == null:
+      case ArtworkSubPage(
+            parent: ApplicationSubPage(:final id, :final returnRow),
+          )
+          when config.entryById(id) == null:
         // Whatever was asked about it goes with it.
         ref.read(textEntryProvider.notifier).cancel();
         ref.read(filePanelProvider.notifier).hide();
@@ -328,6 +334,7 @@ class SettingsNavNotifier extends _SettingsNavBase
         _clampRow(config.allEntries.length);
       case ApplicationSubPage():
       case CatalogApplicationSubPage():
+      case ArtworkSubPage():
       case AddApplicationSubPage():
       case GameConfigSubPage():
       case ConnectionsSubPage():

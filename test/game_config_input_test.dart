@@ -159,6 +159,9 @@ class _Pad implements ControllerProfilePort {
 
   @override
   Future<void> setGyroConfig(GyroConfig config) => _write();
+
+  @override
+  Future<void> setKeyboardNav(bool enabled) => _write();
 }
 
 CatalogApplication _of(CatalogSourceKind kind, String id) =>
@@ -484,6 +487,62 @@ void main() {
       expect(c.read(toastProvider)?.isError, isTrue);
       expect(c.read(controllerProfilesProvider).global.targetGamepad, isNull);
     });
+
+    test(
+      'Keyboard navigation toggles on/off and Y resets the per-game override',
+      () async {
+        final c = await start();
+        final press = keys(c);
+        c.read(shellControllerProvider.notifier).openGameConfig(game: prey);
+        focus(c, (item) => item is GameConfigKeyboardNavItem);
+
+        // Default is false and not overridden.
+        var row = c
+            .read(gameConfigValuesProvider)
+            .rowOf(const GameConfigKeyboardNavItem());
+        expect(row.value, isFalse);
+        expect(row.overridden, isFalse);
+
+        // A toggles it on for this game.
+        press(NavKey.a);
+        await pumpEventQueue();
+        expect(
+          c.read(controllerProfilesProvider).apps[prey.id]?.keyboardNav,
+          isTrue,
+        );
+        row = c
+            .read(gameConfigValuesProvider)
+            .rowOf(const GameConfigKeyboardNavItem());
+        expect(row.value, isTrue);
+        expect(row.overridden, isTrue);
+
+        // A toggles it off (explicit false override).
+        press(NavKey.a);
+        await pumpEventQueue();
+        expect(
+          c.read(controllerProfilesProvider).apps[prey.id]?.keyboardNav,
+          isFalse,
+        );
+        row = c
+            .read(gameConfigValuesProvider)
+            .rowOf(const GameConfigKeyboardNavItem());
+        expect(row.value, isFalse);
+        expect(row.overridden, isTrue);
+
+        // Y resets the per-game override back to null (inherits global).
+        press(NavKey.y);
+        await pumpEventQueue();
+        expect(
+          c.read(controllerProfilesProvider).apps[prey.id]?.keyboardNav,
+          isNull,
+        );
+        row = c
+            .read(gameConfigValuesProvider)
+            .rowOf(const GameConfigKeyboardNavItem());
+        expect(row.value, isFalse);
+        expect(row.overridden, isFalse);
+      },
+    );
 
     test('Y restores one row, A one line of the summary, X all', () async {
       final c = await start(

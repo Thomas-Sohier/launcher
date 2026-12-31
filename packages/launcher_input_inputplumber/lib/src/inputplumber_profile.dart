@@ -6,6 +6,10 @@
 /// cleanly replaced or removed on re-patch.
 const String gyroFallbackEntryPrefix = 'Gyro Fallback';
 
+/// Name prefix used for managed keyboard navigation entries so they can be
+/// cleanly replaced or removed on re-patch.
+const String keyboardNavEntryPrefix = 'Keyboard Nav';
+
 const Set<String> _supportedGyroModes = {'mouse', 'right_stick'};
 
 const Set<String> _supportedGyroActivations = {
@@ -47,6 +51,27 @@ const _managedMappings = <({String name, String button, String dbus})>[
 
 final _managedButtons = {for (final m in _managedMappings) m.button};
 
+const _keyboardNavButtonMappings = <({String button, String key})>[
+  (button: 'DPadUp', key: 'KeyUp'),
+  (button: 'DPadDown', key: 'KeyDown'),
+  (button: 'DPadLeft', key: 'KeyLeft'),
+  (button: 'DPadRight', key: 'KeyRight'),
+  (button: 'South', key: 'KeyEnter'),
+  (button: 'East', key: 'KeyEsc'),
+];
+
+final _keyboardNavButtons = {
+  for (final m in _keyboardNavButtonMappings) m.button,
+};
+
+const _keyboardNavAxisMappings =
+    <({String label, String direction, String key})>[
+  (label: 'Up', direction: 'up', key: 'KeyUp'),
+  (label: 'Down', direction: 'down', key: 'KeyDown'),
+  (label: 'Left', direction: 'left', key: 'KeyLeft'),
+  (label: 'Right', direction: 'right', key: 'KeyRight'),
+];
+
 final _mappingKeyPattern = RegExp(r'^mapping:\s*(?:#.*)?$');
 final _emptyMappingPattern = RegExp(r'^mapping:\s*\[\s*\](?:\s*#.*)?$');
 final _listItemPattern = RegExp(r'^(\s*)-(\s+.*)?$');
@@ -64,6 +89,7 @@ final _buttonValuePattern = RegExp(
 String _buildMinimalProfile({
   List<MapEntry<String, String>> paddleMappings = const [],
   InputPlumberGyroFallback? gyroFallback,
+  bool keyboardNav = false,
 }) {
   final buffer = StringBuffer()
     ..writeln('version: 1')
@@ -79,6 +105,9 @@ String _buildMinimalProfile({
   if (gyroFallback != null) {
     _writeGyroFallbackMapping(buffer, gyroFallback, indent: '  ');
   }
+  if (keyboardNav) {
+    _writeKeyboardNavMappings(buffer, indent: '  ');
+  }
   return buffer.toString();
 }
 
@@ -87,6 +116,7 @@ String _buildMinimalProfile({
 /// - `Gamepad:Button:QuickAccess` -> `target_events: [{ dbus: ui_quick }]`
 /// - any custom [paddleMappings] (`source paddle` -> `target gamepad button`)
 /// - optional [gyroFallback] (`mouse` or `right_stick` mapping)
+/// - optional [keyboardNav] (D-pad & left stick -> arrows, A -> Enter, B -> Esc)
 ///
 /// All other mappings and top-level keys from [baseYaml] are preserved verbatim.
 /// Calling this function on its own output produces the same result.
@@ -94,18 +124,21 @@ String patchInputPlumberProfile(
   String? baseYaml, {
   Map<String, String> paddleMappings = const {},
   InputPlumberGyroFallback? gyroFallback,
+  bool keyboardNav = false,
 }) {
   final validatedPaddles = _validatedPaddleEntries(paddleMappings);
   final validatedGyro = _validateGyroFallback(gyroFallback);
   final buttonsToRemove = <String>{
     ..._managedButtons,
     for (final entry in validatedPaddles) entry.key,
+    if (keyboardNav) ..._keyboardNavButtons,
   };
 
   if (baseYaml == null || baseYaml.trim().isEmpty) {
     return _buildMinimalProfile(
       paddleMappings: validatedPaddles,
       gyroFallback: validatedGyro,
+      keyboardNav: keyboardNav,
     );
   }
 
@@ -140,6 +173,9 @@ String patchInputPlumberProfile(
     if (validatedGyro != null) {
       _writeGyroFallbackMapping(buffer, validatedGyro, indent: '  ');
     }
+    if (keyboardNav) {
+      _writeKeyboardNavMappings(buffer, indent: '  ');
+    }
     return hadTrailingNewline
         ? buffer.toString()
         : _trimTrailingNewline(buffer.toString());
@@ -161,7 +197,8 @@ String patchInputPlumberProfile(
   final kept = <List<String>>[
     for (final item in parsed.items)
       if (!_isButtonInSetItem(item, buttonsToRemove) &&
-          !_isGyroFallbackItem(item))
+          !_isGyroFallbackItem(item) &&
+          !_isKeyboardNavItem(item))
         item,
   ];
   final itemIndent = parsed.itemIndent ?? '  ';
@@ -187,6 +224,9 @@ String patchInputPlumberProfile(
   }
   if (validatedGyro != null) {
     _writeGyroFallbackMapping(buffer, validatedGyro, indent: itemIndent);
+  }
+  if (keyboardNav) {
+    _writeKeyboardNavMappings(buffer, indent: itemIndent);
   }
   for (final line in parsed.trailingLines) {
     buffer.writeln(line);
@@ -315,6 +355,52 @@ bool _isGyroFallbackItem(List<String> itemLines) {
   for (final line in itemLines.skip(1)) {
     final trimmed = line.trim();
     if (_gyroNamePattern.hasMatch(trimmed)) return true;
+  }
+  return false;
+}
+
+void _writeKeyboardNavMappings(
+  StringBuffer buffer, {
+  required String indent,
+}) {
+  for (final entry in _keyboardNavButtonMappings) {
+    buffer
+      ..writeln('$indent- name: $keyboardNavEntryPrefix ${entry.button}')
+      ..writeln('$indent  source_event:')
+      ..writeln('$indent    gamepad:')
+      ..writeln('$indent      button: ${entry.button}')
+      ..writeln('$indent  target_events:')
+      ..writeln('$indent    - keyboard: ${entry.key}');
+  }
+  for (final entry in _keyboardNavAxisMappings) {
+    buffer
+      ..writeln(
+        '$indent- name: $keyboardNavEntryPrefix LeftStick ${entry.label}',
+      )
+      ..writeln('$indent  source_event:')
+      ..writeln('$indent    gamepad:')
+      ..writeln('$indent      axis:')
+      ..writeln('$indent        name: LeftStick')
+      ..writeln('$indent        direction: ${entry.direction}')
+      ..writeln('$indent        deadzone: 0.35')
+      ..writeln('$indent  target_events:')
+      ..writeln('$indent    - keyboard: ${entry.key}');
+  }
+}
+
+final _keyboardNavNamePattern = RegExp(
+  r'''^name:\s*['"]?Keyboard Nav\b''',
+);
+
+bool _isKeyboardNavItem(List<String> itemLines) {
+  if (itemLines.isEmpty) return false;
+  final match = _listItemPattern.firstMatch(itemLines.first);
+  if (match == null) return false;
+  final firstRest = (match.group(2) ?? '').trimLeft();
+  if (_keyboardNavNamePattern.hasMatch(firstRest)) return true;
+  for (final line in itemLines.skip(1)) {
+    final trimmed = line.trim();
+    if (_keyboardNavNamePattern.hasMatch(trimmed)) return true;
   }
   return false;
 }

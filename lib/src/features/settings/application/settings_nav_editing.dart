@@ -22,6 +22,7 @@ mixin _SettingsNavEditing on _SettingsNavBase {
         state.row?.editor != null || state.row?.machineEditor != null,
       ApplicationSubPage() => kApplicationRows[cursor.rowIndex].editor != null,
       CatalogApplicationSubPage() ||
+      ArtworkSubPage() ||
       AddApplicationSubPage() ||
       GameFoldersSubPage() ||
       GameConfigSubPage() ||
@@ -72,6 +73,7 @@ mixin _SettingsNavEditing on _SettingsNavBase {
               );
       case AddApplicationSubPage():
       case CatalogApplicationSubPage():
+      case ArtworkSubPage():
       case GameFoldersSubPage():
       case GameConfigSubPage():
       case ConnectionsSubPage():

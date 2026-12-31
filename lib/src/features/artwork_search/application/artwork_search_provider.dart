@@ -9,6 +9,7 @@ import 'package:switch_launcher/src/features/artwork_search/application/game_met
 import 'package:switch_launcher/src/features/artwork_search/application/online_artwork_search.dart';
 import 'package:switch_launcher/src/features/artwork_search/models/artwork_candidate.dart';
 import 'package:switch_launcher/src/features/artwork_search/models/artwork_search_state.dart';
+import 'package:switch_launcher/src/features/artwork_search/models/game_metadata.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
@@ -53,13 +54,28 @@ class ArtworkSearchController {
   final Ref _ref;
   int _generation = 0;
 
-  /// Opens the cover search modal for [target]. For Steam catalogue titles
-  /// (`steam:<appId>`), starts directly from the exact AppID for zero-noise
-  /// results; otherwise searches by title.
+  String _initialQueryFor(
+    ArtworkSearchTarget target, {
+    required String apiKey,
+  }) {
+    final existing = _ref.read(gameMetadataProvider).value?[target.catalogId];
+    if (existing?.steamAppId case final steamId?) return 'steam:$steamId';
+    if (apiKey.isNotEmpty) {
+      if (existing?.steamGridDbId case final sgdbId?) return 'sgdb:$sgdbId';
+    }
+    if (RegExp(r'^steam:(\d+)$').hasMatch(target.catalogId)) {
+      return target.catalogId;
+    }
+    if (existing?.steamGridDbId case final sgdbId?) return 'sgdb:$sgdbId';
+    return target.title.trim();
+  }
+
+  /// Opens the cover search modal for [target]. Uses any configured provider
+  /// ID (`steam:<appId>` or `sgdb:<gameId>`) from metadata or Steam catalogue
+  /// IDs for zero-noise results; otherwise searches by title.
   void open(ArtworkSearchTarget target) {
-    final steamMatch = RegExp(r'^steam:(\d+)$').firstMatch(target.catalogId);
-    final query = steamMatch != null ? target.catalogId : target.title.trim();
     final apiKey = _ref.read(settingsProvider).sources.steamGridDbApiKey;
+    final query = _initialQueryFor(target, apiKey: apiKey);
     _ref
         .read(modalProvider.notifier)
         .show(
@@ -70,6 +86,57 @@ class ArtworkSearchController {
           ),
         );
     unawaited(_runSearch(query, apiKey: apiKey));
+  }
+
+  /// Opens the widescreen hero/background search modal for [target].
+  void openHero(ArtworkSearchTarget target) {
+    final apiKey = _ref.read(settingsProvider).sources.steamGridDbApiKey;
+    final query = _initialQueryFor(target, apiKey: apiKey);
+    _ref
+        .read(modalProvider.notifier)
+        .show(
+          ArtworkSearchState(
+            target: target,
+            query: query,
+            kind: ArtworkKind.hero,
+            usingSteamGridDb: apiKey.isNotEmpty,
+          ),
+        );
+    unawaited(_runSearch(query, apiKey: apiKey, kind: ArtworkKind.hero));
+  }
+
+  /// Removes the cached hero/background image path from metadata for
+  /// [catalogId] while preserving all other metadata fields.
+  Future<void> clearHero(String catalogId) async {
+    final currentMap =
+        _ref.read(gameMetadataProvider).value ??
+        await _ref.read(gameMetadataProvider.future);
+    if (!_ref.mounted) return;
+    final existing = currentMap?[catalogId];
+    if (existing != null && existing.heroPath != null) {
+      await _ref
+          .read(gameMetadataProvider.notifier)
+          .put(
+            catalogId,
+            GameMetadata(
+              title: existing.title,
+              summary: existing.summary,
+              genres: existing.genres,
+              developers: existing.developers,
+              publishers: existing.publishers,
+              releaseYear: existing.releaseYear,
+              metacriticScore: existing.metacriticScore,
+              controllerSupport: existing.controllerSupport,
+              steamAppId: existing.steamAppId,
+              steamGridDbId: existing.steamGridDbId,
+              fetchedAt: existing.fetchedAt,
+            ),
+          );
+    }
+    if (!_ref.mounted) return;
+    _ref
+        .read(toastProvider.notifier)
+        .show(_ref.read(stringsProvider).text('Background removed'));
   }
 
   /// Opens the virtual keyboard first so the user can target a specific game
@@ -113,7 +180,11 @@ class ArtworkSearchController {
         .read(textEntryProvider.notifier)
         .open(
           TextEntryRequest(
-            title: strings.text('Search cover online'),
+            title: strings.text(
+              current.kind == ArtworkKind.hero
+                  ? 'Search background online'
+                  : 'Search cover online',
+            ),
             placeholder: strings.text('Title, Steam ID or sgdb:ID'),
             initialText: current.query,
             maxLength: 80,
@@ -130,6 +201,7 @@ class ArtworkSearchController {
         .show(
           latest.copyWith(
             query: nextQuery,
+            kind: current.kind,
             status: ArtworkSearchStatus.loading,
             results: const [],
             selectedIndex: 0,
@@ -137,17 +209,19 @@ class ArtworkSearchController {
             usingSteamGridDb: apiKey.isNotEmpty,
           ),
         );
-    await _runSearch(nextQuery, apiKey: apiKey);
+    await _runSearch(nextQuery, apiKey: apiKey, kind: current.kind);
   }
 
   /// Downloads the currently highlighted candidate, stores it under the
-  /// configuration's `covers/` folder, assigns it to the target app/game, and
-  /// fetches & caches full game metadata + hero banner in the background.
+  /// configuration's `covers/` or `heroes/` folder, and assigns it to the
+  /// target app/game. For covers, also fetches & caches full game metadata +
+  /// hero banner in the background.
   Future<void> applySelected() async {
     final current = _ref.read(artworkSearchModalProvider);
     final candidate = current?.selectedCandidate;
     if (current == null || candidate == null || current.busy) return;
 
+    final isHero = current.kind == ArtworkKind.hero;
     final strings = _ref.read(stringsProvider);
     _ref
         .read(modalProvider.notifier)
@@ -180,13 +254,19 @@ class ArtworkSearchController {
       }
       _ref
           .read(toastProvider.notifier)
-          .error(strings.text('Could not download the cover'));
+          .error(
+            strings.text(
+              isHero
+                  ? 'Could not download the background'
+                  : 'Could not download the cover',
+            ),
+          );
       return;
     }
 
     final configDir = p.dirname(_ref.read(configLoaderProvider).configPath);
-    final coversDir = p.join(configDir, 'covers');
-    final savedPath = await cacheArtworkBytes(coversDir, bytes);
+    final cacheDir = p.join(configDir, isHero ? 'heroes' : 'covers');
+    final savedPath = await cacheArtworkBytes(cacheDir, bytes);
     if (!_ref.mounted) return;
 
     if (savedPath == null) {
@@ -198,7 +278,45 @@ class ArtworkSearchController {
       }
       _ref
           .read(toastProvider.notifier)
-          .error(strings.text('Could not save the cover'));
+          .error(
+            strings.text(
+              isHero
+                  ? 'Could not save the background'
+                  : 'Could not save the cover',
+            ),
+          );
+      return;
+    }
+
+    if (isHero) {
+      final currentMap =
+          _ref.read(gameMetadataProvider).value ??
+          await _ref.read(gameMetadataProvider.future);
+      if (!_ref.mounted) return;
+      final existing = currentMap?[current.target.catalogId];
+      final updated = existing != null
+          ? existing.copyWith(
+              heroPath: savedPath,
+              steamAppId: existing.steamAppId ?? candidate.steamAppId,
+              steamGridDbId: existing.steamGridDbId ?? candidate.steamGridDbId,
+            )
+          : GameMetadata(
+              title: current.target.title,
+              steamAppId: candidate.steamAppId,
+              steamGridDbId: candidate.steamGridDbId,
+              heroPath: savedPath,
+              fetchedAt: DateTime.now().toUtc(),
+            );
+      await _ref
+          .read(gameMetadataProvider.notifier)
+          .put(current.target.catalogId, updated);
+      if (!_ref.mounted) return;
+      if (_ref.read(artworkSearchModalProvider)?.target == current.target) {
+        _ref.read(modalProvider.notifier).hide();
+      }
+      _ref
+          .read(toastProvider.notifier)
+          .show(strings.text('Background updated'));
       return;
     }
 
@@ -525,16 +643,21 @@ class ArtworkSearchController {
     }
   }
 
-  Future<void> _runSearch(String query, {required String apiKey}) async {
+  Future<void> _runSearch(
+    String query, {
+    required String apiKey,
+    ArtworkKind kind = ArtworkKind.cover,
+  }) async {
     final token = ++_generation;
     if (query.isEmpty) {
       _finishSearch(token, results: const []);
       return;
     }
     try {
-      final results = await _ref
-          .read(artworkSearchPortProvider)
-          .search(query, steamGridDbApiKey: apiKey);
+      final port = _ref.read(artworkSearchPortProvider);
+      final results = kind == ArtworkKind.hero
+          ? await port.searchHeroes(query, steamGridDbApiKey: apiKey)
+          : await port.search(query, steamGridDbApiKey: apiKey);
       _finishSearch(token, results: results);
     } catch (error) {
       _finishSearch(token, error: '$error');

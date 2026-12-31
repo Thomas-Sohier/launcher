@@ -52,6 +52,14 @@ class ControllerProfileEditor {
         : _profiles.setAppGyro(appId, config),
   );
 
+  // ignore: avoid_positional_boolean_parameters
+  Future<bool> setKeyboardNav(String? appId, bool? enabled) => _thenApply(
+    appId,
+    appId == null
+        ? _profiles.setGlobalKeyboardNav(enabled)
+        : _profiles.setAppKeyboardNav(appId, enabled),
+  );
+
   /// Next or previous mode from the effective one, wrapping.
   Future<void> cycleGyroMode(String? appId, int delta) {
     final gyro = _ref.read(controllerProfilesProvider).gyroFor(appId);

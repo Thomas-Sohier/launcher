@@ -100,6 +100,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   BaseProfile _baseProfile = const BaseProfileUnread();
   Map<String, String> _paddleMappings = const {};
   InputPlumberGyroFallback? _gyroFallback;
+  bool _keyboardNav = false;
 
   int _modeRequestSeq = 0;
   Future<void> _modeQueue = Future.value();
@@ -210,11 +211,13 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     }
   }
 
-  /// Le profil d'origine avec les palettes et le gyro courants.
+  /// Le profil d'origine avec les palettes, le gyro et la navigation clavier
+  /// courants.
   String _patched(BaseProfileRead base) => patchInputPlumberProfile(
         base.yaml,
         paddleMappings: _paddleMappings,
         gyroFallback: _gyroFallback,
+        keyboardNav: _keyboardNav,
       );
 
   /// Change le type de manette virtuelle exposée (ex. `xb360` ou `ds5`).
@@ -271,18 +274,25 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
 
   /// Remplace les palettes arrière (palette -> bouton) et recharge le profil.
   Future<void> setPaddleMappings(Map<String, String> mappings) =>
-      _updateProfile(Map.unmodifiable(mappings), _gyroFallback);
+      _updateProfile(Map.unmodifiable(mappings), _gyroFallback, _keyboardNav);
 
   /// Remplace le gyro fallback (vers la souris ou le stick droit, `null` pour
   /// le retirer) et recharge le profil.
   Future<void> setGyroFallback(InputPlumberGyroFallback? fallback) =>
-      _updateProfile(_paddleMappings, fallback);
+      _updateProfile(_paddleMappings, fallback, _keyboardNav);
+
+  /// Active ou désactive le profil de navigation clavier (croix et stick
+  /// gauche -> flèches, A -> Entrée, B -> Échap) et recharge le profil.
+  // ignore: avoid_positional_boolean_parameters
+  Future<void> setKeyboardNav(bool enabled) =>
+      _updateProfile(_paddleMappings, _gyroFallback, enabled);
 
   /// Re-patche le profil d'origine et le recharge, sauf si le service l'a
   /// déjà tel quel.
   Future<void> _updateProfile(
     Map<String, String> paddleMappings,
     InputPlumberGyroFallback? gyroFallback,
+    bool keyboardNav,
   ) async {
     final previous = switch (_baseProfile) {
       final BaseProfileRead base => _patched(base),
@@ -296,9 +306,11 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       },
       paddleMappings: paddleMappings,
       gyroFallback: gyroFallback,
+      keyboardNav: keyboardNav,
     );
     _paddleMappings = paddleMappings;
     _gyroFallback = gyroFallback;
+    _keyboardNav = keyboardNav;
     if (_life is! ServiceRunning) return;
     // Voir [_loadLauncherProfile].
     final settings = _settings;

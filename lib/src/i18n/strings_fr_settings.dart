@@ -452,4 +452,17 @@ const _frSettings = <String, String>{
   'Library synced': 'Bibliothèque synchronisée',
   'Library already up to date': 'Bibliothèque déjà à jour',
   'Nothing to sync': 'Rien à synchroniser',
+  'Artwork': 'Images',
+  'Cover': 'Jaquette',
+  'Background image': 'Image de fond',
+  'Search background online': 'Rechercher un fond en ligne',
+  'Background updated': 'Image de fond mise à jour',
+  'Background removed': 'Image de fond retirée',
+  'Game ID': 'Identifiant du jeu',
+  'Launch': 'Lancer',
+  'Start the application now (even if hidden from home)':
+      'Démarrer l’application maintenant (même masquée de l’accueil)',
+  'Keyboard navigation': 'Navigation clavier',
+  'Maps D-pad and left stick to arrow keys, A to Enter and B to Escape':
+      'D-pad et stick gauche → flèches, A → Entrée, B → Échap',
 };

@@ -4,6 +4,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/artwork_search/application/game_metadata_store.dart';
 import 'package:switch_launcher/src/features/catalog/application/installed_applications.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_hints.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
@@ -63,12 +64,44 @@ final settingsHintsProvider = Provider.autoDispose<ValueList<SettingsHint>>(
         ),
         null => false,
       },
+      canClearArtwork: switch (nav) {
+        SettingsNavState(
+          subPage: ArtworkSubPage(:final target),
+          :final rowIndex?,
+        ) =>
+          switch (rowIndex) {
+            0 =>
+              target.manualEntryId != null
+                  ? ref.watch(
+                      configProvider.select(
+                        (c) =>
+                            c.value?.entryById(target.manualEntryId!)?.icon !=
+                            null,
+                      ),
+                    )
+                  : ref.watch(
+                      settingsProvider.select(
+                        (s) => s.sources.customArtworks.containsKey(
+                          target.catalogId,
+                        ),
+                      ),
+                    ),
+            1 => ref.watch(
+              gameMetadataProvider.select(
+                (m) => (m.value?[target.catalogId]?.heroPath ?? '').isNotEmpty,
+              ),
+            ),
+            _ => false,
+          },
+        _ => false,
+      },
     );
   },
 );
 
 bool _needsSettings(SettingsNavState nav) => switch (nav.subPage) {
   AddApplicationSubPage() ||
+  ArtworkSubPage() ||
   WifiNetworkSubPage() ||
   ConnectionsSubPage() ||
   LogViewerSubPage() ||
@@ -103,7 +136,16 @@ ValueList<SettingsHint> settingsHints(
   WifiPage? wifiPage,
   InstalledApplication? installed,
   bool unavailable = false,
+  bool canClearArtwork = false,
 }) {
+  if (nav.subPage is ArtworkSubPage) {
+    final action = nav.rowIndex == 2 ? 'Edit' : 'Choose';
+    return ValueList([
+      (button: 'A', label: strings.text(action)),
+      if (canClearArtwork) (button: 'Y', label: strings.text('Clear')),
+      (button: 'B', label: strings.text('Back')),
+    ]);
+  }
   if (nav.subPage is AddApplicationSubPage) {
     return ValueList([
       if (installed == null)
@@ -247,6 +289,7 @@ String? _actionLabel(
       final row = kApplicationRows.elementAtOrNull(rowIndex);
       if (row == null) return null;
       return switch (row.kind) {
+        ApplicationRowKind.launch => 'Launch',
         ApplicationRowKind.text => 'Edit',
         ApplicationRowKind.browse => 'Choose',
         ApplicationRowKind.coverMenu => 'Open',
@@ -259,12 +302,14 @@ String? _actionLabel(
       final field = CatalogAppField.values.elementAtOrNull(rowIndex);
       if (field == null) return null;
       return switch (field) {
+        CatalogAppField.launch => 'Launch',
         CatalogAppField.cover => 'Open',
         CatalogAppField.favorite || CatalogAppField.hidden => 'Change',
         CatalogAppField.performance => 'Open',
       };
     case GameFoldersSubPage():
       return rowIndex == 0 ? 'Add' : 'Remove';
+    case ArtworkSubPage():
     case AddApplicationSubPage():
     case GameConfigSubPage():
     case ConnectionsSubPage():

@@ -10,8 +10,8 @@ import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/artwork_search/application/artwork_search_provider.dart';
+import 'package:switch_launcher/src/features/artwork_search/application/game_metadata_store.dart';
 import 'package:switch_launcher/src/features/artwork_search/models/artwork_search_state.dart';
-import 'package:switch_launcher/src/features/artwork_search/models/cover_actions_state.dart';
 import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_actions.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/installed_applications.dart';
@@ -30,6 +30,7 @@ import 'package:switch_launcher/src/features/settings/application/settings_row_d
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/models/wifi_band_state.dart';
 import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/diagnostics_providers.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
@@ -142,6 +143,26 @@ class SettingsInput extends ShellInput {
                   catalogId,
                   CatalogAppField.values[rowIndex],
                 );
+              case ArtworkSubPage(:final target):
+                if (rowIndex == 0) {
+                  sfx(SoundEffect.select);
+                  ref.read(artworkSearchControllerProvider).open(target);
+                } else if (rowIndex == 1) {
+                  sfx(SoundEffect.select);
+                  ref.read(artworkSearchControllerProvider).openHero(target);
+                } else if (rowIndex == 2) {
+                  sfx(SoundEffect.select);
+                  run(
+                    ref
+                        .read(artworkSearchControllerProvider)
+                        .mapProviderId(
+                          catalogId: target.catalogId,
+                          title: target.title,
+                        ),
+                  );
+                } else {
+                  sfx(SoundEffect.boundary);
+                }
               case AddApplicationSubPage():
                 _addApplication(rowIndex);
               case GameFoldersSubPage():
@@ -200,6 +221,59 @@ class SettingsInput extends ShellInput {
               run(
                 ref.read(settingsActionsProvider).clearCustomCover(catalogId),
               );
+            } else {
+              sfx(SoundEffect.boundary);
+            }
+          case ContentCursor(
+            :final rowIndex,
+            subPage: ArtworkSubPage(:final target),
+          ):
+            if (rowIndex == 0) {
+              if (target.manualEntryId case final id?) {
+                final hasIcon =
+                    ref.read(configProvider).value?.entryById(id)?.icon != null;
+                if (hasIcon) {
+                  sfx(SoundEffect.select);
+                  run(
+                    ref
+                        .read(settingsActionsProvider)
+                        .clearApplicationValue(id, ApplicationField.image),
+                  );
+                } else {
+                  sfx(SoundEffect.boundary);
+                }
+              } else if (ref
+                  .read(settingsProvider)
+                  .sources
+                  .customArtworks
+                  .containsKey(target.catalogId)) {
+                sfx(SoundEffect.select);
+                run(
+                  ref
+                      .read(settingsActionsProvider)
+                      .clearCustomCover(target.catalogId),
+                );
+              } else {
+                sfx(SoundEffect.boundary);
+              }
+            } else if (rowIndex == 1) {
+              final hasHero =
+                  (ref
+                              .read(gameMetadataProvider)
+                              .value?[target.catalogId]
+                              ?.heroPath ??
+                          '')
+                      .isNotEmpty;
+              if (hasHero) {
+                sfx(SoundEffect.select);
+                run(
+                  ref
+                      .read(artworkSearchControllerProvider)
+                      .clearHero(target.catalogId),
+                );
+              } else {
+                sfx(SoundEffect.boundary);
+              }
             } else {
               sfx(SoundEffect.boundary);
             }
@@ -532,6 +606,11 @@ class SettingsInput extends ShellInput {
     final actions = ref.read(settingsActionsProvider);
     sfx(SoundEffect.select);
     switch (row.kind) {
+      case ApplicationRowKind.launch:
+        final ctrl = ref.read(appControllerProvider);
+        if (ctrl == null) return sfx(SoundEffect.boundary);
+        _routes.leaveSettings();
+        run(ctrl.launch(entry.toCatalogApplication()));
       case ApplicationRowKind.text:
         run(actions.editApplicationText(id, row));
       case ApplicationRowKind.browse:
@@ -543,17 +622,16 @@ class SettingsInput extends ShellInput {
           }, target: id),
         );
       case ApplicationRowKind.coverMenu:
-        modal.show(
-          CoverActionsState(
-            target: ArtworkSearchTarget(
-              catalogId: manualCatalogId(id),
-              title: entry.title,
-              manualEntryId: id,
-            ),
-            canBrowseLocal: true,
-            canResetCover: entry.icon != null,
-          ),
-        );
+        ref
+            .read(settingsNavProvider.notifier)
+            .openArtwork(
+              target: ArtworkSearchTarget(
+                catalogId: manualCatalogId(id),
+                title: entry.title,
+                manualEntryId: id,
+              ),
+              canBrowseLocal: true,
+            );
       case ApplicationRowKind.choice:
         ref
             .read(settingsNavProvider.notifier)
@@ -578,19 +656,18 @@ class SettingsInput extends ShellInput {
     final actions = ref.read(settingsActionsProvider);
     sfx(SoundEffect.select);
     switch (field) {
+      case CatalogAppField.launch:
+        final ctrl = ref.read(appControllerProvider);
+        if (ctrl == null) return sfx(SoundEffect.boundary);
+        _routes.leaveSettings();
+        run(ctrl.launch(app));
       case CatalogAppField.cover:
-        final hasCustomCover = ref
-            .read(settingsProvider)
-            .sources
-            .customArtworks
-            .containsKey(app.id);
-        modal.show(
-          CoverActionsState(
-            target: ArtworkSearchTarget(catalogId: app.id, title: app.title),
-            canBrowseLocal: false,
-            canResetCover: hasCustomCover,
-          ),
-        );
+        ref
+            .read(settingsNavProvider.notifier)
+            .openArtwork(
+              target: ArtworkSearchTarget(catalogId: app.id, title: app.title),
+              canBrowseLocal: false,
+            );
       case CatalogAppField.favorite:
         run(actions.toggleFavorite(app.id));
       case CatalogAppField.hidden:

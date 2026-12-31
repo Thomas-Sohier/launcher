@@ -198,6 +198,7 @@ List<GameConfigItem> buildGameConfigCategoryItems(
           : includeGyroFallbackDetails;
       return ValueList([
         const GameConfigControllerTargetItem(section: 'Virtual controller'),
+        const GameConfigKeyboardNavItem(),
         if (gyroCapabilities.supportsActivation)
           const GameConfigGyroModeItem(section: 'Gyroscope')
         else
@@ -420,6 +421,17 @@ List<GameConfigOverrideEntry> buildGameConfigOverrides({
         gamepadTargetLabel(target),
         gamepadTargetLabel(globalTarget ?? GamepadTarget.xb360),
         label: 'Virtual controller',
+      );
+    }
+
+    if (controllerOverride.keyboardNav case final keyboardNav?) {
+      String text({required bool on}) => strings.switchState(on: on);
+      add(
+        category,
+        const GameConfigKeyboardNavItem(),
+        LucideIcons.gamepad2,
+        text(on: keyboardNav),
+        text(on: globalController?.keyboardNav ?? false),
       );
     }
 

@@ -63,6 +63,9 @@ class _FakeControllerProfilePort implements ControllerProfilePort {
 
   @override
   Future<void> setGyroConfig(GyroConfig config) async {}
+
+  @override
+  Future<void> setKeyboardNav(bool enabled) async {}
 }
 
 CatalogApplicationAdapter _game({
@@ -327,6 +330,10 @@ void main() {
       expect(
         const GameConfigControllerTargetItem(),
         equals(const GameConfigControllerTargetItem()),
+      );
+      expect(
+        const GameConfigKeyboardNavItem(),
+        equals(const GameConfigKeyboardNavItem()),
       );
       expect(
         const GameConfigGyroModeItem(),

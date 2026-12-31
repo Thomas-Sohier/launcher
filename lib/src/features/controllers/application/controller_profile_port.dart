@@ -55,6 +55,11 @@ abstract interface class ControllerProfilePort {
   /// Applies gyroscope fallback configuration (`asMouse` / `asRightStick`), or
   /// clears fallback mapping when mode is `off` or `native`.
   Future<void> setGyroConfig(GyroConfig config);
+
+  /// Enables or disables keyboard navigation mapping (D-pad & left stick ->
+  /// arrow keys, A -> Enter, B -> Escape).
+  // ignore: avoid_positional_boolean_parameters
+  Future<void> setKeyboardNav(bool enabled);
 }
 
 /// Fallback implementation when the input backend does not expose virtual
@@ -77,4 +82,7 @@ final class UnsupportedControllerProfile implements ControllerProfilePort {
 
   @override
   Future<void> setGyroConfig(GyroConfig config) async {}
+
+  @override
+  Future<void> setKeyboardNav(bool enabled) async {}
 }

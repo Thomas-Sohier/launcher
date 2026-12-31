@@ -186,6 +186,9 @@ class _GatedControllerPort implements ControllerProfilePort {
     gyroCalls.add(config);
     if (onGyro != null) await onGyro!(config);
   }
+
+  @override
+  Future<void> setKeyboardNav(bool enabled) async {}
 }
 
 void main() {

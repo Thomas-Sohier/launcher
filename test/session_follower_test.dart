@@ -127,6 +127,9 @@ class _CountingControllerPort implements ControllerProfilePort {
   Future<void> setGyroConfig(GyroConfig config) async {
     gyroCalls++;
   }
+
+  @override
+  Future<void> setKeyboardNav(bool enabled) async {}
 }
 
 class _CountingEnhancementSession extends EnhancementSession {

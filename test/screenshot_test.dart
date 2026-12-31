@@ -2202,6 +2202,7 @@ void main() {
         GameConfigHdrItem() ||
         GameConfigOverrideItem() ||
         GameConfigControllerTargetItem() ||
+        GameConfigKeyboardNavItem() ||
         GameConfigGyroModeItem() ||
         GameConfigGyroActivationItem() ||
         GameConfigGyroSensitivityItem() ||

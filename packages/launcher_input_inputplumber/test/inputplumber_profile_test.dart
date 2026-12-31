@@ -377,4 +377,125 @@ mapping:
       );
     });
   });
+
+  group('keyboardNav', () {
+    test(
+      'emits all 10 mappings, strips conflicting buttons, keeps Guide/QuickAccess, and is idempotent',
+      () {
+        const base = '''
+version: 1
+kind: DeviceProfile
+name: LegionGo
+mapping:
+  - name: Keep LeftTop
+    source_event:
+      gamepad:
+        button: LeftTop
+    target_events:
+      - gamepad:
+          button: LeftPaddle1
+  - name: Old DPadUp
+    source_event:
+      gamepad:
+        button: DPadUp
+    target_events:
+      - gamepad:
+          button: DPadUp
+  - name: Old South
+    source_event: { gamepad: { button: South } }
+    target_events:
+      - gamepad:
+          button: South
+  - name: Old East
+    source_event:
+      gamepad:
+        button: East
+    target_events:
+      - gamepad:
+          button: East
+''';
+        final patched = patchInputPlumberProfile(base, keyboardNav: true);
+
+        // Unrelated base mapping and managed D-Bus mappings preserved.
+        expect(patched, contains('button: LeftTop'));
+        expect(patched, contains('button: Guide'));
+        expect(patched, contains('- dbus: ui_guide'));
+        expect(patched, contains('button: QuickAccess'));
+        expect(patched, contains('- dbus: ui_quick'));
+
+        // Conflicting base mappings stripped (no duplicates).
+        expect(patched, isNot(contains('Old DPadUp')));
+        expect(patched, isNot(contains('Old South')));
+        expect(patched, isNot(contains('Old East')));
+        expect(RegExp(r'button:\s*DPadUp\b').allMatches(patched), hasLength(1));
+        expect(RegExp(r'button:\s*South\b').allMatches(patched), hasLength(1));
+        expect(RegExp(r'button:\s*East\b').allMatches(patched), hasLength(1));
+
+        // Exact 10 Keyboard Nav entries emitted.
+        for (final expected in const [
+          '- name: $keyboardNavEntryPrefix DPadUp',
+          '- name: $keyboardNavEntryPrefix DPadDown',
+          '- name: $keyboardNavEntryPrefix DPadLeft',
+          '- name: $keyboardNavEntryPrefix DPadRight',
+          '- name: $keyboardNavEntryPrefix South',
+          '- name: $keyboardNavEntryPrefix East',
+          '- name: $keyboardNavEntryPrefix LeftStick Up',
+          '- name: $keyboardNavEntryPrefix LeftStick Down',
+          '- name: $keyboardNavEntryPrefix LeftStick Left',
+          '- name: $keyboardNavEntryPrefix LeftStick Right',
+          '- keyboard: KeyUp',
+          '- keyboard: KeyDown',
+          '- keyboard: KeyLeft',
+          '- keyboard: KeyRight',
+          '- keyboard: KeyEnter',
+          '- keyboard: KeyEsc',
+          'name: LeftStick',
+          'direction: up',
+          'direction: down',
+          'direction: left',
+          'direction: right',
+          'deadzone: 0.35',
+        ]) {
+          expect(patched, contains(expected));
+        }
+
+        // Idempotent when re-patched with keyboardNav: true.
+        expect(
+          patchInputPlumberProfile(patched, keyboardNav: true),
+          patched,
+        );
+      },
+    );
+
+    test('strips Keyboard Nav entries cleanly when disabled', () {
+      final enabled = patchInputPlumberProfile(
+        null,
+        paddleMappings: const {'LeftPaddle1': 'North'},
+        gyroFallback: const InputPlumberGyroFallback(mode: 'mouse'),
+        keyboardNav: true,
+      );
+      expect(enabled, contains(keyboardNavEntryPrefix));
+
+      final disabled = patchInputPlumberProfile(
+        enabled,
+        paddleMappings: const {'LeftPaddle1': 'North'},
+        gyroFallback: const InputPlumberGyroFallback(mode: 'mouse'),
+      );
+      expect(disabled, isNot(contains(keyboardNavEntryPrefix)));
+      expect(disabled, isNot(contains('keyboard: KeyUp')));
+      expect(disabled, isNot(contains('deadzone: 0.35')));
+      expect(disabled, contains('dbus: ui_guide'));
+      expect(disabled, contains('dbus: ui_quick'));
+      expect(disabled, contains('button: LeftPaddle1'));
+      expect(disabled, contains('Gyro Fallback (Mouse)'));
+      expect(
+        patchInputPlumberProfile(
+          disabled,
+          paddleMappings: const {'LeftPaddle1': 'North'},
+          gyroFallback: const InputPlumberGyroFallback(mode: 'mouse'),
+        ),
+        disabled,
+      );
+    });
+  });
 }

@@ -321,6 +321,9 @@ their respective publishers; no game is provided with this project.</sub>
   walk one column. **X** starts or stops the search, **Y** forgets a device
   (after confirmation). Under
   InputPlumber (Legion Go), external Bluetooth/USB controllers work alongside
+  the built-in pad, and each game's *Controller* tab offers a **Keyboard
+  navigation** toggle (off by default: maps D-pad & left stick to arrow keys,
+  **A** to Enter and **B** to Escape for keyboard-driven apps).
   the built-in gamepad (hybrid input with synchronized isolation), special
   Legion buttons route exclusively to D-Bus without leaking inputs to games, and
   Guide button remapping is hidden when the backend does not support learning.
@@ -379,11 +382,14 @@ their respective publishers; no game is provided with this project.</sub>
   leaving the list; what already has a tile is marked. For anything else, *Choose
   a file…* (**Y**, or the last row) opens the browser: an executable or
   `.desktop` file. **A** on an application opens its page:
-  - *Identity*: name, subtitle, badge (with the virtual keyboard), picture
-    (**Y** removes it);
-  - *Launch*: file (replacing it also changes the name, command and folder),
-    command, arguments (`"two words"`, `\` to escape; no shell), working folder
-    (**Y** clears it), full screen (Sway only);
+  - *Launch*: start the application directly from its page (useful when hidden
+    from the home screen), file (replacing it also changes the name, command
+    and folder), command, arguments (`"two words"`, `\` to escape; no shell),
+    working folder (**Y** clears it), full screen (Sway only);
+  - *Game info* sub-page: **Cover** (online search, **Y** resets), **Background
+    image** (widescreen hero search, **Y** removes) and **Game ID** (Steam /
+    SteamGridDB ID; used automatically for cover and background searches);
+  - *Identity*: name, subtitle, badge (with the virtual keyboard);
   - *Behaviour*: Guide button (*Opens the Guide menu*, *Goes to the home screen*
     or *Closes it*) and, if the menu opens, what happens to the application
     (*Pauses it*, *Keeps it on screen* for streaming, *Lets it play behind* for
